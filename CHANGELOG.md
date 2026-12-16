@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-16
+
+### Changed
+
+- The release workflow stages the npm package (`npm stage publish`) instead of publishing it, so a
+  person approves each version with two-factor authentication. See `docs/publishing.md`.
+
 ## [1.0.0] - 2026-12-16
 
 ### Changed
