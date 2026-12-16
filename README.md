@@ -63,6 +63,19 @@ you to keep yours, take the new version, or write conflict markers. Everything i
 in `.clonk/backups/` and rolled back if a step fails. List paths that must never be touched in
 `.clonk/overrides.json`: `{ "pinned": [".claude/commands/review.md"] }`.
 
+## Backups, repair and removal
+
+```sh
+clonk backup           # snapshot everything clonk tracks
+clonk restore --list   # list backups (no terminal needed)
+clonk restore [id]     # go back to one; the current state is backed up first
+clonk repair           # rebuild lost or damaged install records from what is on disk
+clonk delete           # remove what clonk installed; your edits and the backups stay
+```
+
+`upgrade`, `delete` and `restore` always take a backup first. `repair` never changes your files:
+it only records which components are still intact on disk.
+
 ## Browsing components
 
 ```sh

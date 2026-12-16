@@ -4,6 +4,7 @@ import { Command } from 'commander';
 import { runDiff } from './commands/diff.js';
 import { runDoctor } from './commands/doctor.js';
 import { runStatus } from './commands/status.js';
+import { runBackup, runDelete, runRepair, runRestore } from './commands/maintenance.js';
 import { runInfo } from './commands/info.js';
 import { runInit } from './commands/init.js';
 import { createClackPrompter } from './ui/clack-prompter.js';
@@ -77,6 +78,66 @@ export function buildProgram(): Command {
         clonkVersion: getVersion(),
         dryRun,
         ...(dryRun ? {} : { prompter: createClackPrompter() }),
+      });
+    });
+
+  const needTerminal = (name: string, hint: string): boolean => {
+    if (process.stdin.isTTY && process.stdout.isTTY) return true;
+    process.stderr.write(`clonk: \`clonk ${name}\` is interactive and needs a terminal. ${hint}\n`);
+    process.exitCode = 1;
+    return false;
+  };
+
+  program
+    .command('backup')
+    .description('snapshot everything clonk tracks into .clonk/backups')
+    .action(async () => {
+      process.exitCode = await runBackup({
+        projectRoot: process.cwd(),
+        clonkVersion: getVersion(),
+      });
+    });
+
+  program
+    .command('restore [id]')
+    .description('go back to an earlier backup')
+    .option('--list', 'list backups without restoring')
+    .action(async (id: string | undefined, options: { list?: boolean }) => {
+      const list = options.list === true;
+      if (!list && !needTerminal('restore', 'Use --list to see backups without one.')) return;
+      process.exitCode = await runRestore({
+        projectRoot: process.cwd(),
+        clonkVersion: getVersion(),
+        list,
+        ...(id === undefined ? {} : { id }),
+        ...(list ? {} : { prompter: createClackPrompter() }),
+      });
+    });
+
+  program
+    .command('repair')
+    .description('rebuild damaged or lost install records from what is on disk')
+    .option('--dry-run', 'show what would be rebuilt')
+    .action(async (options: { dryRun?: boolean }) => {
+      const dryRun = options.dryRun === true;
+      if (!dryRun && !needTerminal('repair', 'Use --dry-run to preview without one.')) return;
+      process.exitCode = await runRepair({
+        projectRoot: process.cwd(),
+        clonkVersion: getVersion(),
+        dryRun,
+        ...(dryRun ? {} : { prompter: createClackPrompter() }),
+      });
+    });
+
+  program
+    .command('delete')
+    .description('remove what clonk installed, keeping your changes and the backups')
+    .action(async () => {
+      if (!needTerminal('delete', 'Run it directly in a terminal.')) return;
+      process.exitCode = await runDelete({
+        projectRoot: process.cwd(),
+        clonkVersion: getVersion(),
+        prompter: createClackPrompter(),
       });
     });
 
