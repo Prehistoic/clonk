@@ -1,0 +1,12 @@
+summary: 'Commit the current changes with a Conventional Commits message'
+description: |
+  Looks at the staged and unstaged changes, groups them into focused commits, and writes each
+  message in the Conventional Commits format.
+whenToUse: |
+  When a piece of work is done and checked, and you want clean, reviewable history.
+tradeoffs: |
+  It runs `git add` and `git commit` for you, so use it only when you want that. It never pushes and
+  never rewrites history.
+presets:
+  - default
+  - full

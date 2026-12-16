@@ -1,0 +1,11 @@
+summary: 'Reviews an implementation plan for gaps and risks before work starts'
+description: |
+  A read-only subagent that critiques a plan: missing steps, unstated assumptions, risky ordering,
+  untested behaviour, and simpler alternatives.
+whenToUse: |
+  After `/plan`, before approving a large change. It gives a second opinion with fresh context.
+tradeoffs: |
+  It costs a separate model call. It can only read, so it cannot verify claims by running code.
+presets:
+  - default
+  - full

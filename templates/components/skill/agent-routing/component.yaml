@@ -1,0 +1,12 @@
+summary: 'Which subagent or command to use for which kind of task'
+description: |
+  A short routing table that tells Claude when to delegate to a subagent (plan-reviewer, code-
+  simplifier, build-validator, test-runner) and which slash command fits a task.
+whenToUse: |
+  In projects that install the clonk agents and commands, so Claude picks the right helper without
+  being told.
+tradeoffs: |
+  It describes the components installed by clonk. If you remove an agent or command, remove its row
+  too.
+presets:
+  - full

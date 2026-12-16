@@ -1,0 +1,12 @@
+summary: 'Save a lesson learned in this project'
+description: |
+  Writes a short lesson (what happened, what to do next time) into the git-ignored
+  `.claude/learnings/` folder, where `/start` reads it.
+whenToUse: |
+  When something cost you time or surprised you, and you want future sessions to know.
+tradeoffs: |
+  Lessons are personal and git-ignored, so teammates do not see them. Put team-wide guidance in
+  CLAUDE.md or a rule instead.
+presets:
+  - default
+  - full

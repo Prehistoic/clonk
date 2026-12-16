@@ -1,0 +1,13 @@
+summary: 'Set up or improve the structure of this repository'
+description: |
+  Invokes the `repo-scaffolding` skill with the detected stack: README, CHANGELOG, LICENSE,
+  .gitignore, tests, CI and security tooling, using the commands declared in the toolchain.
+whenToUse: |
+  When you create a new repository, or an existing one is missing the basics.
+tradeoffs: |
+  It can create many files, so it lists what it plans to add and waits for your go-ahead. It relies
+  on the `repo-scaffolding` skill being installed.
+requires:
+  - skill/repo-scaffolding
+presets:
+  - full

@@ -1,0 +1,12 @@
+summary: 'Begin a session: read the project state and agree on the goal'
+description: |
+  Reads CLAUDE.md, recent commits, the working tree and any saved lessons, then summarises where the
+  project stands and asks what to do first.
+whenToUse: |
+  At the start of a session, especially when you have been away from the project for a while.
+tradeoffs: |
+  It spends a little context up front reading git history and the learnings folder. It only reads;
+  it never edits.
+presets:
+  - default
+  - full

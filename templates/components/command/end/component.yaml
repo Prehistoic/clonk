@@ -1,0 +1,11 @@
+summary: 'End a session: check the work, summarise and record lessons'
+description: |
+  Checks that the working tree is in a sensible state, summarises what was done and what is left,
+  and offers to record anything worth remembering for next time.
+whenToUse: |
+  Before you close a session, so the next one starts with an accurate picture.
+tradeoffs: |
+  It only reads and writes under `.claude/learnings/`. It does not commit or push.
+presets:
+  - default
+  - full

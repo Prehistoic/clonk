@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type Catalog, type Component, createCatalog, loadCatalog } from '../src/core/catalog.js';
+import { baseComponents } from './helpers/base-components.js';
 import { applyInstall, planInstall } from '../src/core/install.js';
 import { inspectProject, jsonContains, type FileState } from '../src/core/state.js';
 
@@ -12,7 +13,7 @@ let catalog: Catalog;
 beforeEach(async () => {
   root = mkdtempSync(join(tmpdir(), 'clonk-state-'));
   catalog = await loadCatalog();
-  const components = catalog.components.filter((c) => c.presets.includes('default'));
+  const components = baseComponents(catalog);
   await applyInstall(root, await planInstall(root, components), {
     clonkVersion: '0.4.0',
     config: {
