@@ -22,5 +22,7 @@ Branches: `feature/*` merge into `release/<version>`, and only `release/<version
 
 ## Repository settings to apply by hand
 
-Branch protection on `main` (pull request required, CI green) and on `release/*` is a repository
-setting, not code: apply it in the repository settings.
+Two repository rulesets are in place. `main`: changes only through a pull request with the `check`
+and `policy` checks passing; no force pushes or deletion. `release/*`: no force pushes or deletion;
+direct pushes stay allowed because the last commit of a release branch (the version bump) is made
+on the branch itself. See `docs/publishing.md` for npm.

@@ -1,6 +1,6 @@
 {
   "name": "clonk",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Scaffold and manage a complete Claude Code workflow for your projects",
   "type": "module",
   "license": "MIT",
