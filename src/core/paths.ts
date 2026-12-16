@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 
@@ -41,4 +42,9 @@ export function baseDir(projectRoot: string): string {
 
 export function backupsDir(projectRoot: string): string {
   return join(clonkDir(projectRoot), 'backups');
+}
+
+/** The bundled templates. Sits at the package root, one level above both src/ and dist/. */
+export function templatesDir(): string {
+  return fileURLToPath(new URL('../../templates/', import.meta.url));
 }
