@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { Command } from 'commander';
 import { runDiff } from './commands/diff.js';
 import { runDoctor } from './commands/doctor.js';
+import { runReport } from './commands/report.js';
 import { runStatus } from './commands/status.js';
 import { runBackup, runDelete, runRepair, runRestore } from './commands/maintenance.js';
 import { runInfo } from './commands/info.js';
@@ -66,6 +67,13 @@ export function buildProgram(): Command {
         ...(action === undefined ? {} : { action }),
         ...(name === undefined ? {} : { name }),
       });
+    });
+
+  program
+    .command('report')
+    .description('summarise the local log of Claude tool use')
+    .action(async () => {
+      process.exitCode = await runReport({ projectRoot: process.cwd() });
     });
 
   program

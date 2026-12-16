@@ -77,7 +77,7 @@ const PATH_RULES: Partial<Record<Kind, (path: string, name: string) => boolean>>
   agent: (p) => /^\.claude\/agents\/[^/]+\.md$/.test(p),
   skill: (p, name) => p.startsWith(`.claude/skills/${name}/`),
   rule: (p) => /^\.claude\/rules\/[^/]+\.md$/.test(p),
-  hook: (p) => p.startsWith('.claude/hooks/'),
+  hook: (p) => p.startsWith('.claude/hooks/') || p === '.claude/statusline.sh',
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {

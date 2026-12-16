@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Write calls naming secret files, including shell commands such as `cat .env`. It fails closed.
 - `hook/commit-gate` (full preset): runs the security checks for the active profile before Claude
   commits.
+- `hook/statusline` (default preset): model, git branch, context use, cost and profile in the
+  Claude Code status line, using only bash, sed and git.
+- `hook/observe` (full preset) and `clonk report`: a local, git-ignored log of tool names and
+  timestamps (never commands or contents) and a summary of it, including calls the guard blocked.
 - `clonk profile [set <name>]` and the minimal, standard and strict profiles, read by hooks at
   run time.
 

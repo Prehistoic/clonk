@@ -25,7 +25,9 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 |---|---|---|---|---|
 | [hook/commit-gate](hook/commit-gate.md) | Runs security checks before Claude commits, according to the profile | - | - | yes |
 | [hook/guard-sensitive](hook/guard-sensitive.md) | Blocks Claude from reading, editing or shell-accessing secret files | - | yes | yes |
+| [hook/observe](hook/observe.md) | Logs which tools Claude uses, locally, for `clonk report` | - | - | yes |
 | [hook/run-tool](hook/run-tool.md) | One wrapper that runs the stack's lint, format, test and security tools safely | - | - | - |
+| [hook/statusline](hook/statusline.md) | A status line showing model, git branch, context use, cost and profile | - | yes | yes |
 
 ## Language toolchains
 
