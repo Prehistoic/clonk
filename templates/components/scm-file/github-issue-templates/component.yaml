@@ -1,0 +1,10 @@
+summary: 'Bug report and feature request issue forms'
+description: |
+  Adds .github/ISSUE_TEMPLATE/ with a bug report form, a feature request form and a config that
+  still allows blank issues.
+whenToUse: |
+  In any GitHub repository that accepts issues from people other than the maintainers.
+tradeoffs: |
+  The forms are plain and carry no branding. Required fields make reporters give a reproduction, at
+  the cost of a little friction for quick reports.
+presets: []

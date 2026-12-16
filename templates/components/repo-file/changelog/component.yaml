@@ -1,0 +1,11 @@
+summary: 'A CHANGELOG.md in Keep a Changelog format'
+description: |
+  Adds CHANGELOG.md with an Unreleased section. The repo-hygiene rule and the pull request template
+  remind Claude and reviewers to keep it current.
+whenToUse: |
+  In any project with releases or users who want to know what changed.
+tradeoffs: |
+  A changelog only helps if it is maintained. Skip it if your host generates release notes from
+  commits and you are happy with that.
+presets:
+  - full

@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  # strict: a missing security tool fails the build instead of being skipped.
+  CLONK_PROFILE: strict
+  BETTERLEAKS_VERSION: 2.0.3
+  BETTERLEAKS_SHA256: 08300905d9c526a19712779ba05084a734ed9fdcc633da72a8ec4a708a6ba2ac
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        if: hashFiles('pyproject.toml') != ''
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.x'
+      - name: Set up uv
+        if: hashFiles('pyproject.toml') != ''
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install Python dependencies
+        if: hashFiles('pyproject.toml') != ''
+        run: |
+          uv sync --dev
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+
+      - name: Set up Node.js
+        if: hashFiles('package.json') != ''
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+      - name: Install Node.js dependencies
+        if: hashFiles('package.json') != ''
+        run: npm ci
+
+      - name: Set up Go
+        if: hashFiles('go.mod') != ''
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Install Go tools
+        if: hashFiles('go.mod') != ''
+        run: |
+          go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
+          go install github.com/securego/gosec/v2/cmd/gosec@latest
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Install Rust tools
+        if: hashFiles('Cargo.toml') != ''
+        run: |
+          rustup component add clippy rustfmt
+          cargo install cargo-audit --locked
+
+      - name: Install betterleaks
+        run: |
+          dir="$(mktemp -d)"
+          curl -fsSL -o "$dir/betterleaks.tar.gz" \
+            "https://github.com/betterleaks/betterleaks/releases/download/v${BETTERLEAKS_VERSION}/betterleaks_${BETTERLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${BETTERLEAKS_SHA256}  $dir/betterleaks.tar.gz" | sha256sum --check -
+          tar -xzf "$dir/betterleaks.tar.gz" -C "$dir" betterleaks
+          echo "$dir" >> "$GITHUB_PATH"
+
+      - name: lint
+        run: .claude/hooks/run-tool.sh lint
+      - name: typecheck
+        run: .claude/hooks/run-tool.sh typecheck
+      - name: test
+        run: .claude/hooks/run-tool.sh test
+      - name: sast
+        run: .claude/hooks/run-tool.sh sast
+      - name: deps-audit
+        run: .claude/hooks/run-tool.sh deps-audit
+      - name: secrets
+        run: .claude/hooks/run-tool.sh secrets

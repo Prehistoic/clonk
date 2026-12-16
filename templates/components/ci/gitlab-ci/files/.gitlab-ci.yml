@@ -1,0 +1,91 @@
+# Runs the project's checks through .claude/hooks/run-tool.sh in the strict profile.
+stages: [test]
+
+variables:
+  CLONK_PROFILE: strict
+
+checks:python:
+  stage: test
+  image: python:3
+  rules:
+    - exists: [pyproject.toml]
+  variables:
+    GIT_DEPTH: '0'
+  before_script:
+    - pip install uv
+    - uv sync --dev
+    - export PATH="$PWD/.venv/bin:$PATH"
+    - dir="$(mktemp -d)" && curl -fsSL -o "$dir/bl.tar.gz" "https://github.com/betterleaks/betterleaks/releases/download/v2.0.3/betterleaks_2.0.3_linux_x64.tar.gz" && echo "08300905d9c526a19712779ba05084a734ed9fdcc633da72a8ec4a708a6ba2ac  $dir/bl.tar.gz" | sha256sum --check - && tar -xzf "$dir/bl.tar.gz" -C "$dir" betterleaks && export PATH="$dir:$PATH"
+  script:
+    - failed=0
+    - .claude/hooks/run-tool.sh lint || failed=1
+    - .claude/hooks/run-tool.sh typecheck || failed=1
+    - .claude/hooks/run-tool.sh test || failed=1
+    - .claude/hooks/run-tool.sh sast || failed=1
+    - .claude/hooks/run-tool.sh deps-audit || failed=1
+    - .claude/hooks/run-tool.sh secrets || failed=1
+    - exit "$failed"
+
+checks:node:
+  stage: test
+  image: node:lts
+  rules:
+    - exists: [package.json]
+  variables:
+    GIT_DEPTH: '0'
+  before_script:
+    - npm ci
+    - dir="$(mktemp -d)" && curl -fsSL -o "$dir/bl.tar.gz" "https://github.com/betterleaks/betterleaks/releases/download/v2.0.3/betterleaks_2.0.3_linux_x64.tar.gz" && echo "08300905d9c526a19712779ba05084a734ed9fdcc633da72a8ec4a708a6ba2ac  $dir/bl.tar.gz" | sha256sum --check - && tar -xzf "$dir/bl.tar.gz" -C "$dir" betterleaks && export PATH="$dir:$PATH"
+  script:
+    - failed=0
+    - .claude/hooks/run-tool.sh lint || failed=1
+    - .claude/hooks/run-tool.sh typecheck || failed=1
+    - .claude/hooks/run-tool.sh test || failed=1
+    - .claude/hooks/run-tool.sh sast || failed=1
+    - .claude/hooks/run-tool.sh deps-audit || failed=1
+    - .claude/hooks/run-tool.sh secrets || failed=1
+    - exit "$failed"
+
+checks:go:
+  stage: test
+  image: golang:1
+  rules:
+    - exists: [go.mod]
+  variables:
+    GIT_DEPTH: '0'
+  before_script:
+    - go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
+    - go install github.com/securego/gosec/v2/cmd/gosec@latest
+    - go install golang.org/x/vuln/cmd/govulncheck@latest
+    - export PATH="$(go env GOPATH)/bin:$PATH"
+    - dir="$(mktemp -d)" && curl -fsSL -o "$dir/bl.tar.gz" "https://github.com/betterleaks/betterleaks/releases/download/v2.0.3/betterleaks_2.0.3_linux_x64.tar.gz" && echo "08300905d9c526a19712779ba05084a734ed9fdcc633da72a8ec4a708a6ba2ac  $dir/bl.tar.gz" | sha256sum --check - && tar -xzf "$dir/bl.tar.gz" -C "$dir" betterleaks && export PATH="$dir:$PATH"
+  script:
+    - failed=0
+    - .claude/hooks/run-tool.sh lint || failed=1
+    - .claude/hooks/run-tool.sh typecheck || failed=1
+    - .claude/hooks/run-tool.sh test || failed=1
+    - .claude/hooks/run-tool.sh sast || failed=1
+    - .claude/hooks/run-tool.sh deps-audit || failed=1
+    - .claude/hooks/run-tool.sh secrets || failed=1
+    - exit "$failed"
+
+checks:rust:
+  stage: test
+  image: rust:1
+  rules:
+    - exists: [Cargo.toml]
+  variables:
+    GIT_DEPTH: '0'
+  before_script:
+    - rustup component add clippy rustfmt
+    - cargo install cargo-audit --locked
+    - dir="$(mktemp -d)" && curl -fsSL -o "$dir/bl.tar.gz" "https://github.com/betterleaks/betterleaks/releases/download/v2.0.3/betterleaks_2.0.3_linux_x64.tar.gz" && echo "08300905d9c526a19712779ba05084a734ed9fdcc633da72a8ec4a708a6ba2ac  $dir/bl.tar.gz" | sha256sum --check - && tar -xzf "$dir/bl.tar.gz" -C "$dir" betterleaks && export PATH="$dir:$PATH"
+  script:
+    - failed=0
+    - .claude/hooks/run-tool.sh lint || failed=1
+    - .claude/hooks/run-tool.sh typecheck || failed=1
+    - .claude/hooks/run-tool.sh test || failed=1
+    - .claude/hooks/run-tool.sh sast || failed=1
+    - .claude/hooks/run-tool.sh deps-audit || failed=1
+    - .claude/hooks/run-tool.sh secrets || failed=1
+    - exit "$failed"

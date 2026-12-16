@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Collaboration files for GitHub (pull request template, bug and feature issue forms, CODEOWNERS)
+  and GitLab (merge request template, issue templates). `clonk init` offers the ones for the
+  detected host, pre-ticked, so you untick what you do not want.
+- CI: `ci/github-ci` and `ci/gitlab-ci` run every check through the wrapper in the strict profile
+  with a checksum-verified betterleaks and SHA-pinned actions; `ci/github-claude-review` adds a
+  review comment on same-repository pull requests (needs `ANTHROPIC_API_KEY`).
+- `repo-file/changelog`, `repo-file/contributing`, `repo-file/pre-commit` (local hooks only) and
+  `mcp/context7` (pinned). `hook/run-tool` now also installs the `.betterleaks.toml` the secrets
+  scan needs.
+
 - `clonk user init|doctor|diff|upgrade|backup|restore`: manage `~/.claude` (or
   `$CLAUDE_CONFIG_DIR`) with user-level permissions, working preferences and the status line, using
   the same engine, backups and merge as projects.
