@@ -80,7 +80,7 @@ export async function collectChecks(root: string, catalog: Catalog): Promise<Che
       {
         name: 'manifest',
         level: 'fail',
-        message: `.clonk/manifest.json cannot be used: ${result.reason}. Restore it from .clonk/backups/manifest.previous.json, or re-run \`clonk init\` in a clean copy.`,
+        message: `.clonk/manifest.json cannot be used: ${result.reason}. Run `clonk repair` to rebuild it (the previous copy is in .clonk/backups/manifest.previous.json).`,
       },
     ];
   }
