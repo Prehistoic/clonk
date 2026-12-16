@@ -6,6 +6,7 @@ import { templatesDir } from './paths.js';
 import { assertSafeRelativePath } from './safe-path.js';
 
 export const KINDS = [
+  'core',
   'agent',
   'command',
   'skill',
@@ -43,6 +44,8 @@ export interface Component {
   merge: Record<string, Json>;
   /** Body of a clonk-managed section in CLAUDE.md, if the component adds one. */
   claudeMd: string | null;
+  /** Lines this component adds to the clonk-managed section of .gitignore. */
+  gitignore: string[];
   files: ComponentFile[];
   /** Every project file the component creates or changes. Computed, never hand-written. */
   touches: string[];
@@ -63,6 +66,7 @@ const METADATA_KEYS = new Set([
   'requires',
   'presets',
   'merge',
+  'gitignore',
 ]);
 const NAME = /^[a-z0-9][a-z0-9-]*$/;
 
@@ -206,6 +210,14 @@ async function loadComponent(dir: string, kindName: string, nameName: string): P
     }
   }
 
+  const gitignore = meta['gitignore'] ?? [];
+  if (
+    !Array.isArray(gitignore) ||
+    gitignore.some((line) => typeof line !== 'string' || line.trim() === '' || line.includes('\n'))
+  ) {
+    issues.push('gitignore must be a list of single-line patterns');
+  }
+
   let files: ComponentFile[] = [];
   const filesDir = join(dir, 'files');
   try {
@@ -228,8 +240,14 @@ async function loadComponent(dir: string, kindName: string, nameName: string): P
     }
   }
 
-  if (files.length === 0 && Object.keys(merge).length === 0 && claudeMd === null) {
-    issues.push('installs nothing: add files/, a merge fragment or claude-md.md');
+  const ignoreLines = Array.isArray(gitignore) ? (gitignore as string[]) : [];
+  if (
+    files.length === 0 &&
+    Object.keys(merge).length === 0 &&
+    claudeMd === null &&
+    ignoreLines.length === 0
+  ) {
+    issues.push('installs nothing: add files/, a merge fragment, claude-md.md or gitignore lines');
   }
 
   const rule = PATH_RULES[kind];
@@ -253,6 +271,7 @@ async function loadComponent(dir: string, kindName: string, nameName: string): P
       ...files.map((f) => f.path),
       ...Object.keys(merge),
       ...(claudeMd === null ? [] : ['CLAUDE.md']),
+      ...(ignoreLines.length === 0 ? [] : ['.gitignore']),
     ]),
   ].sort();
 
@@ -268,6 +287,7 @@ async function loadComponent(dir: string, kindName: string, nameName: string): P
     presets: Array.isArray(presets) ? (presets as Preset[]) : [],
     merge,
     claudeMd,
+    gitignore: ignoreLines,
     files,
     touches,
   };

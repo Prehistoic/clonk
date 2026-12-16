@@ -140,13 +140,22 @@ export function mergeJsonAdditive(existing: Json, desired: Json): JsonMergeResul
 
 const SECTION_ID = /^[a-z0-9][a-z0-9-]*$/;
 
-function markers(id: string): { begin: string; end: string } {
+/** `html` markers suit Markdown files; `hash` markers suit files with `#` comments, like .gitignore. */
+export type SectionStyle = 'html' | 'hash';
+
+function markers(id: string, style: SectionStyle): { begin: string; end: string } {
   if (!SECTION_ID.test(id)) throw new Error(`invalid section id '${id}'`);
-  return { begin: `<!-- clonk:begin ${id} -->`, end: `<!-- clonk:end ${id} -->` };
+  return style === 'html'
+    ? { begin: `<!-- clonk:begin ${id} -->`, end: `<!-- clonk:end ${id} -->` }
+    : { begin: `# clonk:begin ${id}`, end: `# clonk:end ${id}` };
 }
 
-function locate(content: string, id: string): { start: number; end: number } | null {
-  const { begin, end } = markers(id);
+function locate(
+  content: string,
+  id: string,
+  style: SectionStyle,
+): { start: number; end: number } | null {
+  const { begin, end } = markers(id, style);
   const start = content.indexOf(begin);
   if (start === -1) {
     if (content.includes(end))
@@ -162,32 +171,44 @@ function locate(content: string, id: string): { start: number; end: number } | n
 }
 
 /** Returns the body of a managed section, or null if the file has none. */
-export function readManagedSection(content: string, id: string): string | null {
-  const found = locate(content, id);
+export function readManagedSection(
+  content: string,
+  id: string,
+  style: SectionStyle = 'html',
+): string | null {
+  const found = locate(content, id, style);
   if (found === null) return null;
-  const { begin, end } = markers(id);
+  const { begin, end } = markers(id, style);
   return content.slice(found.start + begin.length, found.end - end.length).replace(/^\n|\n$/g, '');
 }
 
 /**
- * Adds or replaces a clearly marked section in a file the user owns (CLAUDE.md), leaving
- * everything outside the markers untouched.
+ * Adds or replaces a clearly marked section in a file the user owns (CLAUDE.md, .gitignore),
+ * leaving everything outside the markers untouched.
  */
-export function upsertManagedSection(content: string, id: string, body: string): string {
-  const { begin, end } = markers(id);
+export function upsertManagedSection(
+  content: string,
+  id: string,
+  body: string,
+  style: SectionStyle = 'html',
+): string {
+  const { begin, end } = markers(id, style);
   const block = `${begin}\n${body}\n${end}`;
-  const found = locate(content, id);
+  const found = locate(content, id, style);
   if (found !== null) return content.slice(0, found.start) + block + content.slice(found.end);
   if (content === '') return `${block}\n`;
   const separator = content.endsWith('\n\n') ? '' : content.endsWith('\n') ? '\n' : '\n\n';
   return `${content}${separator}${block}\n`;
 }
 
-export function removeManagedSection(content: string, id: string): string {
-  const found = locate(content, id);
+export function removeManagedSection(
+  content: string,
+  id: string,
+  style: SectionStyle = 'html',
+): string {
+  const found = locate(content, id, style);
   if (found === null) return content;
   const before = content.slice(0, found.start).replace(/\n+$/, '\n');
   const after = content.slice(found.end).replace(/^\n+/, '');
-  const joined = before === '\n' ? after : before + (after === '' ? '' : `\n${after}`);
-  return joined;
+  return before === '\n' ? after : before + (after === '' ? '' : `\n${after}`);
 }
