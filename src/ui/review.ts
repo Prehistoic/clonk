@@ -4,6 +4,8 @@ import type { PlannedChange } from '../core/install.js';
 type Painter = (text: string) => string;
 
 interface Style {
+  /** Used for the detail text after the path. */
+  detail: Painter;
   create: Painter;
   merge: Painter;
   update: Painter;
@@ -12,8 +14,11 @@ interface Style {
   overwrite: Painter;
 }
 
+const KINDS = ['create', 'merge', 'update', 'unchanged', 'keep', 'overwrite'] as const;
+
 const plain: Painter = (text) => text;
 const PLAIN_STYLE: Style = {
+  detail: plain,
   create: plain,
   merge: plain,
   update: plain,
@@ -22,6 +27,7 @@ const PLAIN_STYLE: Style = {
   overwrite: plain,
 };
 const COLOR_STYLE: Style = {
+  detail: pc.dim,
   create: pc.green,
   merge: pc.cyan,
   update: pc.cyan,
@@ -37,7 +43,9 @@ export interface ReviewOptions {
   color?: boolean;
 }
 
-function label(change: PlannedChange, overwrite: ReadonlySet<string>): keyof Style {
+type Kind = (typeof KINDS)[number];
+
+function label(change: PlannedChange, overwrite: ReadonlySet<string>): Kind {
   switch (change.action) {
     case 'create':
       return 'create';
@@ -50,7 +58,7 @@ function label(change: PlannedChange, overwrite: ReadonlySet<string>): keyof Sty
   }
 }
 
-function detail(change: PlannedChange, kind: keyof Style): string {
+function detail(change: PlannedChange, kind: Kind): string {
   if (kind === 'keep') return change.reason ?? 'kept as it is';
   if (kind === 'overwrite') return 'your version is backed up first';
   if (kind === 'merge') {
@@ -75,7 +83,7 @@ export function renderReview(
   const overwrite = options.overwrite ?? new Set<string>();
   const width = options.width ?? 80;
   const style = options.color === true ? COLOR_STYLE : PLAIN_STYLE;
-  const labelWidth = Math.max(...Object.keys(PLAIN_STYLE).map((k) => k.length));
+  const labelWidth = Math.max(...KINDS.map((k) => k.length));
   const pathWidth = Math.min(
     Math.max(0, ...changes.map((c) => c.path.length)),
     Math.max(20, width - labelWidth - 6),
@@ -88,7 +96,7 @@ export function renderReview(
       const text = detail(change, kind);
       const visible = labelWidth + 2 + pathWidth;
       // Drop the detail when it would not fit, instead of wrapping and breaking the columns.
-      return visible + 2 + text.length <= width ? `${head}  ${pc.dim(text)}` : head.trimEnd();
+      return visible + 2 + text.length <= width ? `${head}  ${style.detail(text)}` : head.trimEnd();
     })
     .join('\n');
 }
