@@ -6,6 +6,7 @@ const KIND_TITLES: Record<Kind, string> = {
   command: 'Slash commands',
   skill: 'Skills',
   hook: 'Hooks',
+  stack: 'Language toolchains',
   rule: 'Rules',
   mcp: 'MCP servers',
   ci: 'CI workflows',

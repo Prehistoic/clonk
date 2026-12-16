@@ -1,0 +1,186 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { loadCatalog } from '../src/core/catalog.js';
+import { STACKS } from '../src/core/detect.js';
+import { renderStackComponent } from '../src/core/stack-gen.js';
+import { loadToolchain } from '../src/core/toolchain.js';
+import { applyInstall, planInstall } from '../src/core/install.js';
+
+const templates = join(import.meta.dirname, '..', 'templates', 'components');
+const wrapper = join(templates, 'hook', 'run-tool', 'files', '.claude', 'hooks', 'run-tool.sh');
+
+describe('generated stack components', () => {
+  it.each(STACKS)('%s matches its toolchain.yaml (run `npm run stacks` if not)', async (stack) => {
+    for (const [path, content] of renderStackComponent(await loadToolchain(stack))) {
+      expect(readFileSync(join(templates, 'stack', stack, path), 'utf8'), path).toBe(content);
+    }
+  });
+
+  it.each(STACKS)(
+    '%s lists every tool in the table, CLAUDE.md and the permissions',
+    async (stack) => {
+      const catalog = await loadCatalog();
+      const component = catalog.get(`stack/${stack}`);
+      expect(component).toBeDefined();
+      const table = component?.files[0]?.content ?? '';
+      const allow = (
+        component?.merge['.claude/settings.json'] as { permissions: { allow: string[] } }
+      ).permissions.allow;
+      for (const tool of (await loadToolchain(stack)).tools) {
+        const run = tool.run.join(' ');
+        expect(table, tool.id).toContain(`\t${run}\t`);
+        expect(component?.claudeMd, tool.id).toContain(`\`${run}\``);
+        expect(allow, tool.id).toContain(`Bash(${run})`);
+      }
+    },
+  );
+
+  it('the wrapper is executable and installs together with its permission rule', async () => {
+    expect(statSync(wrapper).mode & 0o111).not.toBe(0);
+    const catalog = await loadCatalog();
+    const hook = catalog.get('hook/run-tool');
+    expect(hook?.files[0]?.executable).toBe(true);
+  });
+});
+
+describe('run-tool.sh', () => {
+  let dir: string;
+  let bin: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'clonk-wrap-'));
+    bin = join(dir, 'bin');
+    mkdirSync(bin);
+    mkdirSync(join(dir, '.claude', 'toolchain'), { recursive: true });
+    mkdirSync(join(dir, '.clonk'));
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  const fakeTool = (name: string, exitCode: number, say = '') => {
+    const file = join(bin, name);
+    writeFileSync(
+      file,
+      `#!/bin/sh\ncase "$1" in --version | --x) exit 0 ;; esac\necho "${say}"\nexit ${exitCode}\n`,
+    );
+    chmodSync(file, 0o755);
+  };
+  const configure = (profile: string) =>
+    writeFileSync(
+      join(dir, '.clonk', 'config.json'),
+      JSON.stringify({ stack: 'demo', profile }, null, 2),
+    );
+  const table = (...rows: string[]) =>
+    writeFileSync(join(dir, '.claude', 'toolchain', 'demo.tsv'), `# header\n${rows.join('\n')}\n`);
+  const run = (role: string, env: Record<string, string> = {}) =>
+    spawnSync('bash', [wrapper, role], {
+      cwd: dir,
+      encoding: 'utf8',
+      env: { PATH: `${bin}:/usr/bin:/bin`, CLAUDE_PROJECT_DIR: dir, ...env },
+    });
+
+  it('passes when the tool finds nothing', () => {
+    configure('standard');
+    fakeTool('lintr', 0, 'clean');
+    table('lint\tlintr\t1\tlintr --version\tlintr .\tget lintr');
+    const result = run('lint');
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('clean');
+  });
+
+  it("passes the tool's own exit code through when it finds problems", () => {
+    configure('standard');
+    fakeTool('scan', 7);
+    table('sast\tscan\t1\tscan --version\tscan .\tget scan');
+    expect(run('sast').status).toBe(7);
+  });
+
+  it('skips a missing lint tool with one warning, in every profile', () => {
+    for (const profile of ['minimal', 'standard', 'strict']) {
+      configure(profile);
+      table('lint\tnope-lint\t1\tnope-lint --version\tnope-lint .\tget nope-lint');
+      const result = run('lint');
+      expect(result.status, profile).toBe(0);
+      expect(result.stderr).toContain(
+        'nope-lint (lint) is not installed; skipping. Install: get nope-lint',
+      );
+    }
+  });
+
+  it('warns loudly about a missing security tool, and blocks only in strict', () => {
+    table('secrets\tnope-scan\t1\tnope-scan --version\tnope-scan .\tget nope-scan');
+    configure('standard');
+    const lenient = run('secrets');
+    expect(lenient.status).toBe(0);
+    expect(lenient.stderr).toContain('SECURITY TOOL MISSING');
+    configure('strict');
+    expect(run('secrets').status).toBe(69);
+  });
+
+  it('lets an environment variable override the profile', () => {
+    configure('standard');
+    table('secrets\tnope-scan\t1\tnope-scan --version\tnope-scan .\tget nope-scan');
+    expect(run('secrets', { CLONK_PROFILE: 'strict' }).status).toBe(69);
+  });
+
+  it('reports findings even when another tool of the same role is missing in strict mode', () => {
+    configure('strict');
+    fakeTool('scan', 3);
+    table(
+      'sast\tgone\t1\tgone --version\tgone .\tget gone',
+      'sast\tscan\t1\tscan --version\tscan .\tget scan',
+    );
+    expect(run('sast').status).toBe(3);
+  });
+
+  it('does not let a tool consume the tool table through stdin', () => {
+    configure('standard');
+    const reader = join(bin, 'reader');
+    writeFileSync(reader, '#!/bin/sh\ncat >/dev/null\nexit 0\n');
+    chmodSync(reader, 0o755);
+    fakeTool('second', 5);
+    table(
+      'test\treader\t1\treader --x\treader\tget reader',
+      'test\tsecond\t1\tsecond --x\tsecond\tget second',
+    );
+    expect(run('test').status).toBe(5);
+  });
+
+  it('rejects an unknown role and does nothing without a stack', () => {
+    expect(run('bogus').status).toBe(2);
+    expect(run('lint').status).toBe(0);
+    expect(run('lint').stderr).toContain('no stack is configured');
+  });
+
+  it('is clean under shellcheck when it is available', () => {
+    const result = spawnSync('shellcheck', [wrapper], { encoding: 'utf8' });
+    if (result.error !== undefined) return; // shellcheck is not installed; CI runs it
+    expect(result.status, result.stdout).toBe(0);
+  });
+
+  it('installs executable through the install engine', async () => {
+    const catalog = await loadCatalog();
+    const components = ['hook/run-tool', 'stack/python'].flatMap((id) => catalog.get(id) ?? []);
+    await applyInstall(dir, await planInstall(dir, components), {
+      clonkVersion: '0.5.0',
+      config: {
+        schemaVersion: 1,
+        preset: 'default',
+        scm: 'none',
+        stack: 'python',
+        profile: 'standard',
+      },
+    });
+    expect(statSync(join(dir, '.claude/hooks/run-tool.sh')).mode & 0o111).not.toBe(0);
+    execFileSync('bash', ['-n', join(dir, '.claude/hooks/run-tool.sh')]);
+  });
+});

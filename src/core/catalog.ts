@@ -11,6 +11,7 @@ export const KINDS = [
   'command',
   'skill',
   'hook',
+  'stack',
   'rule',
   'mcp',
   'ci',

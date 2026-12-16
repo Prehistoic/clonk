@@ -51,11 +51,14 @@ describe('runInit', () => {
   it('sets up a project end to end with the default preset', async () => {
     gitRepo('git@github.com:acme/app.git');
     writeFileSync(join(root, 'pyproject.toml'), '');
-    const prompter = new FakePrompter([...happy(), true]);
+    const prompter = new FakePrompter([...happy(), true, true]);
 
     expect(await run(prompter)).toBe(0);
     expect(prompter.remaining).toBe(0);
     expect(read('CLAUDE.md')).toContain('Working agreements');
+    expect(read('CLAUDE.md')).toContain('Python toolchain');
+    expect(existsSync(join(root, '.claude/toolchain/python.tsv'))).toBe(true);
+    expect(existsSync(join(root, '.claude/hooks/run-tool.sh'))).toBe(true);
     expect(existsSync(join(root, '.claude/commands/review.md'))).toBe(true);
     expect(existsSync(join(root, '.claude/rules/commit-messages.md'))).toBe(true);
 
@@ -94,9 +97,26 @@ describe('runInit', () => {
     gitRepo('git@github.com:acme/app.git');
     writeFileSync(join(root, 'pyproject.toml'), '');
     writeFileSync(join(root, 'go.mod'), '');
-    const prompter = new FakePrompter([...happy(), 'go', true]);
+    const prompter = new FakePrompter([...happy(), 'go', true, true]);
     await run(prompter);
     expect(await loadProjectConfig(root)).toMatchObject({ config: { stack: 'go' } });
+  });
+
+  it('leaves the toolchain out, and the stack unset, when the user declines it', async () => {
+    gitRepo('git@github.com:acme/app.git');
+    writeFileSync(join(root, 'pyproject.toml'), '');
+    const prompter = new FakePrompter([...happy(), false, true]);
+    expect(await run(prompter)).toBe(0);
+    expect(existsSync(join(root, '.claude/toolchain'))).toBe(false);
+    expect(existsSync(join(root, '.claude/hooks/run-tool.sh'))).toBe(false);
+    expect(await loadProjectConfig(root)).toMatchObject({ config: { stack: null } });
+  });
+
+  it('does not ask about a toolchain when no stack is detected', async () => {
+    gitRepo('git@github.com:acme/app.git');
+    const prompter = new FakePrompter([...happy(), true]);
+    await run(prompter);
+    expect(prompter.asked.some((q) => q.includes('toolchain'))).toBe(false);
   });
 
   it('installs only what the user selected', async () => {

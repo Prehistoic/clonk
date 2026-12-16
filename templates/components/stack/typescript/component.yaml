@@ -1,0 +1,36 @@
+summary: "TypeScript toolchain: lint, format, type check, tests and security scanners"
+description: |
+  Declares the tools Claude and your CI use for TypeScript projects and wires them in:
+
+  - eslint (lint): Linter for JavaScript and TypeScript, including security rules.
+  - prettier (format): Opinionated code formatter.
+  - tsc (typecheck): The TypeScript compiler, used only to check types.
+  - vitest (test): Test runner.
+  - eslint-plugin-security (sast): ESLint rules that flag risky patterns such as eval and unsafe regexes.
+  - npm-audit (deps-audit): Checks dependencies against the npm advisory database.
+  - betterleaks (secrets): Scans files and git history for committed secrets.
+
+  Adds `.claude/toolchain/typescript.tsv` (read by `.claude/hooks/run-tool.sh`), a short Commands section in CLAUDE.md, and permission rules that allow exactly these commands. Installing it also installs the `hook/run-tool` wrapper.
+whenToUse: |
+  In a TypeScript project. Without it Claude guesses which linter or test runner to use, and nothing checks for vulnerable dependencies or committed secrets.
+tradeoffs: |
+  clonk never installs the tools itself: run `clonk tools` to see which are missing and how to install them. The permission rules allow only the exact commands listed here, so a tool you swap in needs its own rule. The security tools are required in the strict profile, so a missing one blocks there and only warns elsewhere.
+requires:
+  - eslint
+  - prettier
+  - tsc
+  - vitest
+  - eslint-plugin-security
+  - npm-audit
+  - betterleaks
+presets: []
+merge:
+  .claude/settings.json:
+    permissions:
+      allow:
+        - Bash(betterleaks git . --config .betterleaks.toml)
+        - Bash(npm audit --audit-level=high)
+        - Bash(npx --no-install eslint .)
+        - Bash(npx --no-install prettier --write .)
+        - Bash(npx --no-install tsc --noEmit)
+        - Bash(npx --no-install vitest run)

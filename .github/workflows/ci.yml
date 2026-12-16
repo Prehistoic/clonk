@@ -29,7 +29,7 @@ jobs:
       - name: End-to-end tests in a pseudo-terminal
         run: npx vitest run --config vitest.e2e.config.ts
       - name: Shellcheck
-        run: shellcheck install.sh scripts/*.sh
+        run: shellcheck install.sh scripts/*.sh templates/components/hook/run-tool/files/.claude/hooks/run-tool.sh
       - name: Installer smoke test
         run: |
           scripts/build-release.sh "$RUNNER_TEMP/release"

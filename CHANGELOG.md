@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Per-stack toolchain manifests (Python, TypeScript, Go, Rust) covering lint, format, type check,
   tests, SAST, dependency audit and secrets scanning.
+- Stack components (`stack/python`, `stack/typescript`, `stack/go`, `stack/rust`), generated from
+  the toolchain manifests with `npm run stacks`: a tool table, a Commands section in CLAUDE.md and
+  permission rules that allow exactly those commands. `clonk init` offers the detected stack's
+  toolchain.
+- `hook/run-tool`: `.claude/hooks/run-tool.sh <role>` runs a role's tools, passes findings through
+  unchanged, skips missing lint/format/test tools with a warning, and refuses to skip missing
+  security tools silently (exit 69 in the strict profile).
 - `clonk tools [--stack name]` and tool checks in `clonk doctor` (installed, minimum version,
   install command; in the strict profile a missing security tool is a failure).
 
