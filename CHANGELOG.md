@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-16
+
+### Changed
+
+- First stable release. Commands, flags and the `.clonk/` file formats now follow semantic
+  versioning.
+- The "no setup yet" message points at both `clonk init` and `clonk user init`.
+
 ## [0.9.1] - 2026-12-16
 
 ### Changed
