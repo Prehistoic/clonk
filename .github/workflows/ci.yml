@@ -52,4 +52,4 @@ jobs:
           tar -xzf "$dir/betterleaks.tar.gz" -C "$dir" betterleaks
           echo "$dir" >> "$GITHUB_PATH"
       - name: Secrets scan
-        run: betterleaks git .
+        run: betterleaks git . --config .betterleaks.toml
