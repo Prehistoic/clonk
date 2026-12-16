@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `clonk user init|doctor|diff|upgrade|backup|restore`: manage `~/.claude` (or
+  `$CLAUDE_CONFIG_DIR`) with user-level permissions, working preferences and the status line, using
+  the same engine, backups and merge as projects.
+
 - Commands `/start`, `/end`, `/plan`, `/commit` and `/learn` and the agents `plan-reviewer`,
   `code-simplifier`, `build-validator` and `test-runner` (default preset).
 - Opt-in (full preset): commands `/fix-issue` and `/scaffold`; skills `repo-scaffolding` (with

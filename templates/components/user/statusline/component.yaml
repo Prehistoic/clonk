@@ -1,0 +1,15 @@
+summary: 'The clonk status line in every project'
+description: |
+  Adds ~/.claude/statusline.sh and points your user-level statusLine setting at it: model, git
+  branch, context use, estimated cost and the clonk profile of the current project.
+whenToUse: |
+  Once per machine, if you want the same status line everywhere.
+tradeoffs: |
+  A project that defines its own statusLine overrides this one. The script needs only bash, sed and
+  git. If you already have a statusLine in settings.json, yours is kept and this one is not applied.
+presets: []
+merge:
+  settings.json:
+    statusLine:
+      type: command
+      command: ~/.claude/statusline.sh

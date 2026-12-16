@@ -20,10 +20,11 @@ export interface Check {
   message: string;
 }
 
+export type Scope = 'project' | 'user';
 export const CLAUDE_MD_MAX_LINES = 200;
 const SENSITIVE_IGNORES = ['.env', '*.pem', '*.key'];
 
-function stateChecks(root: string, state: ProjectState): Check[] {
+function stateChecks(root: string, state: ProjectState, scope: Scope): Check[] {
   const checks: Check[] = [];
   const add = (name: string, level: CheckLevel, message: string) =>
     checks.push({ name, level, message });
@@ -51,18 +52,20 @@ function stateChecks(root: string, state: ProjectState): Check[] {
     );
   }
 
-  add(
-    'git',
-    existsSync(join(root, '.git')) ? 'ok' : 'warn',
-    existsSync(join(root, '.git')) ? 'inside a git repository' : 'not a git repository',
-  );
+  if (scope === 'project') {
+    add(
+      'git',
+      existsSync(join(root, '.git')) ? 'ok' : 'warn',
+      existsSync(join(root, '.git')) ? 'inside a git repository' : 'not a git repository',
+    );
 
-  const gitignorePath = join(root, '.gitignore');
-  const ignored = existsSync(gitignorePath) ? readFileSync(gitignorePath, 'utf8') : '';
-  const lines = new Set(ignored.split('\n').map((l) => l.trim()));
-  const unignored = SENSITIVE_IGNORES.filter((pattern) => !lines.has(pattern));
-  if (unignored.length === 0) add('gitignore', 'ok', 'secret files are git-ignored');
-  else add('gitignore', 'warn', `.gitignore does not list: ${unignored.join(', ')}`);
+    const gitignorePath = join(root, '.gitignore');
+    const ignored = existsSync(gitignorePath) ? readFileSync(gitignorePath, 'utf8') : '';
+    const lines = new Set(ignored.split('\n').map((l) => l.trim()));
+    const unignored = SENSITIVE_IGNORES.filter((pattern) => !lines.has(pattern));
+    if (unignored.length === 0) add('gitignore', 'ok', 'secret files are git-ignored');
+    else add('gitignore', 'warn', `.gitignore does not list: ${unignored.join(', ')}`);
+  }
 
   const claudeMd = join(root, 'CLAUDE.md');
   if (existsSync(claudeMd)) {
@@ -111,10 +114,20 @@ export async function collectChecks(
   root: string,
   catalog: Catalog,
   exec: Exec = defaultExec,
+  scope: Scope = 'project',
 ): Promise<Check[]> {
   const result = await inspectProject(root, catalog);
   if (result.status === 'not-initialised') {
-    return [{ name: 'manifest', level: 'fail', message: 'no clonk setup here; run `clonk init`' }];
+    return [
+      {
+        name: 'manifest',
+        level: 'fail',
+        message:
+          scope === 'user'
+            ? 'no clonk setup here; run `clonk user init`'
+            : 'no clonk setup here; run `clonk init`',
+      },
+    ];
   }
   if (result.status === 'broken') {
     return [
@@ -125,7 +138,7 @@ export async function collectChecks(
       },
     ];
   }
-  const checks = stateChecks(root, result.state);
+  const checks = stateChecks(root, result.state, scope);
   if (result.state.config !== null)
     checks.push(...(await toolChecks(root, result.state.config, exec)));
   return checks;
@@ -136,13 +149,20 @@ const MARK: Record<CheckLevel, string> = { ok: 'ok  ', warn: 'warn', fail: 'FAIL
 /** Implements `clonk doctor [--json]`. Exit code 1 if any check fails. */
 export async function runDoctor(
   projectRoot: string,
-  options: { json?: boolean; catalog?: Catalog; io?: CommandIO; exec?: Exec } = {},
+  options: {
+    json?: boolean;
+    catalog?: Catalog;
+    io?: CommandIO;
+    exec?: Exec;
+    scope?: Scope;
+  } = {},
 ): Promise<number> {
   const io = options.io ?? defaultIO;
   const checks = await collectChecks(
     projectRoot,
     options.catalog ?? (await loadCatalog()),
     options.exec,
+    options.scope,
   );
   const failed = checks.filter((c) => c.level === 'fail').length;
   const warned = checks.filter((c) => c.level === 'warn').length;

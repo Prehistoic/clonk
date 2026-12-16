@@ -17,6 +17,7 @@ export const KINDS = [
   'ci',
   'repo-file',
   'scm-file',
+  'user',
 ] as const;
 export type Kind = (typeof KINDS)[number];
 
