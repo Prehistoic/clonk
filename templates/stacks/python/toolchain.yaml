@@ -1,0 +1,55 @@
+tools:
+  - id: ruff
+    role: lint
+    summary: Fast linter covering most of flake8, isort and pyupgrade.
+    why: One tool for linting and formatting; far faster than running pylint and black separately.
+    run: [ruff, check, .]
+    check: [ruff, --version]
+    minVersion: '0.6.0'
+    required: true
+    install: uv add --dev ruff
+  - id: ruff-format
+    role: format
+    summary: Formats code with ruff.
+    why: Uses the same tool as the linter, so there is nothing extra to install.
+    run: [ruff, format, .]
+    check: [ruff, --version]
+    minVersion: '0.6.0'
+    required: true
+    install: uv add --dev ruff
+  - id: mypy
+    role: typecheck
+    summary: Static type checker.
+    why: Catches type errors before runtime; the default checker most Python tooling understands.
+    run: [mypy, .]
+    check: [mypy, --version]
+    minVersion: '1.10.0'
+    required: false
+    install: uv add --dev mypy
+  - id: pytest
+    role: test
+    summary: Test runner.
+    why: The de-facto standard; simple tests and a large plugin ecosystem.
+    run: [pytest]
+    check: [pytest, --version]
+    minVersion: '8.0.0'
+    required: true
+    install: uv add --dev pytest
+  - id: bandit
+    role: sast
+    summary: Finds common security problems in Python code.
+    why: Flags unsafe calls such as eval, shell=True and weak hashing.
+    run: [bandit, -r, ., -q]
+    check: [bandit, --version]
+    minVersion: '1.7.9'
+    required: true
+    install: uv add --dev bandit
+  - id: pip-audit
+    role: deps-audit
+    summary: Checks installed dependencies against known vulnerabilities.
+    why: Uses the PyPA advisory database, so findings are about packages you actually depend on.
+    run: [pip-audit]
+    check: [pip-audit, --version]
+    minVersion: '2.7.0'
+    required: true
+    install: uv add --dev pip-audit

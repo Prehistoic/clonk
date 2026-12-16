@@ -8,6 +8,7 @@ import { runBackup, runDelete, runRepair, runRestore } from './commands/maintena
 import { runInfo } from './commands/info.js';
 import { runInit } from './commands/init.js';
 import { createClackPrompter } from './ui/clack-prompter.js';
+import { runTools } from './commands/tools.js';
 import { runUpgrade } from './commands/upgrade.js';
 import { runUpdate } from './commands/update.js';
 import { getVersion } from './version.js';
@@ -51,6 +52,19 @@ export function buildProgram(): Command {
     .description('show the project setup and what to do next')
     .action(async () => {
       process.exitCode = await runStatus(process.cwd(), { clonkVersion: getVersion() });
+    });
+
+  program
+    .command('tools')
+    .description(
+      "check the stack's lint, test and security tools and show how to install missing ones",
+    )
+    .option('--stack <name>', 'python, typescript, go or rust (default: this project)')
+    .action(async (options: { stack?: string }) => {
+      process.exitCode = await runTools({
+        projectRoot: process.cwd(),
+        ...(options.stack === undefined ? {} : { stack: options.stack }),
+      });
     });
 
   program

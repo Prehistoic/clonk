@@ -1,0 +1,17 @@
+# Tools every stack uses. They are added to each language's own list.
+tools:
+  - id: betterleaks
+    role: secrets
+    summary: Scans files and git history for committed secrets.
+    why: >
+      A gitleaks-compatible scanner from the original Gitleaks author. It is the last line of
+      defence behind the sensitive-file deny rules and .gitignore entries. The version is pinned
+      here; verify the checksum of the release you download.
+    run: [betterleaks, git, ., --config, .betterleaks.toml]
+    check: [betterleaks, version]
+    minVersion: '2.0.0'
+    required: true
+    install: >-
+      Download betterleaks_2.0.3_linux_x64.tar.gz from
+      https://github.com/betterleaks/betterleaks/releases/tag/v2.0.3, verify it against the
+      release's checksums, and put the binary on your PATH

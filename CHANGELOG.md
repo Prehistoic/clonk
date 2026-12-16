@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Per-stack toolchain manifests (Python, TypeScript, Go, Rust) covering lint, format, type check,
+  tests, SAST, dependency audit and secrets scanning.
+- `clonk tools [--stack name]` and tool checks in `clonk doctor` (installed, minimum version,
+  install command; in the strict profile a missing security tool is a failure).
+
 ## [0.4.0] - 2026-12-16
 
 ### Added

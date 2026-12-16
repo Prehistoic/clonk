@@ -1,0 +1,44 @@
+tools:
+  - id: clippy
+    role: lint
+    summary: The Rust linter, including security-relevant lints.
+    why: Maintained with the compiler.
+    run: [cargo, clippy, --all-targets, --, -D, warnings]
+    check: [cargo, clippy, --version]
+    required: true
+    install: rustup component add clippy
+  - id: rustfmt
+    role: format
+    summary: The standard Rust formatter.
+    why: Maintained with the compiler.
+    run: [cargo, fmt]
+    check: [cargo, fmt, --version]
+    required: true
+    install: rustup component add rustfmt
+  - id: cargo-check
+    role: typecheck
+    summary: Type-checks without producing binaries.
+    why: Much faster than a full build.
+    run: [cargo, check, --all-targets]
+    check: [cargo, --version]
+    minVersion: '1.75.0'
+    required: true
+    install: cargo is installed with Rust
+  - id: cargo-test
+    role: test
+    summary: Runs the tests.
+    why: Ships with cargo.
+    run: [cargo, test]
+    check: [cargo, --version]
+    minVersion: '1.75.0'
+    required: true
+    install: cargo is installed with Rust
+  - id: cargo-audit
+    role: deps-audit
+    summary: Checks Cargo.lock against the RustSec advisory database.
+    why: The reference tool for Rust advisories.
+    run: [cargo, audit]
+    check: [cargo, audit, --version]
+    minVersion: '0.20.0'
+    required: true
+    install: cargo install cargo-audit --locked

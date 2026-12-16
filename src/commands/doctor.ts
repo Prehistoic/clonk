@@ -2,6 +2,15 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Catalog, loadCatalog } from '../core/catalog.js';
 import { type ProjectState, inspectProject } from '../core/state.js';
+import type { ProjectConfig } from '../core/config.js';
+import {
+  type Exec,
+  SECURITY_ROLES,
+  checkTool,
+  defaultExec,
+  isKnownStack,
+  loadToolchain,
+} from '../core/toolchain.js';
 import { type CommandIO, defaultIO } from './io.js';
 
 export type CheckLevel = 'ok' | 'warn' | 'fail';
@@ -69,8 +78,40 @@ function stateChecks(root: string, state: ProjectState): Check[] {
   return checks;
 }
 
+async function toolChecks(root: string, config: ProjectConfig, exec: Exec): Promise<Check[]> {
+  if (config.stack === null || !isKnownStack(config.stack)) return [];
+  const toolchain = await loadToolchain(config.stack);
+  const checks: Check[] = [];
+  for (const tool of toolchain.tools) {
+    const status = await checkTool(tool, root, exec);
+    if (status.state === 'ok') {
+      checks.push({
+        name: tool.id,
+        level: 'ok',
+        message: `${tool.id} (${tool.role}) is installed`,
+      });
+      continue;
+    }
+    const strictSecurity = config.profile === 'strict' && SECURITY_ROLES.includes(tool.role);
+    const problem =
+      status.state === 'outdated'
+        ? `${tool.id} ${status.version} is older than the required ${status.minVersion}`
+        : `${tool.id} (${tool.role}) is not installed`;
+    checks.push({
+      name: tool.id,
+      level: strictSecurity ? 'fail' : 'warn',
+      message: `${problem}. Install: ${tool.install}`,
+    });
+  }
+  return checks;
+}
+
 /** Runs every health check without changing anything. */
-export async function collectChecks(root: string, catalog: Catalog): Promise<Check[]> {
+export async function collectChecks(
+  root: string,
+  catalog: Catalog,
+  exec: Exec = defaultExec,
+): Promise<Check[]> {
   const result = await inspectProject(root, catalog);
   if (result.status === 'not-initialised') {
     return [{ name: 'manifest', level: 'fail', message: 'no clonk setup here; run `clonk init`' }];
@@ -84,7 +125,10 @@ export async function collectChecks(root: string, catalog: Catalog): Promise<Che
       },
     ];
   }
-  return stateChecks(root, result.state);
+  const checks = stateChecks(root, result.state);
+  if (result.state.config !== null)
+    checks.push(...(await toolChecks(root, result.state.config, exec)));
+  return checks;
 }
 
 const MARK: Record<CheckLevel, string> = { ok: 'ok  ', warn: 'warn', fail: 'FAIL' };
@@ -92,10 +136,14 @@ const MARK: Record<CheckLevel, string> = { ok: 'ok  ', warn: 'warn', fail: 'FAIL
 /** Implements `clonk doctor [--json]`. Exit code 1 if any check fails. */
 export async function runDoctor(
   projectRoot: string,
-  options: { json?: boolean; catalog?: Catalog; io?: CommandIO } = {},
+  options: { json?: boolean; catalog?: Catalog; io?: CommandIO; exec?: Exec } = {},
 ): Promise<number> {
   const io = options.io ?? defaultIO;
-  const checks = await collectChecks(projectRoot, options.catalog ?? (await loadCatalog()));
+  const checks = await collectChecks(
+    projectRoot,
+    options.catalog ?? (await loadCatalog()),
+    options.exec,
+  );
   const failed = checks.filter((c) => c.level === 'fail').length;
   const warned = checks.filter((c) => c.level === 'warn').length;
 

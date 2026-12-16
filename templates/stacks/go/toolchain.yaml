@@ -1,0 +1,55 @@
+tools:
+  - id: golangci-lint
+    role: lint
+    summary: Runs many Go linters in one pass.
+    why: The standard aggregator; one config, one command.
+    run: [golangci-lint, run]
+    check: [golangci-lint, --version]
+    minVersion: '1.60.0'
+    required: true
+    install: go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
+  - id: gofmt
+    role: format
+    summary: The standard Go formatter.
+    why: Ships with Go.
+    run: [gofmt, -w, .]
+    check: [go, version]
+    minVersion: '1.22.0'
+    required: true
+    install: gofmt is installed with Go
+  - id: go-vet
+    role: typecheck
+    summary: Compiles and vets the code.
+    why: Catches suspicious constructs the compiler allows.
+    run: [go, vet, ./...]
+    check: [go, version]
+    minVersion: '1.22.0'
+    required: true
+    install: go vet is installed with Go
+  - id: go-test
+    role: test
+    summary: Runs the tests.
+    why: Ships with Go.
+    run: [go, test, ./...]
+    check: [go, version]
+    minVersion: '1.22.0'
+    required: true
+    install: go test is installed with Go
+  - id: gosec
+    role: sast
+    summary: Finds security problems in Go code.
+    why: The widely used Go security scanner.
+    run: [gosec, ./...]
+    check: [gosec, --version]
+    minVersion: '2.20.0'
+    required: true
+    install: go install github.com/securego/gosec/v2/cmd/gosec@latest
+  - id: govulncheck
+    role: deps-audit
+    summary: Reports known vulnerabilities in the code paths you actually call.
+    why: Maintained by the Go team; fewer false alarms than a plain dependency list.
+    run: [govulncheck, ./...]
+    check: [govulncheck, --version]
+    minVersion: '1.1.0'
+    required: true
+    install: go install golang.org/x/vuln/cmd/govulncheck@latest
