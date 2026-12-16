@@ -71,6 +71,7 @@ describe('planInstall on an empty project', () => {
       '.claude/hooks/guard-sensitive.sh',
       '.claude/rules/commit-messages.md',
       '.claude/settings.json',
+      '.claude/statusline.sh',
       '.gitignore',
       'CLAUDE.md',
     ]);
@@ -84,7 +85,7 @@ describe('applyInstall', () => {
     const plan = await planInstall(root, components);
     const result = await applyInstall(root, plan, options);
 
-    expect(result.written).toHaveLength(6);
+    expect(result.written).toHaveLength(7);
     expect(read('CLAUDE.md')).toContain('# my-project');
     expect(read('CLAUDE.md')).toContain('<!-- clonk:begin clonk -->');
     expect(read('CLAUDE.md')).toContain('Working agreements');
@@ -97,7 +98,7 @@ describe('applyInstall', () => {
     const manifest = await loadManifest(root);
     expect(manifest.status).toBe('ok');
     if (manifest.status !== 'ok') return;
-    expect(Object.keys(manifest.manifest.files)).toHaveLength(6);
+    expect(Object.keys(manifest.manifest.files)).toHaveLength(7);
     const claude = manifest.manifest.files['CLAUDE.md'];
     expect(claude?.strategy).toBe('section');
     expect(claude?.hash).toBe(sha256(read('.clonk/base/CLAUDE.md')));
@@ -111,7 +112,7 @@ describe('applyInstall', () => {
   it('is idempotent: planning again afterwards finds nothing to do', async () => {
     await applyInstall(root, await planInstall(root, components), options);
     const again = await planInstall(root, components);
-    expect(again.changes.map((c) => c.action)).toEqual(Array(6).fill('unchanged'));
+    expect(again.changes.map((c) => c.action)).toEqual(Array(7).fill('unchanged'));
   });
 
   it('takes a backup that can undo the whole init', async () => {
