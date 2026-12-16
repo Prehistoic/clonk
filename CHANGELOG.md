@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- npm publishing with trusted publishing (OIDC, provenance) as a job in the release workflow,
+  off until the `NPM_PUBLISH` repository variable is `true`; setup in `docs/publishing.md`.
+
 ## [0.8.0] - 2026-12-16
 
 ### Added
