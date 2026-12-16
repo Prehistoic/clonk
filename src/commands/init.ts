@@ -37,6 +37,7 @@ const KIND_TITLES: Record<Kind, string> = {
   ci: 'CI workflows',
   'repo-file': 'Repository files',
   'scm-file': 'Collaboration files',
+  user: 'User-level setup',
 };
 
 const PRESET_BLURBS: Record<Preset, string> = {
@@ -134,7 +135,7 @@ export async function runInit(options: InitOptions): Promise<number> {
   if (!(await browseDocs(prompter, catalog))) return cancel();
 
   const groups: Record<string, Choice<string>[]> = {};
-  for (const kind of KINDS.filter((k) => k !== 'stack')) {
+  for (const kind of KINDS.filter((k) => k !== 'stack' && k !== 'user')) {
     const members = catalog.byKind(kind);
     if (members.length > 0) {
       groups[KIND_TITLES[kind]] = members.map((c) => ({

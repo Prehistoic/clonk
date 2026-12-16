@@ -70,3 +70,11 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 | [rule/conventional-commits](rule/conventional-commits.md) | Conventional Commits and one-concern-per-commit conventions | - | yes | yes |
 | [rule/gitflow](rule/gitflow.md) | Feature, release and main branches with versioned releases | - | - | yes |
 | [rule/repo-hygiene](rule/repo-hygiene.md) | A few always-true repository invariants | - | - | yes |
+
+## User-level setup (~/.claude)
+
+| Component | Summary | minimal | default | full |
+|---|---|---|---|---|
+| [user/permissions](user/permissions.md) | Safe permission defaults for every project, in ~/.claude/settings.json | - | - | - |
+| [user/preferences](user/preferences.md) | Your working preferences in ~/.claude/CLAUDE.md, applied to every project | - | - | - |
+| [user/statusline](user/statusline.md) | The clonk status line in every project | - | - | - |

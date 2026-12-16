@@ -1,0 +1,14 @@
+summary: 'Your working preferences in ~/.claude/CLAUDE.md, applied to every project'
+description: |
+  Adds a clonk-managed section to ~/.claude/CLAUDE.md with engineering, security, safety and commit
+  preferences: small focused changes, Conventional Commits, tests with every change, no secrets, ask
+  before destructive actions, feature branches, and no attribution lines in commits.
+whenToUse: |
+  Once per machine, to have Claude follow the same habits in every repository without repeating
+  them.
+tradeoffs: |
+  Everything in CLAUDE.md is read in every session of every project, so the section is short.
+  Project CLAUDE.md files can add to it. Edit the text after installing if a preference does not
+  suit you; clonk shows the difference before replacing an edit on upgrade. The no-attribution line
+  is a preference, so remove it if you want attribution.
+presets: []
