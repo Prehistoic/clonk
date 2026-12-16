@@ -1,0 +1,12 @@
+summary: 'A short CONTRIBUTING.md describing the workflow'
+description: |
+  Adds CONTRIBUTING.md with the branch, commit, check and changelog conventions this setup assumes,
+  and a note on reporting vulnerabilities privately.
+whenToUse: |
+  When others contribute, or when you want the conventions written down for humans as well as
+  Claude.
+tradeoffs: |
+  It is generic: edit it to match your real process, especially the security contact. It repeats
+  guidance that is also in CLAUDE.md and the rules, so keep the two consistent.
+presets:
+  - full

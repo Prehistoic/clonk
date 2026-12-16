@@ -84,7 +84,7 @@ describe('runInfo', () => {
   it('suggests close matches and exits non-zero for an unknown component', async () => {
     const { err, io } = capture();
     expect(await runInfo('revie', { io })).toBe(1);
-    expect(err.join('\n')).toContain('Did you mean: command/review?');
+    expect(err.join('\n')).toMatch(/Did you mean: .*command\/review/);
   });
 
   it('points to the listing when nothing is close', async () => {

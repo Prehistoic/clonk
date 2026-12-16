@@ -1,0 +1,12 @@
+summary: 'Runs the project build and checks, and reports failures precisely'
+description: |
+  A subagent that runs the project's lint, type check and build through the declared toolchain and
+  reports each failure with its cause.
+whenToUse: |
+  Before you say work is done, or to triage a failing build without filling the main session with
+  logs.
+tradeoffs: |
+  It runs commands, so it needs the permissions for them. It reports; it does not fix.
+presets:
+  - default
+  - full

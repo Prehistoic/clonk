@@ -1,0 +1,6 @@
+# Configuration for the secrets scan (betterleaks). Installed by clonk.
+# Betterleaks does not load this file by itself: the toolchain passes it with --config.
+title = "secrets scan"
+
+[extend]
+useDefault = true

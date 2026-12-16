@@ -17,6 +17,7 @@ export const KINDS = [
   'ci',
   'repo-file',
   'scm-file',
+  'user',
 ] as const;
 export type Kind = (typeof KINDS)[number];
 
@@ -77,7 +78,8 @@ const PATH_RULES: Partial<Record<Kind, (path: string, name: string) => boolean>>
   agent: (p) => /^\.claude\/agents\/[^/]+\.md$/.test(p),
   skill: (p, name) => p.startsWith(`.claude/skills/${name}/`),
   rule: (p) => /^\.claude\/rules\/[^/]+\.md$/.test(p),
-  hook: (p) => p.startsWith('.claude/hooks/') || p === '.claude/statusline.sh',
+  hook: (p) =>
+    p.startsWith('.claude/hooks/') || p === '.claude/statusline.sh' || p === '.betterleaks.toml',
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {

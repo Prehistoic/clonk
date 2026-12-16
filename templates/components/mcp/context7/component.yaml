@@ -1,0 +1,24 @@
+summary: 'Up-to-date library documentation for Claude (Context7)'
+description: |
+  Adds an entry to .mcp.json that starts the Context7 MCP server (@upstash/context7-mcp, pinned to
+  an exact version) with npx. Claude can then look up current documentation and examples for a
+  library instead of relying on what it remembers.
+whenToUse: |
+  When you use fast-moving libraries and want Claude to read their current docs.
+tradeoffs: |
+  It contacts the Context7 service, sending the library names and queries Claude asks about (not
+  your code). No account or key is required for basic use. npx downloads the package on first use.
+  Claude Code asks you to approve project MCP servers before using them. The version is pinned;
+  update it deliberately.
+requires:
+  - node (npx)
+  - network access to the Context7 service
+presets: []
+merge:
+  .mcp.json:
+    mcpServers:
+      context7:
+        command: npx
+        args:
+          - -y
+          - '@upstash/context7-mcp@4.9.13'

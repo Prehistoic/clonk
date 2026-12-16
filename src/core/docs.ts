@@ -12,6 +12,7 @@ const KIND_TITLES: Record<Kind, string> = {
   ci: 'CI workflows',
   'repo-file': 'Repository files',
   'scm-file': 'Collaboration files',
+  user: 'User-level setup (~/.claude)',
 };
 
 function bullets(items: readonly string[], empty: string): string {

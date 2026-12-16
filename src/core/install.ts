@@ -85,6 +85,7 @@ function jsonText(value: Json | undefined): string {
 export async function planInstall(
   projectRoot: string,
   selected: readonly Component[],
+  options: { heading?: string | null } = {},
 ): Promise<InstallPlan> {
   const components = [...selected].sort(byId);
   const changes: PlannedChange[] = [];
@@ -163,9 +164,11 @@ export async function planInstall(
   if (claudeParts.length > 0) {
     const body = claudeParts.map((c) => c.claudeMd as string).join('\n\n');
     changes.push(
-      await sectionChange(projectRoot, 'CLAUDE.md', 'html', body, claudeParts, (content) =>
-        content === null ? `# ${basename(projectRoot)}\n\n` : content,
-      ),
+      await sectionChange(projectRoot, 'CLAUDE.md', 'html', body, claudeParts, (content) => {
+        if (content !== null) return content;
+        const heading = options.heading === undefined ? basename(projectRoot) : options.heading;
+        return heading === null ? '' : `# ${heading}\n\n`;
+      }),
     );
   }
   const ignoreParts = components.filter((c) => c.gitignore.length > 0);

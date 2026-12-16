@@ -1,0 +1,4 @@
+# Who must review changes to which files. Uncomment and edit.
+# Pattern    Owners
+# *          @your-org/your-team
+# /docs/     @your-org/docs

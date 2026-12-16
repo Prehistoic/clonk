@@ -1,0 +1,12 @@
+summary: 'Runs the tests and explains failures'
+description: |
+  A subagent that runs the test suite (or a focused subset), and for each failing test explains what
+  it checks and why it failed.
+whenToUse: |
+  After a change, to get a clear pass or fail without the full log in the main session.
+tradeoffs: |
+  It runs commands, so it needs the permissions for them. It diagnoses; it does not edit tests or
+  code.
+presets:
+  - default
+  - full

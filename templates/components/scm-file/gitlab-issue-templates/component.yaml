@@ -1,0 +1,10 @@
+summary: 'Bug and feature issue templates'
+description: |
+  Adds .gitlab/issue_templates/Bug.md and Feature.md, selectable from the description box when
+  creating an issue.
+whenToUse: |
+  In any GitLab project that accepts issues from people other than the maintainers.
+tradeoffs: |
+  Templates are suggestions: GitLab does not require reporters to use them. They are plain and carry
+  no branding.
+presets: []

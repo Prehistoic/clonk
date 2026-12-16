@@ -11,6 +11,7 @@ import { runInit } from './commands/init.js';
 import { createClackPrompter } from './ui/clack-prompter.js';
 import { runProfile } from './commands/profile.js';
 import { runTools } from './commands/tools.js';
+import { runUserInit, userRoot } from './commands/user.js';
 import { runUpgrade } from './commands/upgrade.js';
 import { runUpdate } from './commands/update.js';
 import { getVersion } from './version.js';
@@ -193,6 +194,79 @@ export function buildProgram(): Command {
         prompter: createClackPrompter(),
         clonkVersion: getVersion(),
         width: process.stdout.columns,
+      });
+    });
+
+  const user = program
+    .command('user')
+    .description('manage your user-level Claude Code setup (~/.claude)');
+
+  user
+    .command('init')
+    .description('install user-level permissions, preferences and the status line')
+    .action(async () => {
+      if (!needTerminal('user init', 'Run it directly in a terminal.')) return;
+      process.exitCode = await runUserInit({
+        root: userRoot(),
+        prompter: createClackPrompter(),
+        clonkVersion: getVersion(),
+        width: process.stdout.columns,
+      });
+    });
+
+  user
+    .command('doctor')
+    .description('check the user-level setup')
+    .option('--json', 'print the result as JSON')
+    .action(async (options: { json?: boolean }) => {
+      process.exitCode = await runDoctor(userRoot(), {
+        json: options.json === true,
+        scope: 'user',
+      });
+    });
+
+  user
+    .command('diff [path]')
+    .description('show how user-level files differ from what clonk installed')
+    .action(async (path: string | undefined) => {
+      process.exitCode = await runDiff(userRoot(), path);
+    });
+
+  user
+    .command('upgrade')
+    .description('bring the user-level setup up to date')
+    .option('--dry-run', 'show what would change without changing anything')
+    .action(async (options: { dryRun?: boolean }) => {
+      const dryRun = options.dryRun === true;
+      if (!dryRun && !needTerminal('user upgrade', 'Use --dry-run to preview without one.')) return;
+      process.exitCode = await runUpgrade({
+        projectRoot: userRoot(),
+        clonkVersion: getVersion(),
+        dryRun,
+        ...(dryRun ? {} : { prompter: createClackPrompter() }),
+      });
+    });
+
+  user
+    .command('backup')
+    .description('snapshot the user-level files clonk manages')
+    .action(async () => {
+      process.exitCode = await runBackup({ projectRoot: userRoot(), clonkVersion: getVersion() });
+    });
+
+  user
+    .command('restore [id]')
+    .description('go back to an earlier user-level backup')
+    .option('--list', 'list backups without restoring')
+    .action(async (id: string | undefined, options: { list?: boolean }) => {
+      const list = options.list === true;
+      if (!list && !needTerminal('user restore', 'Use --list to see backups without one.')) return;
+      process.exitCode = await runRestore({
+        projectRoot: userRoot(),
+        clonkVersion: getVersion(),
+        list,
+        ...(id === undefined ? {} : { id }),
+        ...(list ? {} : { prompter: createClackPrompter() }),
       });
     });
 
