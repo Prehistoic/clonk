@@ -10,7 +10,7 @@ lower="$(printf '%s' "$prompt" | tr '[:upper:]' '[:lower:]')"
 
 hint() { printf 'clonk routing hint: %s\n' "$1"; }
 
-if printf '%s' "$lower" | grep -Eq 'failing test|tests? (fail|broke)|test failure'; then
+if printf '%s' "$lower" | grep -Eq 'failing tests?|tests? (are |is |keeps? )?(fail|broke)|test failure'; then
   hint "the test-runner agent can run the tests and explain the failures."
 elif printf '%s' "$lower" | grep -Eq 'refactor|redesign|rewrite|migrate'; then
   hint "this looks like a large change: consider /plan first, then the plan-reviewer agent."
