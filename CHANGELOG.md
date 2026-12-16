@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The npm package is named `@prehistoic/clonk`, because npm rejects `clonk` as too similar to
+  existing packages. The installed command is still `clonk`.
+
 ## [0.9.0] - 2026-12-16
 
 ### Added
