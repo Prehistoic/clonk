@@ -49,6 +49,20 @@ clonk diff [path]   # your edits and pending template changes, as unified diffs
 clonk doctor        # health checks; exit code 1 on problems (--json for scripts)
 ```
 
+## Upgrading a project
+
+```sh
+clonk upgrade --dry-run   # preview; works without a terminal
+clonk upgrade             # review the plan, resolve conflicts, confirm
+```
+
+`upgrade` compares three versions of each file: what clonk installed, what is on disk, and what
+the current templates say. Files you have not touched are updated; files only you changed are left
+alone; changes on both sides are merged line by line (JSON files by key), and real conflicts ask
+you to keep yours, take the new version, or write conflict markers. Everything is backed up first
+in `.clonk/backups/` and rolled back if a step fails. List paths that must never be touched in
+`.clonk/overrides.json`: `{ "pinned": [".claude/commands/review.md"] }`.
+
 ## Browsing components
 
 ```sh

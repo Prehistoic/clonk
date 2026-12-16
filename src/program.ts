@@ -7,6 +7,7 @@ import { runStatus } from './commands/status.js';
 import { runInfo } from './commands/info.js';
 import { runInit } from './commands/init.js';
 import { createClackPrompter } from './ui/clack-prompter.js';
+import { runUpgrade } from './commands/upgrade.js';
 import { runUpdate } from './commands/update.js';
 import { getVersion } from './version.js';
 
@@ -56,6 +57,27 @@ export function buildProgram(): Command {
     .description('show how installed files differ from what clonk installed and from new templates')
     .action(async (path: string | undefined) => {
       process.exitCode = await runDiff(process.cwd(), path);
+    });
+
+  program
+    .command('upgrade')
+    .description('bring installed files up to date with the current templates')
+    .option('--dry-run', 'show what would change without changing anything')
+    .action(async (options: { dryRun?: boolean }) => {
+      const dryRun = options.dryRun === true;
+      if (!dryRun && (!process.stdin.isTTY || !process.stdout.isTTY)) {
+        process.stderr.write(
+          'clonk: `clonk upgrade` is interactive and needs a terminal. Use --dry-run to preview without one.\n',
+        );
+        process.exitCode = 1;
+        return;
+      }
+      process.exitCode = await runUpgrade({
+        projectRoot: process.cwd(),
+        clonkVersion: getVersion(),
+        dryRun,
+        ...(dryRun ? {} : { prompter: createClackPrompter() }),
+      });
     });
 
   program
