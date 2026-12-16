@@ -71,7 +71,8 @@ jobs:
         run: gh release edit "v$VERSION" --draft=false --latest
 
   npm:
-    # Publishes the same version to npm with trusted publishing (OIDC): no token is stored.
+    # Stages the same version on npm with trusted publishing (OIDC): no token is stored. A person
+    # approves the staged package with 2FA (`npm stage approve`), so publishing needs proof of presence.
     # Off until the repository variable NPM_PUBLISH is "true", which you set after configuring the
     # trusted publisher on npmjs.com (see docs/publishing.md).
     needs: release
@@ -93,12 +94,12 @@ jobs:
       - run: npm install --global npm@11.21.3
       - run: npm ci
       - run: npm run build
-      - name: Publish to npm
+      - name: Stage on npm
         run: |
           name="$(node -p "require('./package.json').name")"
           version="$(node -p "require('./package.json').version")"
           if npm view "$name@$version" version > /dev/null 2>&1; then
-            echo "$name@$version is already on npm; nothing to do"
+            echo "$name@$version is already published on npm; nothing to do"
           else
-            npm publish --provenance --access public
+            npm stage publish --provenance --access public
           fi
