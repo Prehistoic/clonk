@@ -63,6 +63,22 @@ you to keep yours, take the new version, or write conflict markers. Everything i
 in `.clonk/backups/` and rolled back if a step fails. List paths that must never be touched in
 `.clonk/overrides.json`: `{ "pinned": [".claude/commands/review.md"] }`.
 
+## Profiles and guardrails
+
+`clonk profile` shows the active profile; `clonk profile set <minimal|standard|strict>` changes it.
+Hooks read the profile when they run, so the change applies at once and rewrites no files.
+
+| Profile  | Before Claude commits                           | A missing security tool |
+| -------- | ----------------------------------------------- | ----------------------- |
+| minimal  | nothing                                         | warns                   |
+| standard | secrets scan                                    | warns                   |
+| strict   | secrets scan, static analysis, dependency audit | blocks                  |
+
+Secret files are protected in layers: `deny` rules in `.claude/settings.json`, the
+`guard-sensitive` hook (also catches `cat .env` style shell commands and fails closed on malformed
+input), `.gitignore` entries, and the secrets scan. `clonk doctor` warns when a pattern is missing
+from `.gitignore`.
+
 ## Toolchains
 
 Each supported stack (Python, TypeScript, Go, Rust) declares the tools its hooks and CI rely on in

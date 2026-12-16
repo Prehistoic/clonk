@@ -8,6 +8,7 @@ import { runBackup, runDelete, runRepair, runRestore } from './commands/maintena
 import { runInfo } from './commands/info.js';
 import { runInit } from './commands/init.js';
 import { createClackPrompter } from './ui/clack-prompter.js';
+import { runProfile } from './commands/profile.js';
 import { runTools } from './commands/tools.js';
 import { runUpgrade } from './commands/upgrade.js';
 import { runUpdate } from './commands/update.js';
@@ -52,6 +53,19 @@ export function buildProgram(): Command {
     .description('show the project setup and what to do next')
     .action(async () => {
       process.exitCode = await runStatus(process.cwd(), { clonkVersion: getVersion() });
+    });
+
+  program
+    .command('profile [action] [name]')
+    .description(
+      'show the active profile, or change it with `profile set <minimal|standard|strict>`',
+    )
+    .action(async (action: string | undefined, name: string | undefined) => {
+      process.exitCode = await runProfile({
+        projectRoot: process.cwd(),
+        ...(action === undefined ? {} : { action }),
+        ...(name === undefined ? {} : { name }),
+      });
     });
 
   program
