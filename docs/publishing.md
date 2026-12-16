@@ -7,6 +7,9 @@ it.
 
 ## One-time setup
 
+The package is published under your scope as `@prehistoic/clonk` (npm refused the unscoped name
+`clonk` as too similar to existing packages). The command it installs is still `clonk`.
+
 npm can only attach a trusted publisher to a package that already exists, so the first version is
 published by hand.
 
@@ -21,7 +24,7 @@ published by hand.
 
    Use two-factor authentication on the account.
 
-2. **Add the trusted publisher** on npmjs.com: package `clonk` → Settings → Trusted publisher →
+2. **Add the trusted publisher** on npmjs.com: package `@prehistoic/clonk` → Settings → Trusted publisher →
    GitHub Actions, with
 
    - Organization or user: `Prehistoic`

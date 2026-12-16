@@ -1,6 +1,6 @@
 {
-  "name": "clonk",
-  "version": "0.9.0",
+  "name": "@prehistoic/clonk",
+  "version": "0.9.1",
   "description": "Scaffold and manage a complete Claude Code workflow for your projects",
   "type": "module",
   "license": "MIT",
