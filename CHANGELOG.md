@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-16
+
+### Added
+
+- `clonk upgrade [--dry-run]`: three-way update of installed files (installed vs. yours vs. new
+  templates) with line-based merging, key-based merging for JSON, per-conflict choices, restore of
+  missing files, new template files, backup before writing and rollback on failure.
+- `clonk backup`, `clonk restore [id] [--list]`, `clonk repair [--dry-run]` and `clonk delete`.
+- `.clonk/overrides.json` with `pinned` paths that upgrade never touches.
+- `clonk status`, `clonk diff [path]` and `clonk doctor [--json]`: read-only commands that compare
+  what clonk installed, what is on disk and what the current templates would install.
+
 ## [0.3.0] - 2026-12-16
 
 ### Added

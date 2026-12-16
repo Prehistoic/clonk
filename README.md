@@ -39,6 +39,43 @@ If anything fails part-way, every change is rolled back.
 
 `clonk init` needs a terminal and refuses to run in a pipe or script.
 
+## Checking a project
+
+These commands only read; they work without a terminal and change nothing.
+
+```sh
+clonk status        # preset, profile, stack, file health and a suggested next step
+clonk diff [path]   # your edits and pending template changes, as unified diffs
+clonk doctor        # health checks; exit code 1 on problems (--json for scripts)
+```
+
+## Upgrading a project
+
+```sh
+clonk upgrade --dry-run   # preview; works without a terminal
+clonk upgrade             # review the plan, resolve conflicts, confirm
+```
+
+`upgrade` compares three versions of each file: what clonk installed, what is on disk, and what
+the current templates say. Files you have not touched are updated; files only you changed are left
+alone; changes on both sides are merged line by line (JSON files by key), and real conflicts ask
+you to keep yours, take the new version, or write conflict markers. Everything is backed up first
+in `.clonk/backups/` and rolled back if a step fails. List paths that must never be touched in
+`.clonk/overrides.json`: `{ "pinned": [".claude/commands/review.md"] }`.
+
+## Backups, repair and removal
+
+```sh
+clonk backup           # snapshot everything clonk tracks
+clonk restore --list   # list backups (no terminal needed)
+clonk restore [id]     # go back to one; the current state is backed up first
+clonk repair           # rebuild lost or damaged install records from what is on disk
+clonk delete           # remove what clonk installed; your edits and the backups stay
+```
+
+`upgrade`, `delete` and `restore` always take a backup first. `repair` never changes your files:
+it only records which components are still intact on disk.
+
 ## Browsing components
 
 ```sh

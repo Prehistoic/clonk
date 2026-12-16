@@ -18,6 +18,11 @@ import { resolveInsideReal } from './safe-path.js';
 /** The id of the one clonk-managed section in CLAUDE.md and .gitignore. */
 export const SECTION_ID = 'clonk';
 
+/** Which comment style marks the managed section in a file. */
+export function sectionStyleFor(path: string): 'html' | 'hash' {
+  return path === '.gitignore' ? 'hash' : 'html';
+}
+
 export type ChangeAction =
   /** The path does not exist yet. */
   | 'create'
