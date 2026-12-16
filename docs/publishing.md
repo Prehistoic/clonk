@@ -22,7 +22,8 @@ published by hand.
    npm publish --access public
    ```
 
-   Use two-factor authentication on the account.
+   Use two-factor authentication on the account. (For later versions you can stage from your
+   machine instead: `npm stage publish --access public`, then approve it as below.)
 
 2. **Add the trusted publisher** on npmjs.com: package `@prehistoic/clonk` → Settings → Trusted publisher →
    GitHub Actions, with
@@ -31,6 +32,8 @@ published by hand.
    - Repository: `clonk`
    - Workflow filename: `release.yml`
    - Environment: (leave empty)
+   - Allowed commands: **stage publish** only (the CLI equivalent is
+     `npm trust github ... --allow-stage-publish`), not direct publish
 
 3. **Switch the workflow on**: in the repository, Settings → Secrets and variables → Actions →
    Variables, add `NPM_PUBLISH` = `true`.
@@ -41,5 +44,16 @@ published by hand.
 ## What happens on each release
 
 After the GitHub release is published, the `npm` job in `release.yml` builds the package and runs
-`npm publish --provenance`. It skips the publish if that version is already on npm, so re-running
-the workflow is safe.
+`npm stage publish --provenance`. The package is **staged**, not public: nobody can install it
+until you approve it with two-factor authentication.
+
+```sh
+npm stage list @prehistoic/clonk          # find the stage id
+npm stage download <stage-id>             # optional: inspect the tarball
+npm stage approve <stage-id>              # publishes it (asks for 2FA)
+npm stage reject <stage-id>               # or discard it
+```
+
+The job skips staging if that version is already published. Staged versions share the version
+number with published ones, so a version that is staged must be approved or rejected before it can
+be staged again.
