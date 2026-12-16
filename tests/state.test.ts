@@ -55,7 +55,7 @@ function catalogWithNewTemplate(id: string, transform: (content: string) => stri
 
 describe('inspectProject', () => {
   it('reports a fresh install as clean', async () => {
-    expect(Object.values(await health())).toEqual(Array(5).fill('clean'));
+    expect(Object.values(await health())).toEqual(Array(7).fill('clean'));
   });
 
   it('reports a project without clonk as not initialised', async () => {
