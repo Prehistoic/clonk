@@ -1,0 +1,16 @@
+# Runs the project's own checks before each commit. Enable with: pre-commit install
+repos:
+  - repo: local
+    hooks:
+      - id: clonk-secrets
+        name: secrets scan
+        entry: .claude/hooks/run-tool.sh secrets
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: clonk-lint
+        name: lint
+        entry: .claude/hooks/run-tool.sh lint
+        language: system
+        pass_filenames: false
+        always_run: true

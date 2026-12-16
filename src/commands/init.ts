@@ -135,7 +135,7 @@ export async function runInit(options: InitOptions): Promise<number> {
   if (!(await browseDocs(prompter, catalog))) return cancel();
 
   const groups: Record<string, Choice<string>[]> = {};
-  for (const kind of KINDS.filter((k) => k !== 'stack' && k !== 'user')) {
+  for (const kind of KINDS.filter((k) => k !== 'stack' && k !== 'user' && k !== 'scm-file')) {
     const members = catalog.byKind(kind);
     if (members.length > 0) {
       groups[KIND_TITLES[kind]] = members.map((c) => ({
@@ -175,6 +175,27 @@ export async function runInit(options: InitOptions): Promise<number> {
     });
     if (answer === CANCEL) return cancel();
     stack = answer;
+  }
+
+  const hostFiles =
+    scm === 'none' ? [] : catalog.byKind('scm-file').filter((c) => c.name.startsWith(`${scm}-`));
+  if (hostFiles.length > 0) {
+    const kept = await prompter.groupMultiselect({
+      message: `Add collaboration files for ${scm === 'github' ? 'GitHub' : 'GitLab'}? Untick what you do not want.`,
+      groups: {
+        'Collaboration files': hostFiles.map((c) => ({
+          value: c.id,
+          label: c.id,
+          hint: c.summary,
+        })),
+      },
+      initial: hostFiles.map((c) => c.id),
+    });
+    if (kept === CANCEL) return cancel();
+    for (const id of kept) {
+      const component = catalog.get(id);
+      if (component !== undefined && !chosen.includes(component)) chosen.push(component);
+    }
   }
 
   const toolchain = stack === null ? undefined : catalog.get(`stack/${stack}`);

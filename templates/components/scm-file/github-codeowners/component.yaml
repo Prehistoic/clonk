@@ -1,0 +1,11 @@
+summary: 'A CODEOWNERS file, ready to fill in'
+description: |
+  Adds .github/CODEOWNERS with commented examples. Code owners are requested for review
+  automatically, and branch protection can require their approval.
+whenToUse: |
+  When you want specific people or teams to review changes to specific parts of the repository.
+tradeoffs: |
+  It does nothing until you replace the examples with real handles, because clonk cannot know who
+  owns what. Invalid handles are ignored by GitHub, so check the CODEOWNERS page on GitHub after
+  editing.
+presets: []

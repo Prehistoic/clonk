@@ -71,6 +71,38 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 | [rule/gitflow](rule/gitflow.md) | Feature, release and main branches with versioned releases | - | - | yes |
 | [rule/repo-hygiene](rule/repo-hygiene.md) | A few always-true repository invariants | - | - | yes |
 
+## MCP servers
+
+| Component | Summary | minimal | default | full |
+|---|---|---|---|---|
+| [mcp/context7](mcp/context7.md) | Up-to-date library documentation for Claude (Context7) | - | - | - |
+
+## CI workflows
+
+| Component | Summary | minimal | default | full |
+|---|---|---|---|---|
+| [ci/github-ci](ci/github-ci.md) | GitHub Actions: lint, types, tests, static analysis, dependency audit and secrets scan | - | - | yes |
+| [ci/github-claude-review](ci/github-claude-review.md) | GitHub Actions: a Claude review comment on every pull request | - | - | - |
+| [ci/gitlab-ci](ci/gitlab-ci.md) | GitLab CI: lint, types, tests, static analysis, dependency audit and secrets scan | - | - | yes |
+
+## Repository files
+
+| Component | Summary | minimal | default | full |
+|---|---|---|---|---|
+| [repo-file/changelog](repo-file/changelog.md) | A CHANGELOG.md in Keep a Changelog format | - | - | yes |
+| [repo-file/contributing](repo-file/contributing.md) | A short CONTRIBUTING.md describing the workflow | - | - | yes |
+| [repo-file/pre-commit](repo-file/pre-commit.md) | A pre-commit configuration that runs the secrets scan and linter | - | - | yes |
+
+## Collaboration files
+
+| Component | Summary | minimal | default | full |
+|---|---|---|---|---|
+| [scm-file/github-codeowners](scm-file/github-codeowners.md) | A CODEOWNERS file, ready to fill in | - | - | - |
+| [scm-file/github-issue-templates](scm-file/github-issue-templates.md) | Bug report and feature request issue forms | - | - | - |
+| [scm-file/github-pr-template](scm-file/github-pr-template.md) | A pull request template with a checklist for tests, scans and changelog | - | - | - |
+| [scm-file/gitlab-issue-templates](scm-file/gitlab-issue-templates.md) | Bug and feature issue templates | - | - | - |
+| [scm-file/gitlab-mr-template](scm-file/gitlab-mr-template.md) | A merge request template with a checklist for tests, scans and changelog | - | - | - |
+
 ## User-level setup (~/.claude)
 
 | Component | Summary | minimal | default | full |

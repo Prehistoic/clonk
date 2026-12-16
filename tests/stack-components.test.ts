@@ -50,7 +50,7 @@ describe('generated stack components', () => {
     expect(statSync(wrapper).mode & 0o111).not.toBe(0);
     const catalog = await loadCatalog();
     const hook = catalog.get('hook/run-tool');
-    expect(hook?.files[0]?.executable).toBe(true);
+    expect(hook?.files.find((f) => f.path.endsWith('run-tool.sh'))?.executable).toBe(true);
   });
 });
 

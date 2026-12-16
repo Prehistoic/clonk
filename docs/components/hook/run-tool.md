@@ -36,5 +36,6 @@ project's own checks without prompting.
 
 ## What it changes in your project
 
+- .betterleaks.toml (created)
 - .claude/hooks/run-tool.sh (created)
 - .claude/settings.json (merged: existing entries are kept)

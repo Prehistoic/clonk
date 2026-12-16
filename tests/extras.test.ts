@@ -1,0 +1,128 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
+import { type Catalog, loadCatalog } from '../src/core/catalog.js';
+
+let catalog: Catalog;
+beforeAll(async () => {
+  catalog = await loadCatalog();
+});
+
+const content = (id: string, path: string): string => {
+  const file = catalog.get(id)?.files.find((f) => f.path === path);
+  if (file === undefined) throw new Error(`${id} has no ${path}`);
+  return file.content;
+};
+
+describe('CI components', () => {
+  const workflows: [string, string][] = [
+    ['ci/github-ci', '.github/workflows/ci.yml'],
+    ['ci/github-claude-review', '.github/workflows/claude-review.yml'],
+    ['ci/gitlab-ci', '.gitlab-ci.yml'],
+  ];
+
+  it.each(workflows)('%s is valid YAML', (id, path) => {
+    expect(parse(content(id, path))).toBeTypeOf('object');
+  });
+
+  it.each(workflows.slice(0, 2))('%s pins every third-party action to a commit SHA', (id, path) => {
+    const uses = [...content(id, path).matchAll(/uses: (\S+)/g)].map((m) => m[1] ?? '');
+    expect(uses.length).toBeGreaterThan(0);
+    for (const u of uses) expect(u, u).toMatch(/@[0-9a-f]{40}$/);
+  });
+
+  it('the GitHub CI runs every role through the wrapper in the strict profile', () => {
+    const text = content('ci/github-ci', '.github/workflows/ci.yml');
+    expect(text).toContain('CLONK_PROFILE: strict');
+    for (const role of ['lint', 'typecheck', 'test', 'sast', 'deps-audit', 'secrets']) {
+      expect(text).toContain(`run: .claude/hooks/run-tool.sh ${role}`);
+    }
+    expect(text).not.toContain('run-tool.sh format');
+    expect(text).toContain('fetch-depth: 0');
+    expect(text).toContain('persist-credentials: false');
+  });
+
+  it('verifies the betterleaks download against a pinned checksum', () => {
+    for (const [id, path] of [workflows[0], workflows[2]] as [string, string][]) {
+      const text = content(id, path);
+      expect(text, id).toMatch(/[0-9a-f]{64}/);
+      expect(text, id).toContain('sha256sum --check');
+    }
+  });
+
+  it('GitLab CI has a job per language, chosen by marker file', () => {
+    const doc = parse(content('ci/gitlab-ci', '.gitlab-ci.yml')) as Record<string, unknown>;
+    const jobs = Object.keys(doc).filter((k) => k.startsWith('checks:'));
+    expect(jobs.sort()).toEqual(['checks:go', 'checks:node', 'checks:python', 'checks:rust']);
+  });
+
+  it('the Claude review skips forks and treats pull request text as untrusted', () => {
+    const text = content('ci/github-claude-review', '.github/workflows/claude-review.yml');
+    expect(text).toContain('head.repo.full_name == github.repository');
+    expect(text).toContain('untrusted');
+    expect(text).toContain('secrets.ANTHROPIC_API_KEY');
+  });
+});
+
+describe('collaboration files', () => {
+  it('GitHub issue forms are valid YAML with the fields GitHub requires', () => {
+    for (const name of ['bug', 'feature']) {
+      const form = parse(
+        content('scm-file/github-issue-templates', `.github/ISSUE_TEMPLATE/${name}.yml`),
+      ) as {
+        name: string;
+        description: string;
+        body: unknown[];
+      };
+      expect(form.name).toBeTruthy();
+      expect(form.description).toBeTruthy();
+      expect(form.body.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('puts each host’s files where that host reads them', () => {
+    const paths = (id: string) => catalog.get(id)?.files.map((f) => f.path) ?? [];
+    expect(paths('scm-file/github-pr-template')).toEqual(['.github/PULL_REQUEST_TEMPLATE.md']);
+    expect(paths('scm-file/github-codeowners')).toEqual(['.github/CODEOWNERS']);
+    expect(paths('scm-file/gitlab-mr-template')).toEqual([
+      '.gitlab/merge_request_templates/Default.md',
+    ]);
+    expect(paths('scm-file/gitlab-issue-templates').sort()).toEqual([
+      '.gitlab/issue_templates/Bug.md',
+      '.gitlab/issue_templates/Feature.md',
+    ]);
+  });
+
+  it('keeps the templates free of tool branding', () => {
+    for (const component of catalog.byKind('scm-file')) {
+      for (const file of component.files) {
+        expect(file.content.toLowerCase(), file.path).not.toMatch(/claude|clonk|anthropic/);
+      }
+    }
+  });
+});
+
+describe('other extras', () => {
+  it('the MCP server is pinned to an exact version and documents its network use', () => {
+    const component = catalog.get('mcp/context7');
+    const servers = (
+      component?.merge['.mcp.json'] as { mcpServers: Record<string, { args: string[] }> }
+    ).mcpServers;
+    expect(servers['context7']?.args.join(' ')).toMatch(/@upstash\/context7-mcp@\d+\.\d+\.\d+$/);
+    expect(component?.tradeoffs).toContain('contacts');
+  });
+
+  it('pre-commit uses only local hooks, so nothing external needs trusting', () => {
+    const doc = parse(content('repo-file/pre-commit', '.pre-commit-config.yaml')) as {
+      repos: { repo: string }[];
+    };
+    expect(doc.repos.every((r) => r.repo === 'local')).toBe(true);
+  });
+
+  it('the secrets config ships with the wrapper so the toolchain command works', () => {
+    expect(content('hook/run-tool', '.betterleaks.toml')).toContain('useDefault = true');
+  });
+
+  it('the changelog starts with an Unreleased section', () => {
+    expect(content('repo-file/changelog', 'CHANGELOG.md')).toContain('## [Unreleased]');
+  });
+});

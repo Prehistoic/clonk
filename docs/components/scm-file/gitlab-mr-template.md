@@ -1,0 +1,32 @@
+# scm-file/gitlab-mr-template
+
+> A merge request template with a checklist for tests, scans and changelog
+
+## What it does
+
+Adds .gitlab/merge_request_templates/Default.md, which pre-fills every new merge request with
+sections for what and why, how it was checked, and notes for the reviewer, and a checklist: tests,
+lint and types, security scans, changelog, and no secrets.
+
+## When to use it
+
+In any GitLab project where more than one person (or Claude) opens merge requests.
+
+## Trade-offs
+
+The checklist assumes you keep a CHANGELOG and run security scans; edit it if you do not. GitLab
+uses the template named Default automatically for new merge requests.
+
+## Requires
+
+Nothing beyond Claude Code itself.
+
+## Included in presets
+
+- minimal: not included
+- default: not included
+- full: not included
+
+## What it changes in your project
+
+- .gitlab/merge_request_templates/Default.md (created)
