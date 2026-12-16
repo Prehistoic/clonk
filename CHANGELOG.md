@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-16
+
 ### Changed
 
 - First stable release. Commands, flags and the `.clonk/` file formats now follow semantic
