@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `clonk init`: interactive setup with presets, a component picker, an optional docs browser, a
+  review screen and a final confirmation. Nothing is written before the confirmation, cancelling
+  writes nothing, existing files are merged or kept (never overwritten silently), and a failure
+  rolls every change back.
+- Core components: a CLAUDE.md section with working agreements, safe permission defaults
+  (including deny rules for secret files), and `.gitignore` entries.
+- Detection of stack, git host and branch, read from the files without running git.
+- End-to-end tests that drive the built CLI in a pseudo-terminal.
 - Component catalog: every installable component carries metadata (what it does, when to use it,
   trade-offs, requirements, presets) that is validated on load.
 - `clonk info [component]` shows that documentation in the terminal; `docs/components/` holds the
