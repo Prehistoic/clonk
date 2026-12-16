@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main, 'release/**']
+
+permissions:
+  contents: read
+
+env:
+  BETTERLEAKS_VERSION: 2.0.3
+  BETTERLEAKS_SHA256: 08300905d9c526a19712779ba05084a734ed9fdcc633da72a8ec4a708a6ba2ac
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - name: Shellcheck
+        run: shellcheck install.sh scripts/*.sh
+      - name: Installer smoke test
+        run: |
+          scripts/build-release.sh "$RUNNER_TEMP/release"
+          version="$(node -p "require('./package.json').version")"
+          mkdir -p "$RUNNER_TEMP/served/v$version" "$RUNNER_TEMP/home"
+          cp "$RUNNER_TEMP"/release/* "$RUNNER_TEMP/served/v$version/"
+          HOME="$RUNNER_TEMP/home" CLONK_VERSION="$version" \
+            CLONK_BASE_URL="file://$RUNNER_TEMP/served" ./install.sh
+          test "$("$RUNNER_TEMP/home/.local/bin/clonk" --version)" = "$version"
+      - name: Dependency audit
+        run: npm audit --audit-level=high
+      - name: Install betterleaks
+        run: |
+          dir="$(mktemp -d)"
+          curl -fsSL -o "$dir/betterleaks.tar.gz" \
+            "https://github.com/betterleaks/betterleaks/releases/download/v${BETTERLEAKS_VERSION}/betterleaks_${BETTERLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${BETTERLEAKS_SHA256}  $dir/betterleaks.tar.gz" | sha256sum --check -
+          tar -xzf "$dir/betterleaks.tar.gz" -C "$dir" betterleaks
+          echo "$dir" >> "$GITHUB_PATH"
+      - name: Secrets scan
+        run: betterleaks git .

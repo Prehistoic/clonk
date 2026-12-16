@@ -1,0 +1,71 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Read version
+        id: version
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Check whether this version is already published
+        id: state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.version.outputs.version }}
+        run: |
+          # "published" -> nothing to do; "draft" -> finish it; "missing" -> create it.
+          if is_draft="$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null)"; then
+            if [ "$is_draft" = "true" ]; then state=draft; else state=published; fi
+          else
+            state=missing
+          fi
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+          echo "$TAG is $state"
+      - name: Run checks
+        if: steps.state.outputs.state != 'published'
+        run: npm run check
+      - name: Build release assets
+        if: steps.state.outputs.state != 'published'
+        run: scripts/build-release.sh release-assets
+      - name: Create draft release
+        if: steps.state.outputs.state == 'missing'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          scripts/changelog-section.sh "$VERSION" > release-notes.md
+          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" \
+            --title "v$VERSION" --notes-file release-notes.md
+      - name: Upload assets
+        if: steps.state.outputs.state != 'published'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release upload "v$VERSION" \
+            "release-assets/clonk-$VERSION.tar.gz" release-assets/checksums.txt --clobber
+      - name: Publish release
+        if: steps.state.outputs.state != 'published'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: gh release edit "v$VERSION" --draft=false --latest

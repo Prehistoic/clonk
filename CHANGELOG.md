@@ -1,0 +1,21 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-16
+
+### Added
+
+- CLI entry point with `--version`.
+- TypeScript, ESLint, Prettier and Vitest tooling.
+- CI workflow (lint, type check, format, tests, build, dependency audit, secrets scan).
+- Branch policy workflow enforcing the `feature/*` -> `release/*` -> `main` flow.
+- MIT license.
+- `install.sh`: curl installer with checksum verification, atomic install and upgrade in place.
+- Release workflow: a merge to `main` publishes a GitHub release from the changelog section,
+  with a tarball and a checksum file.
