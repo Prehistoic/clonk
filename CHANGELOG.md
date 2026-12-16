@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Core engine (internal): validated manifest, safe path handling that refuses traversal and symlink
+  escapes, atomic file writes, three-way text and JSON merging, managed Markdown sections, and
+  timestamped backups with restore.
+
 ## [0.2.0] - 2026-12-16
 
 ### Added
