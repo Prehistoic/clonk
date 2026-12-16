@@ -7,11 +7,24 @@ import { assertSafeRelativePath } from './safe-path.js';
 
 export const MANIFEST_SCHEMA_VERSION = 1;
 
+/**
+ * How clonk owns a path:
+ * - `file`: clonk wrote the whole file.
+ * - `json`: clonk contributes keys to a shared JSON file (settings.json, .mcp.json).
+ * - `section`: clonk owns one marked section of a file the user owns (CLAUDE.md, .gitignore).
+ */
+export type Strategy = 'file' | 'json' | 'section';
+export const STRATEGIES: readonly Strategy[] = ['file', 'json', 'section'];
+
 export interface ManifestEntry {
-  /** SHA-256 of the file as clonk installed it. A different hash on disk means the user edited it. */
+  /**
+   * SHA-256 of what clonk contributes to the path: the whole file, the JSON document it
+   * contributed, or the section body. A different current value means the user edited it.
+   */
   hash: string;
-  /** Catalog id of the component that owns this file, for example `command/review`. */
-  component: string;
+  strategy: Strategy;
+  /** Catalog ids of the components that contribute to this path, sorted. */
+  components: string[];
   /** clonk version whose template produced the file. */
   templateVersion: string;
   /** Unix permission bits when they matter (hook scripts need the executable bit). */
@@ -45,10 +58,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function parseEntry(path: string, value: unknown): ManifestEntry {
   if (!isRecord(value)) throw new Error(`entry for '${path}' is not an object`);
-  const { hash, component, templateVersion, mode } = value;
+  const { hash, strategy, components, templateVersion, mode } = value;
   if (!isSha256(hash)) throw new Error(`entry for '${path}' has an invalid hash`);
-  if (typeof component !== 'string' || component === '') {
-    throw new Error(`entry for '${path}' has no component`);
+  if (typeof strategy !== 'string' || !(STRATEGIES as readonly string[]).includes(strategy)) {
+    throw new Error(`entry for '${path}' has an invalid strategy`);
+  }
+  if (
+    !Array.isArray(components) ||
+    components.length === 0 ||
+    components.some((c) => typeof c !== 'string' || c === '')
+  ) {
+    throw new Error(`entry for '${path}' needs a non-empty list of components`);
   }
   if (typeof templateVersion !== 'string' || templateVersion === '') {
     throw new Error(`entry for '${path}' has no templateVersion`);
@@ -61,7 +81,8 @@ function parseEntry(path: string, value: unknown): ManifestEntry {
   }
   return {
     hash,
-    component,
+    strategy: strategy as Strategy,
+    components: components as string[],
     templateVersion,
     ...(mode === undefined ? {} : { mode: mode as number }),
   };
