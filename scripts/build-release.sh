@@ -20,7 +20,7 @@ rm -rf dist
 npm run build
 
 mkdir -p "$stage/$name"
-cp -R dist package.json package-lock.json LICENSE README.md CHANGELOG.md "$stage/$name/"
+cp -R dist templates package.json package-lock.json LICENSE README.md CHANGELOG.md "$stage/$name/"
 (cd "$stage/$name" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund)
 chmod +x "$stage/$name/dist/cli.js"
 

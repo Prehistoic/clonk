@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 
@@ -23,4 +24,27 @@ export function installDir(env: Env = process.env, home: string = homedir()): st
   const override = env['CLONK_HOME'];
   if (override !== undefined && override !== '') return override;
   return join(xdg(env['XDG_DATA_HOME'], join(home, '.local', 'share')), 'clonk');
+}
+
+/** Directory holding clonk's own state inside a scaffolded project. */
+export function clonkDir(projectRoot: string): string {
+  return join(projectRoot, '.clonk');
+}
+
+export function manifestPath(projectRoot: string): string {
+  return join(clonkDir(projectRoot), 'manifest.json');
+}
+
+/** Copies of every file as clonk installed it: the "base" of the three-way merge on upgrade. */
+export function baseDir(projectRoot: string): string {
+  return join(clonkDir(projectRoot), 'base');
+}
+
+export function backupsDir(projectRoot: string): string {
+  return join(clonkDir(projectRoot), 'backups');
+}
+
+/** The bundled templates. Sits at the package root, one level above both src/ and dist/. */
+export function templatesDir(): string {
+  return fileURLToPath(new URL('../../templates/', import.meta.url));
 }
