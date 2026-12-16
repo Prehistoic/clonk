@@ -11,6 +11,17 @@ per-language toolchains with security scanning, and collaboration files for GitH
 - Linux
 - Node.js 20 or newer
 
+## Install
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Prehistoic/clonk/main/install.sh | bash
+```
+
+The installer downloads the latest published release, verifies its SHA-256 checksum, and installs
+it under `~/.local/share/clonk` with a `clonk` symlink in `~/.local/bin`. It needs no `sudo`, and it
+checks for Node.js 20 or newer but never installs Node for you. Re-run it to upgrade.
+Set `CLONK_VERSION=x.y.z` to install a specific version.
+
 ## Development
 
 ```sh
