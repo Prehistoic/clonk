@@ -63,6 +63,19 @@ you to keep yours, take the new version, or write conflict markers. Everything i
 in `.clonk/backups/` and rolled back if a step fails. List paths that must never be touched in
 `.clonk/overrides.json`: `{ "pinned": [".claude/commands/review.md"] }`.
 
+## Toolchains
+
+Each supported stack (Python, TypeScript, Go, Rust) declares the tools its hooks and CI rely on in
+`templates/stacks/<stack>/toolchain.yaml`: lint, format, type check, tests, a security scanner,
+a dependency audit, and `betterleaks` for secrets. `clonk tools` checks which are installed
+(and recent enough) and prints the install command for the rest; `clonk doctor` reports the same.
+clonk never installs system tools for you.
+
+```sh
+clonk tools                 # this project's stack
+clonk tools --stack go
+```
+
 ## Backups, repair and removal
 
 ```sh

@@ -19,6 +19,21 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 |---|---|---|---|---|
 | [command/review](command/review.md) | Review the current changes for correctness, security and clarity | yes | yes | yes |
 
+## Hooks
+
+| Component | Summary | minimal | default | full |
+|---|---|---|---|---|
+| [hook/run-tool](hook/run-tool.md) | One wrapper that runs the stack's lint, format, test and security tools safely | - | - | - |
+
+## Language toolchains
+
+| Component | Summary | minimal | default | full |
+|---|---|---|---|---|
+| [stack/go](stack/go.md) | Go toolchain: lint, format, type check, tests and security scanners | - | - | - |
+| [stack/python](stack/python.md) | Python toolchain: lint, format, type check, tests and security scanners | - | - | - |
+| [stack/rust](stack/rust.md) | Rust toolchain: lint, format, type check, tests and security scanners | - | - | - |
+| [stack/typescript](stack/typescript.md) | TypeScript toolchain: lint, format, type check, tests and security scanners | - | - | - |
+
 ## Rules
 
 | Component | Summary | minimal | default | full |

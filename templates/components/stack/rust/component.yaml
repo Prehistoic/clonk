@@ -1,0 +1,34 @@
+summary: "Rust toolchain: lint, format, type check, tests and security scanners"
+description: |
+  Declares the tools Claude and your CI use for Rust projects and wires them in:
+
+  - clippy (lint): The Rust linter, including security-relevant lints.
+  - rustfmt (format): The standard Rust formatter.
+  - cargo-check (typecheck): Type-checks without producing binaries.
+  - cargo-test (test): Runs the tests.
+  - cargo-audit (deps-audit): Checks Cargo.lock against the RustSec advisory database.
+  - betterleaks (secrets): Scans files and git history for committed secrets.
+
+  Adds `.claude/toolchain/rust.tsv` (read by `.claude/hooks/run-tool.sh`), a short Commands section in CLAUDE.md, and permission rules that allow exactly these commands. Installing it also installs the `hook/run-tool` wrapper.
+whenToUse: |
+  In a Rust project. Without it Claude guesses which linter or test runner to use, and nothing checks for vulnerable dependencies or committed secrets.
+tradeoffs: |
+  clonk never installs the tools itself: run `clonk tools` to see which are missing and how to install them. The permission rules allow only the exact commands listed here, so a tool you swap in needs its own rule. The security tools are required in the strict profile, so a missing one blocks there and only warns elsewhere.
+requires:
+  - clippy
+  - rustfmt
+  - cargo-check
+  - cargo-test
+  - cargo-audit
+  - betterleaks
+presets: []
+merge:
+  .claude/settings.json:
+    permissions:
+      allow:
+        - Bash(betterleaks git . --config .betterleaks.toml)
+        - Bash(cargo audit)
+        - Bash(cargo check --all-targets)
+        - Bash(cargo clippy --all-targets -- -D warnings)
+        - Bash(cargo fmt)
+        - Bash(cargo test)

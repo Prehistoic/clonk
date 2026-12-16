@@ -31,6 +31,7 @@ const KIND_TITLES: Record<Kind, string> = {
   command: 'Slash commands',
   skill: 'Skills',
   hook: 'Hooks',
+  stack: 'Language toolchains',
   rule: 'Rules',
   mcp: 'MCP servers',
   ci: 'CI workflows',
@@ -133,7 +134,7 @@ export async function runInit(options: InitOptions): Promise<number> {
   if (!(await browseDocs(prompter, catalog))) return cancel();
 
   const groups: Record<string, Choice<string>[]> = {};
-  for (const kind of KINDS) {
+  for (const kind of KINDS.filter((k) => k !== 'stack')) {
     const members = catalog.byKind(kind);
     if (members.length > 0) {
       groups[KIND_TITLES[kind]] = members.map((c) => ({
@@ -173,6 +174,23 @@ export async function runInit(options: InitOptions): Promise<number> {
     });
     if (answer === CANCEL) return cancel();
     stack = answer;
+  }
+
+  const toolchain = stack === null ? undefined : catalog.get(`stack/${stack}`);
+  if (stack !== null && toolchain !== undefined) {
+    const answer = await prompter.confirm({
+      message: `Set up the ${stack} toolchain? (${toolchain.summary})`,
+      initial: preset !== 'minimal',
+    });
+    if (answer === CANCEL) return cancel();
+    if (answer) {
+      for (const id of [toolchain.id, 'hook/run-tool']) {
+        const component = catalog.get(id);
+        if (component !== undefined && !chosen.includes(component)) chosen.push(component);
+      }
+    } else {
+      stack = null;
+    }
   }
 
   const plan = await planInstall(projectRoot, chosen);

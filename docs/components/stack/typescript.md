@@ -1,0 +1,47 @@
+# stack/typescript
+
+> TypeScript toolchain: lint, format, type check, tests and security scanners
+
+## What it does
+
+Declares the tools Claude and your CI use for TypeScript projects and wires them in:
+
+- eslint (lint): Linter for JavaScript and TypeScript, including security rules.
+- prettier (format): Opinionated code formatter.
+- tsc (typecheck): The TypeScript compiler, used only to check types.
+- vitest (test): Test runner.
+- eslint-plugin-security (sast): ESLint rules that flag risky patterns such as eval and unsafe regexes.
+- npm-audit (deps-audit): Checks dependencies against the npm advisory database.
+- betterleaks (secrets): Scans files and git history for committed secrets.
+
+Adds `.claude/toolchain/typescript.tsv` (read by `.claude/hooks/run-tool.sh`), a short Commands section in CLAUDE.md, and permission rules that allow exactly these commands. Installing it also installs the `hook/run-tool` wrapper.
+
+## When to use it
+
+In a TypeScript project. Without it Claude guesses which linter or test runner to use, and nothing checks for vulnerable dependencies or committed secrets.
+
+## Trade-offs
+
+clonk never installs the tools itself: run `clonk tools` to see which are missing and how to install them. The permission rules allow only the exact commands listed here, so a tool you swap in needs its own rule. The security tools are required in the strict profile, so a missing one blocks there and only warns elsewhere.
+
+## Requires
+
+- `eslint`
+- `prettier`
+- `tsc`
+- `vitest`
+- `eslint-plugin-security`
+- `npm-audit`
+- `betterleaks`
+
+## Included in presets
+
+- minimal: not included
+- default: not included
+- full: not included
+
+## What it changes in your project
+
+- .claude/settings.json (merged: existing entries are kept)
+- .claude/toolchain/typescript.tsv (created)
+- CLAUDE.md (a clonk-managed section is added or updated; the rest is untouched)
