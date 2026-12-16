@@ -1,6 +1,9 @@
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Command } from 'commander';
+import { runDiff } from './commands/diff.js';
+import { runDoctor } from './commands/doctor.js';
+import { runStatus } from './commands/status.js';
 import { runInfo } from './commands/info.js';
 import { runInit } from './commands/init.js';
 import { createClackPrompter } from './ui/clack-prompter.js';
@@ -31,6 +34,28 @@ export function buildProgram(): Command {
     .description('show what a component does, when to use it and what it changes')
     .action(async (component: string | undefined) => {
       process.exitCode = await runInfo(component);
+    });
+
+  program
+    .command('doctor')
+    .description('check that the clonk setup in this project is healthy')
+    .option('--json', 'print the result as JSON')
+    .action(async (options: { json?: boolean }) => {
+      process.exitCode = await runDoctor(process.cwd(), { json: options.json === true });
+    });
+
+  program
+    .command('status')
+    .description('show the project setup and what to do next')
+    .action(async () => {
+      process.exitCode = await runStatus(process.cwd(), { clonkVersion: getVersion() });
+    });
+
+  program
+    .command('diff [path]')
+    .description('show how installed files differ from what clonk installed and from new templates')
+    .action(async (path: string | undefined) => {
+      process.exitCode = await runDiff(process.cwd(), path);
     });
 
   program

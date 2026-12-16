@@ -307,7 +307,7 @@ export interface Catalog {
   suggest(query: string): string[];
 }
 
-function makeCatalog(components: Component[]): Catalog {
+export function createCatalog(components: Component[]): Catalog {
   return {
     components,
     get: (id) => components.find((c) => c.id === id),
@@ -364,5 +364,5 @@ export async function loadCatalog(dir: string = templatesDir()): Promise<Catalog
   }
 
   if (issues.length > 0) throw new CatalogError(issues);
-  return makeCatalog(components);
+  return createCatalog(components);
 }
