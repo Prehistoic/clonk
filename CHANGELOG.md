@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `clonk status`, `clonk diff [path]` and `clonk doctor [--json]`: read-only commands that compare
+  what clonk installed, what is on disk and what the current templates would install.
+
 ## [0.3.0] - 2026-12-16
 
 ### Added

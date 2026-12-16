@@ -39,6 +39,16 @@ If anything fails part-way, every change is rolled back.
 
 `clonk init` needs a terminal and refuses to run in a pipe or script.
 
+## Checking a project
+
+These commands only read; they work without a terminal and change nothing.
+
+```sh
+clonk status        # preset, profile, stack, file health and a suggested next step
+clonk diff [path]   # your edits and pending template changes, as unified diffs
+clonk doctor        # health checks; exit code 1 on problems (--json for scripts)
+```
+
 ## Browsing components
 
 ```sh
