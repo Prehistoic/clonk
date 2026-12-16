@@ -13,6 +13,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { listBackups } from '../src/core/backup.js';
 import { type Component, loadCatalog } from '../src/core/catalog.js';
+import { baseComponents } from './helpers/base-components.js';
 import { loadProjectConfig, type ProjectConfig } from '../src/core/config.js';
 import { sha256 } from '../src/core/hash.js';
 import { applyInstall, InstallError, isInitialised, planInstall } from '../src/core/install.js';
@@ -36,7 +37,7 @@ beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'clonk-scaffold-'));
   root = join(dir, 'my-project');
   mkdirSync(root);
-  components = (await loadCatalog()).components.filter((c) => c.presets.includes('default'));
+  components = baseComponents(await loadCatalog());
 });
 
 afterEach(() => {

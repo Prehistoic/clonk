@@ -1,0 +1,11 @@
+summary: 'A few always-true repository invariants'
+description: |
+  Short rules loaded in every session: never commit secrets, keep the changelog current, use
+  Conventional Commits, add tests with behaviour changes, and run the declared toolchain commands.
+whenToUse: |
+  In any repository you want kept tidy. The long procedure lives in the `repo-scaffolding` skill;
+  this rule holds only the non-negotiables.
+tradeoffs: |
+  Rules load into every session, so this one is deliberately a handful of lines.
+presets:
+  - full

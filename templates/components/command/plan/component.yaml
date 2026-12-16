@@ -1,0 +1,12 @@
+summary: 'Plan a change before making it'
+description: |
+  Explores the relevant code and produces a short, ordered plan with the files to change, the tests
+  to add and the risks, then waits for approval.
+whenToUse: |
+  Before any change that touches more than a couple of files, or when the right approach is not
+  obvious.
+tradeoffs: |
+  It spends tokens exploring before it writes anything. For a one-line fix it is overkill.
+presets:
+  - default
+  - full

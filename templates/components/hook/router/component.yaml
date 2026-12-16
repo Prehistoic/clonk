@@ -1,0 +1,22 @@
+summary: 'Suggests the right command or agent from your prompt'
+description: |
+  Adds a UserPromptSubmit hook, `.claude/hooks/router.sh`, that looks for keywords in your prompt
+  and adds a one-line hint to the context, for example suggesting `/plan` for a large change or the
+  `test-runner` agent when you mention failing tests.
+whenToUse: |
+  When you have installed the clonk commands and agents and want Claude nudged toward them.
+tradeoffs: |
+  Keyword matching is crude and can suggest the wrong helper; the hint is advice, never an action.
+  It adds a few tokens to prompts that match. It reads your prompt locally and sends nothing
+  anywhere.
+requires:
+  - bash
+presets:
+  - full
+merge:
+  .claude/settings.json:
+    hooks:
+      UserPromptSubmit:
+        - hooks:
+            - type: command
+              command: $CLAUDE_PROJECT_DIR/.claude/hooks/router.sh

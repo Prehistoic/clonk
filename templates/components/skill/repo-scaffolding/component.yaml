@@ -1,0 +1,13 @@
+summary: 'How to set up or restructure a repository: layout, docs, tests, CI and security'
+description: |
+  The full procedure for creating repository content: layout per stack, README, LICENSE, CHANGELOG,
+  .gitignore, CONTRIBUTING, tests, CI, pre-commit and security tooling. Per-stack detail lives in
+  reference files that load only when needed.
+whenToUse: |
+  When creating a new project or filling in what an existing one lacks. Claude loads it on demand,
+  so it costs nothing in sessions that do not scaffold.
+tradeoffs: |
+  It is guidance, not automation: Claude still writes the files and you review them. It assumes the
+  tools in `.clonk/` and the toolchain table, so it is most useful with a stack component installed.
+presets:
+  - full

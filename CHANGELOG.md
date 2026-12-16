@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Commands `/start`, `/end`, `/plan`, `/commit` and `/learn` and the agents `plan-reviewer`,
+  `code-simplifier`, `build-validator` and `test-runner` (default preset).
+- Opt-in (full preset): commands `/fix-issue` and `/scaffold`; skills `repo-scaffolding` (with
+  per-stack references), `agent-routing` and `security-review`; rules `repo-hygiene` and
+  `gitflow`; and the `hook/router` prompt hook that suggests the right helper.
+
 ## [0.6.0] - 2026-12-16
 
 ### Added

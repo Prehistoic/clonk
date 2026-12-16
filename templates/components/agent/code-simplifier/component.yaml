@@ -1,0 +1,11 @@
+summary: 'Suggests simplifications for recently changed code'
+description: |
+  A read-only subagent that looks at a diff and points out needless complexity: dead code,
+  duplication, over-abstraction and unclear names.
+whenToUse: |
+  After a feature works and its tests pass, before review.
+tradeoffs: |
+  It only suggests; you or Claude apply the changes. It can miss context that is outside the diff.
+presets:
+  - default
+  - full
