@@ -4,7 +4,11 @@ A CLI that scaffolds and manages a complete [Claude Code](https://claude.com/cla
 workflow for your projects: agents, slash commands, skills, hooks, permissions, a status line,
 per-language toolchains with security scanning, and collaboration files for GitHub and GitLab.
 
-> **Status:** early development (0.1.0). Only `clonk --version` exists so far.
+> **Status:** pre-1.0. The commands below work and are tested, but expect changes between
+> minor versions (see [CHANGELOG](CHANGELOG.md)). Linux only; Claude Code only.
+
+See [docs/commands.md](docs/commands.md) for every command and [docs/gitflow.md](docs/gitflow.md)
+for the branch and release process.
 
 ## Requirements
 
@@ -138,6 +142,12 @@ turned off:
 - `{ "updateCheck": false }` in `~/.config/clonk/config.json`.
 
 `clonk update` only replaces copies installed by `install.sh`.
+
+## Shell completion
+
+```sh
+source <(clonk completion bash)   # or zsh; fish: clonk completion fish | source
+```
 
 ## Development
 

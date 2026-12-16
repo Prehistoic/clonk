@@ -4,6 +4,21 @@
   "description": "Scaffold and manage a complete Claude Code workflow for your projects",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Prehistoic/clonk.git"
+  },
+  "homepage": "https://github.com/Prehistoic/clonk#readme",
+  "bugs": {
+    "url": "https://github.com/Prehistoic/clonk/issues"
+  },
+  "keywords": [
+    "claude-code",
+    "scaffold",
+    "cli",
+    "claude",
+    "developer-tools"
+  ],
   "bin": {
     "clonk": "dist/cli.js"
   },
