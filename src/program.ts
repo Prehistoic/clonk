@@ -1,6 +1,8 @@
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Command } from 'commander';
+import { loadCatalog } from './core/catalog.js';
+import { SHELLS, type Shell, renderCompletion } from './commands/completion.js';
 import { runDiff } from './commands/diff.js';
 import { runDoctor } from './commands/doctor.js';
 import { runReport } from './commands/report.js';
@@ -116,6 +118,21 @@ export function buildProgram(): Command {
         dryRun,
         ...(dryRun ? {} : { prompter: createClackPrompter() }),
       });
+    });
+
+  program
+    .command('completion <shell>')
+    .description(`print a shell completion script (${SHELLS.join(', ')})`)
+    .action(async (shell: string) => {
+      if (!(SHELLS as readonly string[]).includes(shell)) {
+        process.stderr.write(
+          `clonk: unknown shell '${shell}'. Use one of: ${SHELLS.join(', ')}.\n`,
+        );
+        process.exitCode = 1;
+        return;
+      }
+      const ids = (await loadCatalog()).components.map((c) => c.id);
+      process.stdout.write(renderCompletion(shell as Shell, program, ids));
     });
 
   const needTerminal = (name: string, hint: string): boolean => {

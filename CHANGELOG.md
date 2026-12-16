@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-16
+
+### Added
+
+- `clonk completion <bash|zsh|fish>`, built from the real command tree.
+- `docs/commands.md` and `docs/gitflow.md`.
+
 ## [0.7.0] - 2026-12-16
 
 ### Added
