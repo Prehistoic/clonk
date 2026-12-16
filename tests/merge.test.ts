@@ -217,6 +217,19 @@ describe('managed sections', () => {
     );
   });
 
+  it('supports hash-style markers for files like .gitignore', () => {
+    const original = 'node_modules/\n';
+    const once = upsertManagedSection(original, 'clonk', '.env\n.clonk/backups/', 'hash');
+    expect(once).toBe(
+      'node_modules/\n\n# clonk:begin clonk\n.env\n.clonk/backups/\n# clonk:end clonk\n',
+    );
+    expect(readManagedSection(once, 'clonk', 'hash')).toBe('.env\n.clonk/backups/');
+    expect(upsertManagedSection(once, 'clonk', 'new', 'hash')).toContain('\nnew\n');
+    expect(removeManagedSection(once, 'clonk', 'hash')).toBe('node_modules/\n');
+    // html markers do not see hash sections and vice versa
+    expect(readManagedSection(once, 'clonk')).toBeNull();
+  });
+
   it('rejects a section id that could break out of the comment', () => {
     expect(() => upsertManagedSection('', 'a --> <b', 'x')).toThrow(/invalid section id/);
   });

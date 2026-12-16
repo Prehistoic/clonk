@@ -26,12 +26,14 @@ function sample() {
   const manifest = emptyManifest('0.3.0');
   manifest.files['CLAUDE.md'] = {
     hash: sha256('hello'),
-    component: 'core/claude-md',
+    strategy: 'section',
+    components: ['core/claude-md'],
     templateVersion: '0.3.0',
   };
   manifest.files['.claude/hooks/format.sh'] = {
     hash: sha256('#!/bin/sh'),
-    component: 'hook/format',
+    strategy: 'file',
+    components: ['hook/format'],
     templateVersion: '0.3.0',
     mode: 0o755,
   };
@@ -68,7 +70,12 @@ describe('previous copy', () => {
   it('keeps the last good manifest when saving a new one', async () => {
     await saveManifest(root, sample());
     const next = sample();
-    next.files['extra.md'] = { hash: sha256('x'), component: 'c', templateVersion: '0.3.0' };
+    next.files['extra.md'] = {
+      hash: sha256('x'),
+      strategy: 'file',
+      components: ['c'],
+      templateVersion: '0.3.0',
+    };
     await saveManifest(root, next);
 
     const previous = JSON.parse(readFileSync(previousManifestPath(root), 'utf8'));
@@ -120,7 +127,14 @@ describe('loadManifest', () => {
       JSON.stringify({
         schemaVersion: 1,
         clonkVersion: '0.3.0',
-        files: { 'CLAUDE.md': { hash: 'nope', component: 'c', templateVersion: '0.3.0' } },
+        files: {
+          'CLAUDE.md': {
+            hash: 'nope',
+            strategy: 'file',
+            components: ['c'],
+            templateVersion: '0.3.0',
+          },
+        },
       }),
     );
     const result = await loadManifest(root);
@@ -130,7 +144,12 @@ describe('loadManifest', () => {
 });
 
 describe('parseManifest security', () => {
-  const entry = { hash: sha256('x'), component: 'c', templateVersion: '0.3.0' };
+  const entry = {
+    hash: sha256('x'),
+    strategy: 'file',
+    components: ['c'],
+    templateVersion: '0.3.0',
+  };
   const make = (path: string) => ({
     schemaVersion: 1,
     clonkVersion: '0.3.0',
@@ -152,6 +171,16 @@ describe('parseManifest security', () => {
     );
     expect(Object.keys(parsed.files)).toEqual(['__proto__']);
     expect(({} as Record<string, unknown>)['hash']).toBeUndefined();
+  });
+
+  it('rejects an unknown strategy and an empty component list', () => {
+    const files = (e: object) => ({
+      schemaVersion: 1,
+      clonkVersion: '0.3.0',
+      files: { 'a.md': e },
+    });
+    expect(() => parseManifest(files({ ...entry, strategy: 'overwrite' }))).toThrow(/strategy/);
+    expect(() => parseManifest(files({ ...entry, components: [] }))).toThrow(/components/);
   });
 
   it('rejects an out-of-range mode', () => {

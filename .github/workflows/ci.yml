@@ -26,6 +26,8 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run build
+      - name: End-to-end tests in a pseudo-terminal
+        run: npx vitest run --config vitest.e2e.config.ts
       - name: Shellcheck
         run: shellcheck install.sh scripts/*.sh
       - name: Installer smoke test
@@ -50,4 +52,4 @@ jobs:
           tar -xzf "$dir/betterleaks.tar.gz" -C "$dir" betterleaks
           echo "$dir" >> "$GITHUB_PATH"
       - name: Secrets scan
-        run: betterleaks git .
+        run: betterleaks git . --config .betterleaks.toml

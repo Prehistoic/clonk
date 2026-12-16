@@ -2,6 +2,8 @@ import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Command } from 'commander';
 import { runInfo } from './commands/info.js';
+import { runInit } from './commands/init.js';
+import { createClackPrompter } from './ui/clack-prompter.js';
 import { runUpdate } from './commands/update.js';
 import { getVersion } from './version.js';
 
@@ -29,6 +31,25 @@ export function buildProgram(): Command {
     .description('show what a component does, when to use it and what it changes')
     .action(async (component: string | undefined) => {
       process.exitCode = await runInfo(component);
+    });
+
+  program
+    .command('init')
+    .description('set up Claude Code in this project')
+    .action(async () => {
+      if (!process.stdin.isTTY || !process.stdout.isTTY) {
+        process.stderr.write(
+          'clonk: `clonk init` is interactive and needs a terminal. Run it directly in a terminal, not through a pipe or script.\n',
+        );
+        process.exitCode = 1;
+        return;
+      }
+      process.exitCode = await runInit({
+        projectRoot: process.cwd(),
+        prompter: createClackPrompter(),
+        clonkVersion: getVersion(),
+        width: process.stdout.columns,
+      });
     });
 
   return program;

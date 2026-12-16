@@ -1,6 +1,7 @@
 import { PRESETS, KINDS, type Catalog, type Component, type Kind } from './catalog.js';
 
 const KIND_TITLES: Record<Kind, string> = {
+  core: 'Core setup',
   agent: 'Agents',
   command: 'Slash commands',
   skill: 'Skills',
@@ -20,7 +21,9 @@ function describeChanges(component: Component): string[] {
   const created = new Set(component.files.map((f) => f.path));
   return component.touches.map((path) => {
     if (created.has(path)) return `${path} (created)`;
-    if (path === 'CLAUDE.md') return `${path} (a clonk-managed section is added or updated)`;
+    if (path === 'CLAUDE.md' || path === '.gitignore') {
+      return `${path} (a clonk-managed section is added or updated; the rest is untouched)`;
+    }
     return `${path} (merged: existing entries are kept)`;
   });
 }

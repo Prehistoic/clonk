@@ -1,0 +1,63 @@
+summary: Safe permission defaults for .claude/settings.json
+description: |
+  Adds permission rules to the shared `.claude/settings.json`, creating it if needed. It allows a
+  few read-only git commands so Claude does not prompt for them, asks before commands that are hard
+  to undo (`git push`, `git reset`, `git clean`, `rm -rf`, `sudo`), and denies reading or editing
+  common secret files: `.env` files, private keys, `.npmrc`, `.pypirc`, and the SSH, AWS and GnuPG
+  directories in your home folder.
+whenToUse: |
+  In every project. It keeps Claude from touching credentials even when it is asked to explore
+  freely, and it removes prompts for harmless read-only commands.
+tradeoffs: |
+  `deny` and `ask` rules take effect immediately for everyone who clones the repository, but `allow`
+  rules in a committed file only apply after each teammate trusts the folder in Claude Code. The
+  `.env` rules are listed by name (`.env`, `.env.local`, `.env.production` and so on) because a
+  deny rule cannot make an exception for `.env.example`; if your secrets live under another file
+  name, add a rule for it. Existing entries in your settings.json are kept, and these rules are only
+  added alongside them.
+presets:
+  - minimal
+  - default
+  - full
+merge:
+  .claude/settings.json:
+    $schema: https://json.schemastore.org/claude-code-settings.json
+    permissions:
+      allow:
+        - Bash(git status)
+        - Bash(git diff *)
+        - Bash(git log *)
+        - Bash(git show *)
+        - Bash(git blame *)
+        - Bash(git ls-files *)
+      ask:
+        - Bash(git push *)
+        - Bash(git reset *)
+        - Bash(git clean *)
+        - Bash(rm -rf *)
+        - Bash(sudo *)
+      deny:
+        - Read(./.env)
+        - Read(./.env.local)
+        - Read(./.env.*.local)
+        - Read(./.env.development)
+        - Read(./.env.test)
+        - Read(./.env.staging)
+        - Read(./.env.production)
+        - Edit(./.env)
+        - Edit(./.env.local)
+        - Edit(./.env.*.local)
+        - Edit(./.env.development)
+        - Edit(./.env.test)
+        - Edit(./.env.staging)
+        - Edit(./.env.production)
+        - Read(**/*.pem)
+        - Read(**/*.key)
+        - Read(**/id_rsa*)
+        - Read(**/id_ed25519*)
+        - Read(**/credentials.json)
+        - Read(**/.npmrc)
+        - Read(**/.pypirc)
+        - Read(~/.ssh/**)
+        - Read(~/.aws/**)
+        - Read(~/.gnupg/**)

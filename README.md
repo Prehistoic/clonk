@@ -22,6 +22,23 @@ it under `~/.local/share/clonk` with a `clonk` symlink in `~/.local/bin`. It nee
 checks for Node.js 20 or newer but never installs Node for you. Re-run it to upgrade.
 Set `CLONK_VERSION=x.y.z` to install a specific version.
 
+## Setting up a project
+
+```sh
+cd your-project
+clonk init
+```
+
+`init` is interactive. It looks at your project (stack, git host, existing Claude Code files),
+asks for a preset (`minimal`, `default` or `full`) and which components to install, then shows a
+review of every file it will create, merge or leave alone. Nothing is written until you confirm,
+and Ctrl+C at any point writes nothing. Existing files are never overwritten silently: your
+`CLAUDE.md`, `.gitignore` and `settings.json` keep everything you wrote and only get clonk's
+additions, and a differing file asks whether to keep yours or replace it (yours is backed up).
+If anything fails part-way, every change is rolled back.
+
+`clonk init` needs a terminal and refuses to run in a pipe or script.
+
 ## Browsing components
 
 ```sh
@@ -54,6 +71,7 @@ turned off:
 npm ci
 npm run check   # lint, type check, format check, tests
 npm run docs    # regenerate docs/components from the templates
+npm run test:e2e  # drive the built CLI in a pseudo-terminal (needs python3)
 npm run build
 node dist/cli.js --version
 ```

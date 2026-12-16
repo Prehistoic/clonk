@@ -1,0 +1,13 @@
+# Secrets scan configuration. betterleaks never loads this file on its own: CI passes it with
+# --config, so a repository cannot weaken its own scan by accident.
+title = "clonk"
+
+# Discard a finding only when it is the fake credential used as a test fixture, in that one file.
+# Keep every exception this narrow (one file and one exact value, never a directory) and say why.
+# Fixture: tests/detect.test.ts checks that remote URL parsing ignores the user:password part.
+filter = '''
+attributes["path"] == "tests/detect.test.ts" && finding["match"] contains "user:token@"
+'''
+
+[extend]
+useDefault = true

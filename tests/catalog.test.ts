@@ -210,6 +210,24 @@ describe('validation', () => {
   });
 });
 
+describe('gitignore contributions', () => {
+  it('are loaded and counted in what the component touches', async () => {
+    component('core', 'ignore', {
+      meta: `${VALID_META}gitignore:\n  - .env\n  - '!.env.example'\n`,
+    });
+    const loaded = (await loadCatalog(dir)).get('core/ignore');
+    expect(loaded?.gitignore).toEqual(['.env', '!.env.example']);
+    expect(loaded?.touches).toEqual(['.gitignore']);
+  });
+
+  it('must be single-line patterns', async () => {
+    component('core', 'bad', { meta: `${VALID_META}gitignore:\n  - "a\\nb"\n` });
+    expect((await issuesFor()).join('\n')).toContain(
+      'gitignore must be a list of single-line patterns',
+    );
+  });
+});
+
 describe('bundled templates', () => {
   it('load without errors and every component is documented', async () => {
     const catalog = await loadCatalog();
