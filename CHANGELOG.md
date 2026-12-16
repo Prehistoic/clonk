@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `hook/guard-sensitive`: a PreToolUse hook (in the default preset) that blocks Bash, Read, Edit and
+  Write calls naming secret files, including shell commands such as `cat .env`. It fails closed.
+- `hook/commit-gate` (full preset): runs the security checks for the active profile before Claude
+  commits.
+- `clonk profile [set <name>]` and the minimal, standard and strict profiles, read by hooks at
+  run time.
+
 ## [0.5.0] - 2026-12-16
 
 ### Added

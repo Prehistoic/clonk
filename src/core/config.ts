@@ -73,3 +73,10 @@ export async function loadProjectConfig(projectRoot: string): Promise<ConfigLoad
     },
   };
 }
+
+export const PROFILE_SUMMARIES: Record<Profile, string> = {
+  minimal: 'formatting and secret-file guards only; suited to adopting clonk in an older codebase',
+  standard: 'adds a secrets scan before commits; missing security tools only warn',
+  strict:
+    'adds static analysis and dependency audit before commits; a missing security tool blocks',
+};
