@@ -1,6 +1,7 @@
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Command } from 'commander';
+import { runInfo } from './commands/info.js';
 import { runUpdate } from './commands/update.js';
 import { getVersion } from './version.js';
 
@@ -21,6 +22,13 @@ export function buildProgram(): Command {
         scriptPath: realpathSync(fileURLToPath(import.meta.url)),
         checkOnly: options.check === true,
       });
+    });
+
+  program
+    .command('info [component]')
+    .description('show what a component does, when to use it and what it changes')
+    .action(async (component: string | undefined) => {
+      process.exitCode = await runInfo(component);
     });
 
   return program;

@@ -1,0 +1,348 @@
+import { readdir, readFile, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+import { parse } from 'yaml';
+import type { Json } from './merge.js';
+import { templatesDir } from './paths.js';
+import { assertSafeRelativePath } from './safe-path.js';
+
+export const KINDS = [
+  'agent',
+  'command',
+  'skill',
+  'hook',
+  'rule',
+  'mcp',
+  'ci',
+  'repo-file',
+  'scm-file',
+] as const;
+export type Kind = (typeof KINDS)[number];
+
+export const PRESETS = ['minimal', 'default', 'full'] as const;
+export type Preset = (typeof PRESETS)[number];
+
+export interface ComponentFile {
+  /** Project-relative POSIX path the file is installed at. */
+  path: string;
+  content: string;
+  executable: boolean;
+}
+
+export interface Component {
+  /** `<kind>/<name>`, for example `command/review`. */
+  id: string;
+  kind: Kind;
+  name: string;
+  summary: string;
+  description: string;
+  whenToUse: string;
+  tradeoffs: string;
+  requires: string[];
+  presets: Preset[];
+  /** JSON fragments merged additively into shared files such as `.claude/settings.json`. */
+  merge: Record<string, Json>;
+  /** Body of a clonk-managed section in CLAUDE.md, if the component adds one. */
+  claudeMd: string | null;
+  files: ComponentFile[];
+  /** Every project file the component creates or changes. Computed, never hand-written. */
+  touches: string[];
+}
+
+export class CatalogError extends Error {
+  constructor(public readonly issues: string[]) {
+    super(`invalid component catalog:\n${issues.map((i) => `  - ${i}`).join('\n')}`);
+    this.name = 'CatalogError';
+  }
+}
+
+const METADATA_KEYS = new Set([
+  'summary',
+  'description',
+  'whenToUse',
+  'tradeoffs',
+  'requires',
+  'presets',
+  'merge',
+]);
+const NAME = /^[a-z0-9][a-z0-9-]*$/;
+
+/** Where a kind of component is allowed to put files. Undefined means no restriction. */
+const PATH_RULES: Partial<Record<Kind, (path: string, name: string) => boolean>> = {
+  command: (p) => /^\.claude\/commands\/[^/]+\.md$/.test(p),
+  agent: (p) => /^\.claude\/agents\/[^/]+\.md$/.test(p),
+  skill: (p, name) => p.startsWith(`.claude/skills/${name}/`),
+  rule: (p) => /^\.claude\/rules\/[^/]+\.md$/.test(p),
+  hook: (p) => p.startsWith('.claude/hooks/'),
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function frontmatter(content: string): Record<string, unknown> | null {
+  const match = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(content);
+  if (match === null) return null;
+  try {
+    const parsed: unknown = parse(match[1] ?? '');
+    return isRecord(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+async function readFilesRecursive(dir: string, prefix = ''): Promise<ComponentFile[]> {
+  const files: ComponentFile[] = [];
+  const entries = await readdir(dir, { withFileTypes: true });
+  for (const entry of entries.sort((a, b) => (a.name < b.name ? -1 : 1))) {
+    const relative = prefix === '' ? entry.name : `${prefix}/${entry.name}`;
+    if (entry.isDirectory()) {
+      files.push(...(await readFilesRecursive(join(dir, entry.name), relative)));
+    } else if (entry.isFile()) {
+      const info = await stat(join(dir, entry.name));
+      files.push({
+        path: relative,
+        content: await readFile(join(dir, entry.name), 'utf8'),
+        executable: (info.mode & 0o111) !== 0,
+      });
+    } else {
+      throw new Error(`'${relative}' is not a regular file or directory`);
+    }
+  }
+  return files;
+}
+
+function requireText(meta: Record<string, unknown>, key: string, issues: string[]): string {
+  const value = meta[key];
+  if (typeof value !== 'string' || value.trim() === '') {
+    issues.push(`${key} is required and must be non-empty text`);
+    return '';
+  }
+  return value.trim();
+}
+
+function checkPayloadFrontmatter(component: Component, issues: string[]): void {
+  for (const file of component.files) {
+    if (!file.path.endsWith('.md')) continue;
+    const isCommand = component.kind === 'command';
+    const isAgent = component.kind === 'agent';
+    const isSkillEntry = component.kind === 'skill' && file.path.endsWith('/SKILL.md');
+    if (!isCommand && !isAgent && !isSkillEntry) continue;
+
+    const meta = frontmatter(file.content);
+    if (meta === null) {
+      issues.push(`${file.path} needs YAML frontmatter`);
+      continue;
+    }
+    const required = isCommand ? ['description'] : ['name', 'description'];
+    for (const key of required) {
+      if (typeof meta[key] !== 'string' || meta[key] === '') {
+        issues.push(`${file.path} frontmatter is missing '${key}'`);
+      }
+    }
+    if ((isAgent || isSkillEntry) && meta['name'] !== component.name) {
+      issues.push(`${file.path} frontmatter name must be '${component.name}'`);
+    }
+  }
+}
+
+async function loadComponent(dir: string, kindName: string, nameName: string): Promise<Component> {
+  const issues: string[] = [];
+  const id = `${kindName}/${nameName}`;
+
+  if (!(KINDS as readonly string[]).includes(kindName)) issues.push(`unknown kind '${kindName}'`);
+  if (!NAME.test(nameName))
+    issues.push(`name '${nameName}' must be lower-case letters, digits and dashes`);
+  const kind = kindName as Kind;
+
+  let meta: Record<string, unknown> = {};
+  try {
+    const parsed: unknown = parse(await readFile(join(dir, 'component.yaml'), 'utf8'));
+    if (isRecord(parsed)) meta = parsed;
+    else issues.push('component.yaml must be a mapping');
+  } catch (error) {
+    issues.push(
+      `cannot read component.yaml: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+
+  for (const key of Object.keys(meta)) {
+    if (!METADATA_KEYS.has(key)) issues.push(`unknown key '${key}' in component.yaml`);
+  }
+
+  const summary = requireText(meta, 'summary', issues);
+  if (summary.includes('\n') || summary.length > 100) {
+    issues.push('summary must be a single line of at most 100 characters');
+  }
+  const description = requireText(meta, 'description', issues);
+  const whenToUse = requireText(meta, 'whenToUse', issues);
+  const tradeoffs = requireText(meta, 'tradeoffs', issues);
+
+  const requires = meta['requires'] ?? [];
+  if (!Array.isArray(requires) || requires.some((r) => typeof r !== 'string' || r === '')) {
+    issues.push('requires must be a list of non-empty strings');
+  }
+  const presets = meta['presets'] ?? [];
+  if (
+    !Array.isArray(presets) ||
+    presets.some((p) => !(PRESETS as readonly unknown[]).includes(p))
+  ) {
+    issues.push(`presets must be a list drawn from: ${PRESETS.join(', ')}`);
+  }
+
+  const merge: Record<string, Json> = {};
+  const rawMerge = meta['merge'] ?? {};
+  if (!isRecord(rawMerge)) {
+    issues.push('merge must be a mapping of file path to JSON fragment');
+  } else {
+    for (const [path, fragment] of Object.entries(rawMerge)) {
+      try {
+        assertSafeRelativePath(path);
+      } catch (error) {
+        issues.push(`merge target: ${(error as Error).message}`);
+        continue;
+      }
+      if (!isRecord(fragment)) issues.push(`merge fragment for '${path}' must be a mapping`);
+      else merge[path] = fragment as Json;
+    }
+  }
+
+  let files: ComponentFile[] = [];
+  const filesDir = join(dir, 'files');
+  try {
+    files = await readFilesRecursive(filesDir);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      issues.push(`cannot read files/: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  let claudeMd: string | null = null;
+  try {
+    claudeMd = (await readFile(join(dir, 'claude-md.md'), 'utf8')).trim();
+    if (claudeMd === '') issues.push('claude-md.md is empty');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      issues.push(
+        `cannot read claude-md.md: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
+  if (files.length === 0 && Object.keys(merge).length === 0 && claudeMd === null) {
+    issues.push('installs nothing: add files/, a merge fragment or claude-md.md');
+  }
+
+  const rule = PATH_RULES[kind];
+  for (const file of files) {
+    try {
+      assertSafeRelativePath(file.path);
+    } catch (error) {
+      issues.push((error as Error).message);
+      continue;
+    }
+    if (file.path === '.clonk' || file.path.startsWith('.clonk/')) {
+      issues.push(`${file.path} is inside .clonk/, which clonk reserves for its own state`);
+    }
+    if (rule !== undefined && !rule(file.path, nameName)) {
+      issues.push(`${file.path} is not an allowed location for a ${kind} component`);
+    }
+  }
+
+  const touches = [
+    ...new Set([
+      ...files.map((f) => f.path),
+      ...Object.keys(merge),
+      ...(claudeMd === null ? [] : ['CLAUDE.md']),
+    ]),
+  ].sort();
+
+  const component: Component = {
+    id,
+    kind,
+    name: nameName,
+    summary,
+    description,
+    whenToUse,
+    tradeoffs,
+    requires: Array.isArray(requires) ? (requires as string[]) : [],
+    presets: Array.isArray(presets) ? (presets as Preset[]) : [],
+    merge,
+    claudeMd,
+    files,
+    touches,
+  };
+  checkPayloadFrontmatter(component, issues);
+
+  if (issues.length > 0) throw new CatalogError(issues.map((issue) => `${id}: ${issue}`));
+  return component;
+}
+
+export interface Catalog {
+  components: Component[];
+  get(id: string): Component | undefined;
+  byKind(kind: Kind): Component[];
+  /** Resolves `kind/name` exactly, or a bare name when it is unique. */
+  find(query: string): Component | undefined;
+  /** Ids that contain the query, for "did you mean" messages. */
+  suggest(query: string): string[];
+}
+
+function makeCatalog(components: Component[]): Catalog {
+  return {
+    components,
+    get: (id) => components.find((c) => c.id === id),
+    byKind: (kind) => components.filter((c) => c.kind === kind),
+    find(query) {
+      const exact = components.find((c) => c.id === query);
+      if (exact !== undefined) return exact;
+      const byName = components.filter((c) => c.name === query);
+      return byName.length === 1 ? byName[0] : undefined;
+    },
+    suggest(query) {
+      const q = query.toLowerCase();
+      return components.filter((c) => c.id.includes(q)).map((c) => c.id);
+    },
+  };
+}
+
+async function subdirectories(dir: string): Promise<string[]> {
+  const entries = await readdir(dir, { withFileTypes: true });
+  return entries
+    .filter((e) => e.isDirectory())
+    .map((e) => e.name)
+    .sort();
+}
+
+/**
+ * Loads and validates every component under `<templates>/components/<kind>/<name>/`.
+ * All problems across the catalog are reported together in one CatalogError.
+ */
+export async function loadCatalog(dir: string = templatesDir()): Promise<Catalog> {
+  const root = join(dir, 'components');
+  const components: Component[] = [];
+  const issues: string[] = [];
+
+  for (const kind of await subdirectories(root)) {
+    for (const name of await subdirectories(join(root, kind))) {
+      try {
+        components.push(await loadComponent(join(root, kind, name), kind, name));
+      } catch (error) {
+        if (error instanceof CatalogError) issues.push(...error.issues);
+        else throw error;
+      }
+    }
+  }
+
+  const owners = new Map<string, string>();
+  for (const component of components) {
+    for (const file of component.files) {
+      const owner = owners.get(file.path);
+      if (owner !== undefined)
+        issues.push(`${component.id}: ${file.path} is also installed by ${owner}`);
+      else owners.set(file.path, component.id);
+    }
+  }
+
+  if (issues.length > 0) throw new CatalogError(issues);
+  return makeCatalog(components);
+}

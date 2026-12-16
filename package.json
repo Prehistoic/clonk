@@ -8,7 +8,8 @@
     "clonk": "dist/cli.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "templates"
   ],
   "engines": {
     "node": ">=20"
@@ -20,11 +21,14 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "check": "npm run lint && npm run typecheck && npm run format:check && npm test"
+    "check": "npm run lint && npm run typecheck && npm run format:check && npm test",
+    "docs": "npm run build && node scripts/generate-docs.mjs",
+    "docs:check": "npm run build && node scripts/generate-docs.mjs --check"
   },
   "dependencies": {
     "commander": "14.0.3",
-    "node-diff3": "4.0.0"
+    "node-diff3": "4.0.0",
+    "yaml": "2.9.1"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

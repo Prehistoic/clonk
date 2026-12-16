@@ -37,6 +37,8 @@ jobs:
           HOME="$RUNNER_TEMP/home" CLONK_VERSION="$version" \
             CLONK_BASE_URL="file://$RUNNER_TEMP/served" ./install.sh
           test "$("$RUNNER_TEMP/home/.local/bin/clonk" --version)" = "$version"
+          # templates must ship in the release, not only exist in the repository
+          "$RUNNER_TEMP/home/.local/bin/clonk" info command/review > /dev/null
       - name: Dependency audit
         run: npm audit --audit-level=high
       - name: Install betterleaks

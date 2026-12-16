@@ -22,6 +22,15 @@ it under `~/.local/share/clonk` with a `clonk` symlink in `~/.local/bin`. It nee
 checks for Node.js 20 or newer but never installs Node for you. Re-run it to upgrade.
 Set `CLONK_VERSION=x.y.z` to install a specific version.
 
+## Browsing components
+
+```sh
+clonk info                  # list everything clonk can install
+clonk info command/review   # what it does, when to use it, trade-offs, what it changes
+```
+
+The same pages are in [docs/components](docs/components/README.md).
+
 ## Updating
 
 ```sh
@@ -44,6 +53,7 @@ turned off:
 ```sh
 npm ci
 npm run check   # lint, type check, format check, tests
+npm run docs    # regenerate docs/components from the templates
 npm run build
 node dist/cli.js --version
 ```

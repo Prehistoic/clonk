@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Component catalog: every installable component carries metadata (what it does, when to use it,
+  trade-offs, requirements, presets) that is validated on load.
+- `clonk info [component]` shows that documentation in the terminal; `docs/components/` holds the
+  generated pages and a test fails if they drift from the templates.
+- Seed components: the `/review` command and the Conventional Commits rule.
 - Core engine (internal): validated manifest, safe path handling that refuses traversal and symlink
   escapes, atomic file writes, three-way text and JSON merging, managed Markdown sections, and
   timestamped backups with restore.
