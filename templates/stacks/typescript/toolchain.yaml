@@ -1,0 +1,56 @@
+tools:
+  - id: eslint
+    role: lint
+    summary: Linter for JavaScript and TypeScript, including security rules.
+    why: >
+      Runs eslint-plugin-security alongside style rules, so one command covers both lint and
+      static security checks.
+    run: [npx, --no-install, eslint, .]
+    check: [npx, --no-install, eslint, --version]
+    minVersion: '9.0.0'
+    required: true
+    install: npm install --save-dev eslint
+  - id: prettier
+    role: format
+    summary: Opinionated code formatter.
+    why: Ends formatting discussions; supported by every editor.
+    run: [npx, --no-install, prettier, --write, .]
+    check: [npx, --no-install, prettier, --version]
+    minVersion: '3.0.0'
+    required: true
+    install: npm install --save-dev prettier
+  - id: tsc
+    role: typecheck
+    summary: The TypeScript compiler, used only to check types.
+    why: The reference type checker.
+    run: [npx, --no-install, tsc, --noEmit]
+    check: [npx, --no-install, tsc, --version]
+    minVersion: '5.0.0'
+    required: true
+    install: npm install --save-dev typescript
+  - id: vitest
+    role: test
+    summary: Test runner.
+    why: Fast, TypeScript-friendly and compatible with the Jest API.
+    run: [npx, --no-install, vitest, run]
+    check: [npx, --no-install, vitest, --version]
+    minVersion: '2.0.0'
+    required: true
+    install: npm install --save-dev vitest
+  - id: eslint-plugin-security
+    role: sast
+    summary: ESLint rules that flag risky patterns such as eval and unsafe regexes.
+    why: Runs inside eslint, so it costs no extra step. Enable it in your ESLint config.
+    run: [npx, --no-install, eslint, .]
+    check: [npm, ls, eslint-plugin-security, --depth=0]
+    required: true
+    install: npm install --save-dev eslint-plugin-security
+  - id: npm-audit
+    role: deps-audit
+    summary: Checks dependencies against the npm advisory database.
+    why: Ships with npm, so there is nothing to install.
+    run: [npm, audit, --audit-level=high]
+    check: [npm, --version]
+    minVersion: '9.0.0'
+    required: true
+    install: npm is installed with Node.js
