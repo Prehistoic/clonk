@@ -9,4 +9,4 @@ export const defaultIO: CommandIO = {
 };
 
 export const NOT_INITIALISED =
-  'clonk: this project has no clonk setup yet. Run `clonk init` first.';
+  'clonk: there is no clonk setup here yet. Run `clonk init` (or `clonk user init` for ~/.claude) first.';

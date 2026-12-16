@@ -4,8 +4,8 @@ A CLI that scaffolds and manages a complete [Claude Code](https://claude.com/cla
 workflow for your projects: agents, slash commands, skills, hooks, permissions, a status line,
 per-language toolchains with security scanning, and collaboration files for GitHub and GitLab.
 
-> **Status:** pre-1.0. The commands below work and are tested, but expect changes between
-> minor versions (see [CHANGELOG](CHANGELOG.md)). Linux only; Claude Code only.
+> Linux only; Claude Code only. From 1.0, command names, flags and the files under `.clonk/`
+> follow [semantic versioning](https://semver.org/): breaking changes only in a new major version.
 
 See [docs/commands.md](docs/commands.md) for every command and [docs/gitflow.md](docs/gitflow.md)
 for the branch and release process.
