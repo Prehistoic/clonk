@@ -22,6 +22,23 @@ it under `~/.local/share/clonk` with a `clonk` symlink in `~/.local/bin`. It nee
 checks for Node.js 20 or newer but never installs Node for you. Re-run it to upgrade.
 Set `CLONK_VERSION=x.y.z` to install a specific version.
 
+## Updating
+
+```sh
+clonk update          # install the latest release
+clonk update --check  # only report whether one exists
+```
+
+When a newer release exists, clonk prints a one-line notice after a command. The lookup asks only
+the GitHub releases API, is cached for 24 hours, never blocks or fails a command, and sends
+nothing about you or your project. It is skipped when output is not a terminal, in CI, and when
+turned off:
+
+- `CLONK_NO_UPDATE_CHECK=1` in the environment, or
+- `{ "updateCheck": false }` in `~/.config/clonk/config.json`.
+
+`clonk update` only replaces copies installed by `install.sh`.
+
 ## Development
 
 ```sh
