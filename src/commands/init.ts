@@ -7,7 +7,7 @@ import {
   PRESETS,
   type Preset,
 } from '../core/catalog.js';
-import { type GitFlow, type ProjectConfig, type ScmHost } from '../core/config.js';
+import { FLOW_RULES, type GitFlow, type ProjectConfig, type ScmHost } from '../core/config.js';
 import { type Detection, detectProject } from '../core/detect.js';
 import { applyInstall, InstallError, isInitialised, planInstall } from '../core/install.js';
 import { CANCEL, type Choice, type Prompter } from '../ui/prompter.js';
@@ -54,11 +54,6 @@ const FLOW_CHOICES: Choice<GitFlow>[] = [
   },
 ];
 
-/** The rule component that explains each flow; init installs the one matching the answer. */
-export const FLOW_RULES: Record<GitFlow, string> = {
-  main: 'rule/basic-gitflow',
-  release: 'rule/gitflow',
-};
 const BRANCH_POLICY = 'ci/github-branch-policy';
 
 /** Components init installs or offers on its own, so the grouped questions leave them out. */

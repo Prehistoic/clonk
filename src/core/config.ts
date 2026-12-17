@@ -10,6 +10,11 @@ export type ScmHost = (typeof SCM_HOSTS)[number];
 /** `main`: feature to main. `release`: feature to release/<version> to main. */
 export const GIT_FLOWS = ['main', 'release'] as const;
 export type GitFlow = (typeof GIT_FLOWS)[number];
+/** The rule component that explains each flow; init installs the one matching the answer. */
+export const FLOW_RULES: Record<GitFlow, string> = {
+  main: 'rule/basic-gitflow',
+  release: 'rule/gitflow',
+};
 
 export interface ProjectConfig {
   schemaVersion: typeof CONFIG_SCHEMA_VERSION;

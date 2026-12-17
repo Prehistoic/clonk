@@ -96,7 +96,13 @@ describe('runDoctor summary', () => {
     expect(report).toMatchObject({
       ok: false,
       version: '0.5.0',
-      project: { setUpWith: '0.4.0', preset: 'default', stack: null, scm: 'github' },
+      project: {
+        setUpWith: '0.4.0',
+        preset: 'default',
+        stack: null,
+        scm: 'github',
+        gitFlow: 'main',
+      },
       files: { counts: { missing: 1 }, problems: [{ health: 'missing' }] },
     });
     const check = (report['checks'] as Record<string, unknown>[])[0];
@@ -113,6 +119,52 @@ describe('runDoctor summary', () => {
     expect(await run(true)).toBe(1);
     expect(JSON.parse(text())).toMatchObject({ ok: false, project: null });
     expect(text()).toContain('clonk repair');
+  });
+});
+
+describe('doctor git flow', () => {
+  const run = (json = false) =>
+    runDoctor(root, { catalog, io: io(), formatter: plain, ...(json ? { json } : {}) });
+  const installWith = async (gitFlow: 'main' | 'release', ruleId: string) => {
+    const rule = catalog.get(ruleId);
+    if (rule === undefined) throw new Error(ruleId);
+    await applyInstall(root, await planInstall(root, [rule]), {
+      clonkVersion: '0.4.0',
+      config: { schemaVersion: 1, preset: 'default', scm: 'github', stack: null, gitFlow },
+    });
+  };
+
+  it.each([
+    ['main', 'rule/basic-gitflow', 'feature to main'],
+    ['release', 'rule/gitflow', 'feature to release to main'],
+  ] as const)('shows the %s flow and accepts its own rule', async (flow, rule, name) => {
+    await installWith(flow, rule);
+    expect(await run()).toBe(0);
+    expect(text()).toMatch(new RegExp(`git flow\\s+${name}\\n`));
+    expect(text()).not.toContain('is installed');
+    out = [];
+    await run(true);
+    expect(JSON.parse(text())).toMatchObject({ project: { gitFlow: flow } });
+  });
+
+  it.each([
+    ['main', 'rule/gitflow'],
+    ['release', 'rule/basic-gitflow'],
+  ] as const)('warns when the %s flow has the other rule installed', async (flow, rule) => {
+    await installWith(flow, rule);
+    expect(await run()).toBe(0);
+    expect(text()).toContain(`${rule}`);
+    expect(text()).toContain('is installed');
+    out = [];
+    await run(true);
+    const checks = (JSON.parse(text()) as { checks: { id: string; level: string }[] }).checks;
+    expect(checks.find((c) => c.id === 'git-flow')?.level).toBe('warn');
+  });
+
+  it('does not complain when no flow rule is installed', async () => {
+    await install();
+    expect(await run()).toBe(0);
+    expect(text()).not.toContain('git flow is');
   });
 });
 
