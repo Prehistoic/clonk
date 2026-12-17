@@ -9,4 +9,4 @@ tradeoffs: |
   read-only suggestions on a diff use the code-simplifier agent instead.
 presets:
   - default
-  - full
+  - custom

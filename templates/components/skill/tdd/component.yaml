@@ -9,4 +9,4 @@ tradeoffs: |
   test command the project already declares.
 presets:
   - default
-  - full
+  - custom

@@ -10,4 +10,4 @@ tradeoffs: |
   procedure may hand it the test runs; it works without it.
 presets:
   - default
-  - full
+  - custom

@@ -27,9 +27,9 @@ describe.each(Object.entries(SKILLS))('skill/%s', (name, description) => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('is in the default and full presets but not minimal', () => {
+  it('is in the default and custom presets but not minimal', () => {
     const presets = catalog.get(`skill/${name}`)?.presets;
-    expect(presets).toEqual(['default', 'full']);
+    expect(presets).toEqual(['default', 'custom']);
   });
 
   it('has the expected frontmatter', () => {
