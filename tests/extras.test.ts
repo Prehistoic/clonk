@@ -168,3 +168,11 @@ describe('test-writer agent', () => {
     expect(text).toMatch(/never change production code/);
   });
 });
+
+describe('agent-routing skill', () => {
+  it('routes to the test-writer and security-auditor agents', () => {
+    const text = content('skill/agent-routing', '.claude/skills/agent-routing/SKILL.md');
+    expect(text).toContain('`test-writer` agent');
+    expect(text).toContain('`security-auditor` agent');
+  });
+});
