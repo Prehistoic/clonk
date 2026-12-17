@@ -121,7 +121,6 @@ export async function planRepair(
       preset: 'default',
       scm: detection.scm ?? 'none',
       stack: detection.stacks[0] ?? null,
-      profile: 'standard',
     },
   };
 }

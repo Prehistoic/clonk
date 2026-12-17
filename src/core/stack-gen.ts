@@ -62,7 +62,7 @@ function renderClaudeMd(toolchain: Toolchain): string {
     '',
     ...lines,
     '',
-    'Run `clonk tools` to see which tools are installed here.',
+    'Run `clonk doctor` to see which tools are installed here.',
     '',
   ].join('\n');
 }
@@ -83,7 +83,7 @@ function renderMeta(toolchain: Toolchain): string {
       '` (read by `.claude/hooks/run-tool.sh`), a short Commands section in CLAUDE.md, and permission rules that allow exactly these commands. Installing it also installs the `hook/run-tool` wrapper.\n',
     whenToUse: `In a ${title} project. Without it Claude guesses which linter or test runner to use, and nothing checks for vulnerable dependencies or committed secrets.\n`,
     tradeoffs:
-      'clonk never installs the tools itself: run `clonk tools` to see which are missing and how to install them. The permission rules allow only the exact commands listed here, so a tool you swap in needs its own rule. The security tools are required in the strict profile, so a missing one blocks there and only warns elsewhere.\n',
+      'clonk never installs the tools itself: run `clonk doctor` to see which are missing and how to install them. The permission rules allow only the exact commands listed here, so a tool you swap in needs its own rule.\n',
     requires: toolchain.tools.map((t) => t.id),
     presets: [],
     merge: { '.claude/settings.json': { permissions: { allow: allowed } } },

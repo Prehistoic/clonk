@@ -2,9 +2,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { type Catalog, createCatalog, loadCatalog } from '../src/core/catalog.js';
+import { type Catalog, loadCatalog } from '../src/core/catalog.js';
 import { applyInstall, planInstall } from '../src/core/install.js';
-import { runDiff } from '../src/commands/diff.js';
 import { runDoctor } from '../src/commands/doctor.js';
 import { runStatus } from '../src/commands/status.js';
 
@@ -24,7 +23,6 @@ async function install(): Promise<void> {
       preset: 'default',
       scm: 'github',
       stack: null,
-      profile: 'standard',
     },
   });
 }
@@ -43,50 +41,10 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 describe('commands in a project without clonk', () => {
   it('all say to run init and fail', async () => {
-    expect(await runDiff(root, undefined, { catalog, io: io() })).toBe(1);
     expect(await runStatus(root, { clonkVersion: '0.4.0', catalog, io: io() })).toBe(1);
     expect(err.join('\n')).toContain('clonk init');
     expect(await runDoctor(root, { catalog, io: io() })).toBe(1);
     expect(text()).toContain('clonk init');
-  });
-});
-
-describe('runDiff', () => {
-  it('reports a fresh install as unchanged', async () => {
-    await install();
-    expect(await runDiff(root, undefined, { catalog, io: io() })).toBe(0);
-    expect(text()).toContain('Everything matches');
-  });
-
-  it('shows your edits as a diff against what was installed', async () => {
-    await install();
-    const review = '.claude/commands/review.md';
-    write(review, `${readFileSync(join(root, review), 'utf8')}\nMy extra step\n`);
-    await runDiff(root, undefined, { catalog, io: io() });
-    expect(text()).toContain(`${review}: modified`);
-    expect(text()).toContain('+My extra step');
-  });
-
-  it('shows the upcoming template change for an outdated file', async () => {
-    await install();
-    const updated = createCatalog(
-      catalog.components.map((c) =>
-        c.id !== 'command/review'
-          ? c
-          : { ...c, files: c.files.map((f) => ({ ...f, content: `${f.content}New line\n` })) },
-      ),
-    );
-    await runDiff(root, undefined, { catalog: updated, io: io() });
-    expect(text()).toContain('outdated');
-    expect(text()).toContain('+New line');
-  });
-
-  it('restricts to one path and rejects unknown ones', async () => {
-    await install();
-    expect(await runDiff(root, 'nope.txt', { catalog, io: io() })).toBe(1);
-    expect(err.join('\n')).toContain('not managed');
-    expect(await runDiff(root, '.claude/commands/review.md', { catalog, io: io() })).toBe(0);
-    expect(text()).toContain('clean');
   });
 });
 
@@ -95,16 +53,16 @@ describe('runStatus', () => {
     await install();
     expect(await runStatus(root, { clonkVersion: '0.4.0', catalog, io: io() })).toBe(0);
     expect(text()).toContain('preset:  default');
-    expect(text()).toContain('profile: standard');
+    expect(text()).not.toContain('profile');
     expect(text()).toContain('nothing to do');
   });
 
-  it('points at diff when files were modified and at doctor when missing', async () => {
+  it('points at upgrade when files were modified and at doctor when missing', async () => {
     await install();
     write('.claude/commands/review.md', 'mine\n');
     await runStatus(root, { clonkVersion: '0.4.0', catalog, io: io() });
     expect(text()).toContain('1 modified');
-    expect(text()).toContain('clonk diff');
+    expect(text()).toContain('clonk upgrade --dry-run');
     out = [];
     rmSync(join(root, '.claude/commands/review.md'));
     await runStatus(root, { clonkVersion: '0.4.0', catalog, io: io() });

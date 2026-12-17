@@ -5,7 +5,6 @@ import { type ProjectState, inspectProject } from '../core/state.js';
 import type { ProjectConfig } from '../core/config.js';
 import {
   type Exec,
-  SECURITY_ROLES,
   checkTool,
   defaultExec,
   isKnownStack,
@@ -51,7 +50,7 @@ function stateChecks(root: string, state: ProjectState, scope: Scope): Check[] {
     } else if (file.health === 'outdated') {
       add(file.path, 'warn', `${file.path} has a newer template available`);
     }
-    // 'modified' is the user's right and is reported by `clonk diff`, not as a problem.
+    // 'modified' is the user's right and is not reported as a problem.
   }
   if (state.unknownComponents.length > 0) {
     add(
@@ -109,14 +108,13 @@ async function toolChecks(root: string, config: ProjectConfig, exec: Exec): Prom
       });
       continue;
     }
-    const strictSecurity = config.profile === 'strict' && SECURITY_ROLES.includes(tool.role);
     const problem =
       status.state === 'outdated'
         ? `${tool.id} ${status.version} is older than the required ${status.minVersion}`
         : `${tool.id} (${tool.role}) is not installed`;
     checks.push({
       name: tool.id,
-      level: strictSecurity ? 'fail' : 'warn',
+      level: 'warn',
       message: `${problem}. Install: ${tool.install}`,
     });
   }
