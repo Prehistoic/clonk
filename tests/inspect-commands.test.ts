@@ -126,6 +126,27 @@ describe('runDoctor', () => {
     expect(text()).not.toContain('.gitignore does not list');
   });
 
+  it('warns when a sensitive pattern is missing from the gitignore', async () => {
+    await install();
+    write('.gitignore', '.env\n*.pem\n');
+    await runDoctor(root, { catalog, io: io() });
+    expect(text()).toContain('.gitignore does not list: *.key');
+  });
+
+  it('ignores comments and negations when checking the gitignore', async () => {
+    await install();
+    write('.gitignore', '.env\n*.pem\n# *.key\n!*.key\n\n');
+    await runDoctor(root, { catalog, io: io() });
+    expect(text()).toContain('.gitignore does not list: *.key');
+  });
+
+  it('accepts equivalent spellings of the sensitive patterns', async () => {
+    await install();
+    write('.gitignore', '  /.env  \n**/*.pem\n/*.key/\n');
+    await runDoctor(root, { catalog, io: io() });
+    expect(text()).toContain('secret files are git-ignored');
+  });
+
   it('does not treat your edits as a problem', async () => {
     await install();
     write('.claude/commands/review.md', 'mine\n');
