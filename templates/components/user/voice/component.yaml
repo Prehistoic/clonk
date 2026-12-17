@@ -1,0 +1,17 @@
+summary: 'Voice dictation on, in tap mode'
+description: |
+  Sets voice.enabled to true and voice.mode to "tap" in ~/.claude/settings.json: press the dictation
+  key to start recording and again to stop and send, instead of holding it down.
+whenToUse: |
+  Once per machine, if you want to dictate prompts. It needs a claude.ai login and a microphone.
+tradeoffs: |
+  Voice dictation requires a claude.ai account (not an API key alone) and a working microphone; on
+  macOS your terminal needs microphone permission. Audio is captured and transcribed by Claude Code,
+  not by clonk. A proxy that inspects TLS traffic can make it fail. A voice.mode you already set is
+  kept; run /voice hold to switch afterwards.
+presets: []
+merge:
+  settings.json:
+    voice:
+      enabled: true
+      mode: tap

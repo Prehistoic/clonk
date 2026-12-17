@@ -112,3 +112,4 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 | [user/preferences](user/preferences.md) | Your working preferences in ~/.claude/CLAUDE.md, applied to every project | - | - | - |
 | [user/privacy](user/privacy.md) | Turn off telemetry, error reporting and other non-essential traffic | - | - | - |
 | [user/statusline](user/statusline.md) | The clonk status line in every project | - | - | - |
+| [user/voice](user/voice.md) | Voice dictation on, in tap mode | - | - | - |

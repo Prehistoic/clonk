@@ -74,3 +74,24 @@ describe('user/attribution', () => {
     expect(existsSync(join(root, 'settings.json'))).toBe(false);
   });
 });
+
+describe('user/voice', () => {
+  it('enables voice in tap mode in a fresh settings.json', async () => {
+    expect(await install(['user/voice'])).toBe(0);
+    expect(settings()['voice']).toEqual({ enabled: true, mode: 'tap' });
+  });
+
+  it('keeps an existing voice.mode', async () => {
+    seed({ voice: { mode: 'hold' } });
+    expect(await install(['user/voice'])).toBe(0);
+    expect(settings()['voice']).toEqual({ enabled: true, mode: 'hold' });
+  });
+
+  it('can be reverted from the backup', async () => {
+    seed({ voice: { mode: 'hold' } });
+    await install(['user/voice']);
+    const [backup] = (await listBackups(root)).backups;
+    await restoreBackup(root, backup!.id, { clonkVersion: '1.1.0' });
+    expect(settings()).toEqual({ voice: { mode: 'hold' } });
+  });
+});
