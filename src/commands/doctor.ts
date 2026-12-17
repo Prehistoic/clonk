@@ -13,6 +13,7 @@ import {
   isKnownStack,
   loadToolchain,
 } from '../core/toolchain.js';
+import { type Formatter, defaultFormatter } from '../ui/format.js';
 import { type CommandIO, defaultIO } from './io.js';
 
 export type CheckLevel = 'ok' | 'warn' | 'fail';
@@ -355,15 +356,99 @@ export async function collectReport(
   };
 }
 
-const MARK: Record<CheckLevel, string> = { ok: 'ok  ', warn: 'warn', fail: 'FAIL' };
+const KIND = { ok: 'ok', warn: 'warn', fail: 'fail' } as const;
 
-function toolLine(tool: ToolRow): string {
-  const name = `${tool.role.padEnd(10)} ${tool.id}`;
-  if (tool.state === 'ok') return `${name}${tool.version === null ? '' : ` ${tool.version}`}`;
+function toolDescription(tool: ToolRow): string {
+  if (tool.state === 'ok') return tool.version ?? 'installed';
   if (tool.state === 'outdated') {
-    return `${name} ${String(tool.version)} (need ${String(tool.minVersion)} or newer)`;
+    return `${String(tool.version)}, need ${String(tool.minVersion)} or newer`;
   }
-  return `${name} is not installed${tool.required ? '' : ' (optional)'}`;
+  return `not installed${tool.required ? '' : ' (optional)'}`;
+}
+
+/** Lays the report out as sections: Project, Files, Checks, Toolchain, Next step. */
+export function renderReport(report: Report, fmt: Formatter): string {
+  const out: string[] = [];
+  const section = (title: string) => out.push('', fmt.heading(title));
+  const indent = (text: string, by = 4) =>
+    text
+      .split('\n')
+      .map((line) => ' '.repeat(by) + line)
+      .join('\n');
+
+  if (report.project !== null && report.files !== null) {
+    const { project, files } = report;
+    section('Project');
+    out.push(
+      indent(
+        fmt.table(
+          [
+            [fmt.label('clonk'), `${report.version} (set up with ${project.setUpWith})`],
+            [fmt.label('preset'), project.preset ?? 'unknown'],
+            [fmt.label('stack'), project.stack ?? 'none'],
+            [fmt.label('scm'), project.scm ?? 'unknown'],
+          ],
+          { width: 76 },
+        ),
+        2,
+      ),
+    );
+
+    section('Files');
+    const counted = HEALTHS.filter((h) => files.counts[h] > 0)
+      .map((h) => `${String(files.counts[h])} ${h}`)
+      .join(', ');
+    out.push(`  ${String(files.total)} tracked${counted === '' ? '' : `: ${counted}`}`);
+    const listed = files.problems.filter((f) => f.health !== 'clean');
+    if (listed.length > 0) {
+      const rows = listed.map((f) => [
+        fmt.mark(f.health === 'missing' ? 'fail' : f.health === 'modified' ? 'info' : 'warn'),
+        f.path,
+        f.health,
+        f.fix ?? fmt.dim('yours to keep'),
+      ]);
+      out.push(indent(fmt.table(rows, { width: 76 }), 2));
+    }
+  }
+
+  section('Checks');
+  for (const check of report.checks) {
+    out.push(`  ${fmt.mark(KIND[check.level])} ${check.title}`);
+    if (check.level !== 'ok') {
+      out.push(fmt.dim(indent(fmt.wrap(`Looked at: ${check.detail}`, 70), 4)));
+      if (check.fix !== null) out.push(indent(fmt.wrap(check.fix, 70), 4));
+    }
+  }
+
+  if (report.toolchain !== null) {
+    section(`Toolchain (${report.toolchain.stack})`);
+    const rows = report.toolchain.tools.map((t) => [
+      fmt.mark(KIND[t.level]),
+      t.role,
+      t.id,
+      toolDescription(t),
+    ]);
+    out.push(indent(fmt.table(rows, { width: 76 }), 2));
+    for (const tool of report.toolchain.tools) {
+      if (tool.fix !== null) out.push(indent(fmt.wrap(`${tool.id}: ${tool.fix}`, 70), 4));
+    }
+  }
+
+  section('Next step');
+  out.push(`  ${report.next}`);
+
+  const all = [...report.checks, ...(report.toolchain?.tools ?? [])];
+  const failed = all.filter((c) => c.level === 'fail').length;
+  const warned = all.filter((c) => c.level === 'warn').length;
+  out.push(
+    '',
+    failed > 0
+      ? `${fmt.mark('fail')} ${String(failed)} problem(s), ${String(warned)} warning(s).`
+      : warned > 0
+        ? `${fmt.mark('warn')} No problems, ${String(warned)} warning(s).`
+        : `${fmt.mark('ok')} All good.`,
+  );
+  return out.slice(1).join('\n');
 }
 
 /**
@@ -380,6 +465,7 @@ export async function runDoctor(
     scope?: Scope;
     stack?: string;
     clonkVersion?: string;
+    formatter?: Formatter;
   } = {},
 ): Promise<number> {
   const io = options.io ?? defaultIO;
@@ -393,53 +479,10 @@ export async function runDoctor(
     ...(options.stack === undefined ? {} : { stack: options.stack }),
     ...(options.clonkVersion === undefined ? {} : { clonkVersion: options.clonkVersion }),
   });
-  const all = [...report.checks, ...(report.toolchain?.tools ?? [])];
-  const failed = all.filter((c) => c.level === 'fail').length;
-  const warned = all.filter((c) => c.level === 'warn').length;
-
   if (options.json === true) {
     io.out(JSON.stringify(report, null, 2));
   } else {
-    const lines: string[] = [];
-    if (report.project !== null && report.files !== null) {
-      const { project, files } = report;
-      const counted = HEALTHS.filter((h) => files.counts[h] > 0)
-        .map((h) => `${String(files.counts[h])} ${h}`)
-        .join(', ');
-      lines.push(
-        `clonk ${report.version} (project set up with ${project.setUpWith})`,
-        `preset: ${project.preset ?? 'unknown'}  stack: ${project.stack ?? 'none'}  scm: ${project.scm ?? 'unknown'}`,
-        `files:  ${String(files.total)} tracked${counted === '' ? '' : ` (${counted})`}`,
-        '',
-      );
-      for (const f of files.problems) {
-        if (f.health !== 'modified')
-          lines.push(`  ${f.health}: ${f.path}${f.fix === null ? '' : ` - ${f.fix}`}`);
-      }
-      if (files.problems.some((f) => f.health !== 'modified')) lines.push('');
-    }
-    lines.push(
-      ...report.checks.map(
-        (c) => `${MARK[c.level]}  ${c.title}${c.fix === null ? '' : `\n      ${c.fix}`}`,
-      ),
-    );
-    if (report.toolchain !== null) {
-      lines.push('', `Toolchain for ${report.toolchain.stack}:`);
-      for (const tool of report.toolchain.tools) {
-        lines.push(
-          `${MARK[tool.level]}  ${toolLine(tool)}${tool.fix === null ? '' : `\n      Install: ${tool.fix}`}`,
-        );
-      }
-    }
-    io.out(lines.join('\n'));
-    io.out(`\nNext: ${report.next}`);
-    io.out(
-      failed > 0
-        ? `\n${String(failed)} problem(s), ${String(warned)} warning(s).`
-        : warned > 0
-          ? `\nNo problems, ${String(warned)} warning(s).`
-          : '\nAll good.',
-    );
+    io.out(renderReport(report, options.formatter ?? defaultFormatter()));
   }
-  return failed > 0 ? 1 : 0;
+  return report.ok ? 0 : 1;
 }

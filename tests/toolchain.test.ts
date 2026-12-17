@@ -15,6 +15,7 @@ import {
   loadToolchain,
 } from '../src/core/toolchain.js';
 import { runDoctor } from '../src/commands/doctor.js';
+import { createFormatter } from '../src/ui/format.js';
 
 describe('bundled toolchains', () => {
   it.each(STACKS)(
@@ -137,6 +138,7 @@ describe('doctor toolchain', () => {
   const out: string[] = [];
   const err: string[] = [];
   const io = { out: (t: string) => out.push(t), err: (t: string) => err.push(t) };
+  const plain = createFormatter({ color: false, width: 120, unicode: false });
   const onlyInstalled =
     (...names: string[]): Exec =>
     (argv) =>
@@ -159,13 +161,15 @@ describe('doctor toolchain', () => {
       catalog,
       stack: 'python',
       exec: onlyInstalled('ruff'),
+      formatter: plain,
       io,
     });
     expect(code).toBe(0);
     const text = out.join('\n');
-    expect(text).toContain('Toolchain for python:');
-    expect(text).toMatch(/ok\s+lint\s+ruff 99\.0\.0/);
-    expect(text).toMatch(/warn\s+sast\s+bandit is not installed\s+Install: uv add --dev bandit/);
+    expect(text).toContain('Toolchain (python)');
+    expect(text).toMatch(/\[ok\]\s+lint\s+ruff\s+99\.0\.0/);
+    expect(text).toMatch(/\[warn\]\s+sast\s+bandit\s+not installed/);
+    expect(text).toContain('bandit: uv add --dev bandit');
   });
 
   it('puts the toolchain in the JSON report', async () => {
@@ -188,7 +192,7 @@ describe('doctor toolchain', () => {
     expect(err.join()).toContain("unknown stack 'cobol'");
     out.length = 0;
     await runDoctor(root, { io });
-    expect(out.join('\n')).not.toContain('Toolchain for');
+    expect(out.join('\n')).not.toContain('Toolchain');
   });
 
   async function installWith(profile: 'standard' | 'strict') {
@@ -203,10 +207,10 @@ describe('doctor toolchain', () => {
 
   it('doctor warns about missing tools with the install command', async () => {
     const catalog = await installWith('standard');
-    expect(await runDoctor(root, { catalog, io, exec: onlyInstalled('ruff') })).toBe(0);
-    expect(out.join('\n')).toMatch(
-      /warn\s+sast\s+bandit is not installed\s+Install: uv add --dev bandit/,
-    );
+    expect(
+      await runDoctor(root, { catalog, io, formatter: plain, exec: onlyInstalled('ruff') }),
+    ).toBe(0);
+    expect(out.join('\n')).toContain('bandit: uv add --dev bandit');
   });
 
   it('doctor fails in strict profile when a security tool is missing, not for a missing linter', async () => {

@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createFormatter } from '../src/ui/format.js';
 import { type Catalog, createCatalog, loadCatalog } from '../src/core/catalog.js';
 import { applyInstall, planInstall } from '../src/core/install.js';
 import { runDiff } from '../src/commands/diff.js';
@@ -13,6 +14,7 @@ let out: string[];
 let err: string[];
 const io = () => ({ out: (t: string) => out.push(t), err: (t: string) => err.push(t) });
 const text = () => out.join('\n');
+const plain = createFormatter({ color: false, width: 80, unicode: false });
 
 async function install(): Promise<void> {
   const components = catalog.components.filter((c) => c.presets.includes('default'));
@@ -89,16 +91,22 @@ describe('runDiff', () => {
 
 describe('runDoctor summary', () => {
   const run = (json = false) =>
-    runDoctor(root, { catalog, io: io(), clonkVersion: '0.5.0', ...(json ? { json } : {}) });
+    runDoctor(root, {
+      catalog,
+      io: io(),
+      formatter: plain,
+      clonkVersion: '0.5.0',
+      ...(json ? { json } : {}),
+    });
 
   it('summarises a clean project and says there is nothing to do', async () => {
     await install();
     mkdirSync(join(root, '.git'));
     expect(await run()).toBe(0);
-    expect(text()).toContain('clonk 0.5.0 (project set up with 0.4.0)');
-    expect(text()).toContain('preset: default');
+    expect(text()).toContain('0.5.0 (set up with 0.4.0)');
+    expect(text()).toMatch(/preset\s+default/);
     expect(text()).not.toContain('profile');
-    expect(text()).toContain('Next: Nothing to do');
+    expect(text()).toMatch(/Next step\n\s+Nothing to do/);
   });
 
   it('counts modified files without calling them a problem', async () => {
@@ -112,8 +120,10 @@ describe('runDoctor summary', () => {
     await install();
     rmSync(join(root, '.claude/commands/review.md'));
     expect(await run()).toBe(1);
-    expect(text()).toContain('missing: .claude/commands/review.md - Run `clonk repair`');
-    expect(text()).toContain('Next: Run `clonk repair`');
+    expect(text()).toMatch(
+      /\[fail\]\s+\.claude\/commands\/review\.md\s+missing\s+Run `clonk repair`/,
+    );
+    expect(text()).toMatch(/Next step\n\s+Run `clonk repair`/);
   });
 
   it('has the documented JSON shape', async () => {
@@ -144,6 +154,27 @@ describe('runDoctor summary', () => {
     expect(await run(true)).toBe(1);
     expect(JSON.parse(text())).toMatchObject({ ok: false, project: null });
     expect(text()).toContain('clonk repair');
+  });
+});
+
+describe('doctor output', () => {
+  it('uses no colour and ASCII marks with the plain formatter used outside a terminal', async () => {
+    await install();
+    await runDoctor(root, { catalog, io: io(), formatter: plain });
+    // eslint-disable-next-line no-control-regex
+    expect(text()).not.toMatch(/\u001b\[/);
+    expect(text()).toContain('[ok]');
+    expect(text()).not.toContain('✓');
+  });
+
+  it('draws sections with Unicode marks on a terminal', async () => {
+    await install();
+    const pretty = createFormatter({ color: false, width: 80, unicode: true });
+    await runDoctor(root, { catalog, io: io(), formatter: pretty });
+    for (const heading of ['Project', 'Files', 'Checks', 'Next step']) {
+      expect(text()).toContain(heading);
+    }
+    expect(text()).toContain('✓');
   });
 });
 
