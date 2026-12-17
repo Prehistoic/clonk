@@ -1,0 +1,49 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { loadCatalog, type Catalog } from '../src/core/catalog.js';
+import { planInstall } from '../src/core/install.js';
+
+const SKILLS: Record<string, string> = {
+  tdd: 'Implement behaviour test-first: failing test, minimal change, refactor. Use for new features and bug fixes.',
+};
+
+let catalog: Catalog;
+beforeAll(async () => {
+  catalog = await loadCatalog();
+});
+
+describe.each(Object.entries(SKILLS))('skill/%s', (name, description) => {
+  let dir: string;
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), 'clonk-skill-'));
+  });
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('is in the default and full presets but not minimal', () => {
+    const presets = catalog.get(`skill/${name}`)?.presets;
+    expect(presets).toEqual(['default', 'full']);
+  });
+
+  it('has the expected frontmatter', () => {
+    const file = catalog.get(`skill/${name}`)?.files[0];
+    expect(file?.path).toBe(`.claude/skills/${name}/SKILL.md`);
+    const text = file?.content ?? '';
+    expect(text).toMatch(new RegExp(`^---\\nname: ${name}\\n`));
+    expect(text).toContain(`description: '${description}'`);
+    expect(text).toMatch(/^1\. /m);
+  });
+
+  it('installs to .claude/skills/<name>/SKILL.md', async () => {
+    const component = catalog.get(`skill/${name}`);
+    expect(component).toBeDefined();
+    if (!component) return;
+    const plan = await planInstall(dir, [component]);
+    const change = plan.changes.find((c) => c.path === `.claude/skills/${name}/SKILL.md`);
+    expect(change?.action).toBe('create');
+    expect(change?.newContent).toContain(`name: ${name}`);
+  });
+});
