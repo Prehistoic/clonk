@@ -1,0 +1,15 @@
+summary: 'Security rules loaded in every session'
+description: |
+  Short security rules Claude follows in every session: secrets only from environment variables,
+  input validation at boundaries, safe queries and commands, no unsafe primitives, careful logging,
+  vetted dependencies, and running the security roles of the declared toolchain.
+whenToUse: |
+  In any repository. It costs a few lines of context per session and keeps the basics in front of
+  Claude while it writes code.
+tradeoffs: |
+  A rule only guides Claude; it is not a control. Back it with the `secrets`, `sast` and
+  `deps-audit` tools (see the stack components) and with CI. Rules load into every session, so this
+  one is kept short.
+presets:
+  - default
+  - full

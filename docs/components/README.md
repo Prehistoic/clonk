@@ -70,6 +70,7 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 | [rule/conventional-commits](rule/conventional-commits.md) | Conventional Commits and one-concern-per-commit conventions | - | yes | yes |
 | [rule/gitflow](rule/gitflow.md) | Feature, release and main branches with versioned releases | - | - | yes |
 | [rule/repo-hygiene](rule/repo-hygiene.md) | A few always-true repository invariants | - | - | yes |
+| [rule/security](rule/security.md) | Security rules loaded in every session | - | yes | yes |
 
 ## MCP servers
 
