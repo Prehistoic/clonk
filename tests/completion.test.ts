@@ -19,6 +19,12 @@ describe('shell completion', () => {
     expect(script).toContain('command/review');
   });
 
+  it.each(SHELLS)('%s does not offer the removed commands', (shell) => {
+    const script = renderCompletion(shell, program, ids);
+    expect(script).not.toMatch(/\bprofile\b/);
+    expect(script).not.toMatch(/\bdiff\b/);
+  });
+
   it('offers real options, such as --dry-run for upgrade', () => {
     expect(renderCompletion('bash', program, ids)).toContain('--dry-run');
   });
