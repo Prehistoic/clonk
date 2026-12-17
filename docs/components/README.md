@@ -109,4 +109,5 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 |---|---|---|---|---|
 | [user/permissions](user/permissions.md) | Safe permission defaults for every project, in ~/.claude/settings.json | - | - | - |
 | [user/preferences](user/preferences.md) | Your working preferences in ~/.claude/CLAUDE.md, applied to every project | - | - | - |
+| [user/privacy](user/privacy.md) | Turn off telemetry, error reporting and other non-essential traffic | - | - | - |
 | [user/statusline](user/statusline.md) | The clonk status line in every project | - | - | - |
