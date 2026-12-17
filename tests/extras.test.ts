@@ -149,3 +149,22 @@ describe('security-auditor agent', () => {
     expect(catalog.get('agent/security-auditor')?.summary).toBeDefined();
   });
 });
+
+describe('test-writer agent', () => {
+  const path = '.claude/agents/test-writer.md';
+
+  it('is custom-only', () => {
+    const c = catalog.get('agent/test-writer');
+    expect(c).toBeDefined();
+    expect(c?.presets).not.toContain('minimal');
+    expect(c?.presets).not.toContain('default');
+  });
+
+  it('writes tests only and cross-references test-runner', () => {
+    const text = content('agent/test-writer', path);
+    expect(text).toMatch(/^tools: Read, Grep, Glob, Bash, Write, Edit$/m);
+    expect(text).toContain('test-runner');
+    expect(text).toContain('run-tool.sh test');
+    expect(text).toMatch(/never change production code/);
+  });
+});
