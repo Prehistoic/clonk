@@ -45,13 +45,14 @@ const run = (prompter: FakePrompter) =>
   runInit({ projectRoot: root, prompter, clonkVersion: '0.3.0', width: 100 });
 
 /** preset, accept the preset's components, (host), confirm. */
+const SKIP = 'skip';
 const happy = (preset = 'default') => [preset, acceptInitial];
 
 describe('runInit', () => {
   it('sets up a project end to end with the default preset', async () => {
     gitRepo('git@github.com:acme/app.git');
     writeFileSync(join(root, 'pyproject.toml'), '');
-    const prompter = new FakePrompter([...happy(), acceptInitial, true, true]);
+    const prompter = new FakePrompter([...happy(), acceptInitial, true]);
 
     expect(await run(prompter)).toBe(0);
     expect(prompter.remaining).toBe(0);
@@ -73,7 +74,7 @@ describe('runInit', () => {
   });
 
   it('asks where the project is hosted only when it cannot tell', async () => {
-    const detected = new FakePrompter([...happy(), acceptInitial, true]);
+    const detected = new FakePrompter([...happy(), SKIP, acceptInitial, true]);
     gitRepo('https://gitlab.com/acme/app.git');
     await run(detected);
     expect(detected.asked.some((q) => q.includes('hosted'))).toBe(false);
@@ -81,31 +82,67 @@ describe('runInit', () => {
 
     rmSync(join(root, '.clonk'), { recursive: true });
     rmSync(join(root, '.git'), { recursive: true });
-    const asked = new FakePrompter([...happy(), 'gitlab', acceptInitial, true]);
+    const asked = new FakePrompter([...happy(), 'gitlab', SKIP, acceptInitial, true]);
     expect(await run(asked)).toBe(0);
     expect(asked.asked.some((q) => q.includes('hosted'))).toBe(true);
     expect(await loadProjectConfig(root)).toMatchObject({ config: { scm: 'gitlab' } });
   });
 
+  it('offers GitHub first and by default, Skip last, and stores Skip as none', async () => {
+    let options: { choices: { value: string; label: string }[]; initial: string } | undefined;
+    const prompter = new FakePrompter([
+      ...happy(),
+      (o: NonNullable<typeof options>) => {
+        options = o;
+        return 'none';
+      },
+      SKIP,
+      true,
+    ]);
+    expect(await run(prompter)).toBe(0);
+    expect(options?.choices.map((c) => c.label)).toEqual(['GitHub', 'GitLab', 'Skip']);
+    expect(options?.initial).toBe('github');
+    expect(await loadProjectConfig(root)).toMatchObject({ config: { scm: 'none' } });
+  });
+
   it('warns when the directory is not a git repository', async () => {
-    const prompter = new FakePrompter([...happy(), 'none', true]);
+    const prompter = new FakePrompter([...happy(), 'none', SKIP, true]);
     await run(prompter);
     expect(prompter.shown('warn').join('\n')).toContain('not a git repository');
   });
 
-  it('asks which stack is the main one when several are found', async () => {
+  it('uses a detected stack silently, even when several are found', async () => {
     gitRepo('git@github.com:acme/app.git');
     writeFileSync(join(root, 'pyproject.toml'), '');
     writeFileSync(join(root, 'go.mod'), '');
-    const prompter = new FakePrompter([...happy(), 'go', acceptInitial, true, true]);
-    await run(prompter);
+    const prompter = new FakePrompter([...happy(), acceptInitial, true]);
+    expect(await run(prompter)).toBe(0);
+    expect(prompter.asked.some((q) => q.includes('stack'))).toBe(false);
+    expect(await loadProjectConfig(root)).toMatchObject({ config: { stack: 'python' } });
+  });
+
+  it('asks for the stack when none is detected, offering Skip last', async () => {
+    gitRepo('git@github.com:acme/app.git');
+    let options: { choices: { value: string }[] } | undefined;
+    const prompter = new FakePrompter([
+      ...happy(),
+      (o: NonNullable<typeof options>) => {
+        options = o;
+        return 'go';
+      },
+      acceptInitial,
+      true,
+    ]);
+    expect(await run(prompter)).toBe(0);
+    expect(options?.choices.at(-1)?.value).toBe(SKIP);
+    expect(options?.choices.map((c) => c.value)).toContain('go');
+    expect(existsSync(join(root, '.claude/hooks/run-tool.sh'))).toBe(true);
     expect(await loadProjectConfig(root)).toMatchObject({ config: { stack: 'go' } });
   });
 
-  it('leaves the toolchain out, and the stack unset, when the user declines it', async () => {
+  it('drops the toolchain and the run-tool hook, and unsets the stack, on Skip', async () => {
     gitRepo('git@github.com:acme/app.git');
-    writeFileSync(join(root, 'pyproject.toml'), '');
-    const prompter = new FakePrompter([...happy(), acceptInitial, false, true]);
+    const prompter = new FakePrompter([...happy(), SKIP, acceptInitial, true]);
     expect(await run(prompter)).toBe(0);
     expect(existsSync(join(root, '.claude/toolchain'))).toBe(false);
     expect(existsSync(join(root, '.claude/hooks/run-tool.sh'))).toBe(false);
@@ -117,6 +154,7 @@ describe('runInit', () => {
     let offered: string[] = [];
     const prompter = new FakePrompter([
       ...happy(),
+      SKIP,
       (o: { initial: string[] }) => {
         offered = o.initial;
         return ['scm-file/github-pr-template'];
@@ -136,28 +174,21 @@ describe('runInit', () => {
 
   it('offers GitLab files for a GitLab project and none without a host', async () => {
     gitRepo('https://gitlab.com/acme/app.git');
-    const lab = new FakePrompter([...happy(), acceptInitial, true]);
+    const lab = new FakePrompter([...happy(), SKIP, acceptInitial, true]);
     expect(await run(lab)).toBe(0);
     expect(existsSync(join(root, '.gitlab/merge_request_templates/Default.md'))).toBe(true);
     expect(existsSync(join(root, '.github'))).toBe(false);
 
     rmSync(root, { recursive: true, force: true });
     root = mkdtempSync(join(tmpdir(), 'clonk-init-'));
-    const none = new FakePrompter([...happy(), 'none', true]);
+    const none = new FakePrompter([...happy(), 'none', SKIP, true]);
     expect(await run(none)).toBe(0);
     expect(none.asked.some((q) => q.includes('collaboration'))).toBe(false);
   });
 
-  it('does not ask about a toolchain when no stack is detected', async () => {
-    gitRepo('git@github.com:acme/app.git');
-    const prompter = new FakePrompter([...happy(), acceptInitial, true]);
-    await run(prompter);
-    expect(prompter.asked.some((q) => q.includes('toolchain'))).toBe(false);
-  });
-
   it('installs only what the user selected', async () => {
     gitRepo('git@github.com:acme/app.git');
-    const prompter = new FakePrompter(['full', ['core/claude-md'], acceptInitial, true]);
+    const prompter = new FakePrompter(['full', ['core/claude-md'], SKIP, acceptInitial, true]);
     expect(await run(prompter)).toBe(0);
     expect(existsSync(join(root, 'CLAUDE.md'))).toBe(true);
     expect(existsSync(join(root, '.claude/settings.json'))).toBe(false);
@@ -187,8 +218,8 @@ describe('cancelling', () => {
   it.each([
     ['at the preset', [CANCEL]],
     ['at the component list', ['default', CANCEL]],
-    ['at the review screen', ['default', acceptInitial, 'none', CANCEL]],
-    ['by declining the review', ['default', acceptInitial, 'none', false]],
+    ['at the review screen', ['default', acceptInitial, 'none', SKIP, CANCEL]],
+    ['by declining the review', ['default', acceptInitial, 'none', SKIP, false]],
   ])('%s writes nothing and exits 130', async (_name, answers) => {
     const prompter = new FakePrompter(answers);
     expect(await run(prompter)).toBe(130);
@@ -210,7 +241,7 @@ describe('existing files', () => {
   it('keeps a differing file when the user chooses to keep it', async () => {
     gitRepo('git@github.com:acme/app.git');
     write('.claude/commands/review.md', 'mine');
-    const prompter = new FakePrompter([...happy(), acceptInitial, 'keep', true]);
+    const prompter = new FakePrompter([...happy(), SKIP, acceptInitial, 'keep', true]);
     expect(await run(prompter)).toBe(0);
     expect(read('.claude/commands/review.md')).toBe('mine');
     expect(prompter.shown('warn').join('\n')).toContain('.claude/commands/review.md');
@@ -219,7 +250,7 @@ describe('existing files', () => {
   it('replaces it, with a backup, when the user chooses to', async () => {
     gitRepo('git@github.com:acme/app.git');
     write('.claude/commands/review.md', 'mine');
-    const prompter = new FakePrompter([...happy(), acceptInitial, 'overwrite', true]);
+    const prompter = new FakePrompter([...happy(), SKIP, acceptInitial, 'overwrite', true]);
     expect(await run(prompter)).toBe(0);
     expect(read('.claude/commands/review.md')).toContain('Review the changes');
     expect(prompter.shown('note').join('\n')).toContain('.clonk/backups/');
@@ -228,7 +259,7 @@ describe('existing files', () => {
   it('leaves an unparseable settings.json alone and says so, without offering to overwrite it', async () => {
     gitRepo('git@github.com:acme/app.git');
     write('.claude/settings.json', '{ broken');
-    const prompter = new FakePrompter([...happy(), acceptInitial, true]);
+    const prompter = new FakePrompter([...happy(), SKIP, acceptInitial, true]);
     expect(await run(prompter)).toBe(0);
     expect(read('.claude/settings.json')).toBe('{ broken');
     expect(prompter.shown('warn').join('\n')).toContain('settings.json');
@@ -238,7 +269,7 @@ describe('existing files', () => {
   it('preserves the user’s own CLAUDE.md text', async () => {
     gitRepo('git@github.com:acme/app.git');
     write('CLAUDE.md', '# Mine\n\nKeep this.\n');
-    await run(new FakePrompter([...happy(), acceptInitial, true]));
+    await run(new FakePrompter([...happy(), SKIP, acceptInitial, true]));
     expect(read('CLAUDE.md').startsWith('# Mine\n\nKeep this.\n')).toBe(true);
     expect(read('CLAUDE.md')).toContain('Working agreements');
   });
@@ -247,7 +278,7 @@ describe('existing files', () => {
 describe('review screen', () => {
   it('is shown before anything is written, with a summary title', async () => {
     gitRepo('git@github.com:acme/app.git');
-    const prompter = new FakePrompter([...happy(), acceptInitial, true]);
+    const prompter = new FakePrompter([...happy(), SKIP, acceptInitial, true]);
     await run(prompter);
     const review = prompter.shown('note').find((n) => n.includes('to create'));
     expect(review).toBeDefined();
@@ -263,7 +294,7 @@ describe('failure', () => {
     mkdirSync(join(root, '.claude', 'commands'), { recursive: true });
     chmodSync(join(root, '.claude', 'commands'), 0o555);
 
-    const prompter = new FakePrompter([...happy(), acceptInitial, true]);
+    const prompter = new FakePrompter([...happy(), SKIP, acceptInitial, true]);
     expect(await run(prompter)).toBe(1);
     expect(prompter.shown('error').join('\n')).toContain('rolled back');
     expect(prompter.shown('spinner-fail')).toEqual(['Nothing was changed']);

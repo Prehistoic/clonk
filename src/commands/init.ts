@@ -8,7 +8,7 @@ import {
   PRESETS,
   type Preset,
 } from '../core/catalog.js';
-import { type ProjectConfig, SCM_HOSTS, type ScmHost } from '../core/config.js';
+import { type ProjectConfig, type ScmHost } from '../core/config.js';
 import { type Detection, detectProject } from '../core/detect.js';
 import { applyInstall, InstallError, isInitialised, planInstall } from '../core/install.js';
 import { CANCEL, type Choice, type Prompter } from '../ui/prompter.js';
@@ -44,6 +44,15 @@ const PRESET_BLURBS: Record<Preset, string> = {
   default: 'the essentials plus everyday commands and rules',
   full: 'everything clonk offers',
 };
+
+const SKIP_STACK = 'skip';
+
+/** Skip is last and is stored as `none`, so the config format is unchanged. */
+const HOST_CHOICES: Choice<ScmHost>[] = [
+  { value: 'github', label: 'GitHub' },
+  { value: 'gitlab', label: 'GitLab' },
+  { value: 'none', label: 'Skip', hint: 'no collaboration files' },
+];
 
 export function componentsForPreset(catalog: Catalog, preset: Preset): Component[] {
   return catalog.components.filter((c) => c.presets.includes(preset));
@@ -134,22 +143,34 @@ export async function runInit(options: InitOptions): Promise<number> {
   } else {
     const answer = await prompter.select<ScmHost>({
       message: 'Where is this project hosted?',
-      choices: SCM_HOSTS.map((h) => ({ value: h, label: h === 'none' ? 'neither / not sure' : h })),
-      initial: 'none',
+      choices: HOST_CHOICES,
+      initial: 'github',
     });
     if (answer === CANCEL) return cancel();
     scm = answer;
   }
 
-  let stack: string | null = detection.stacks[0] ?? null;
-  if (detection.stacks.length > 1) {
-    const answer = await prompter.select({
-      message: 'Several stacks were detected. Which is the main one?',
-      choices: detection.stacks.map((s) => ({ value: s, label: s })),
-      initial: detection.stacks[0],
-    });
-    if (answer === CANCEL) return cancel();
-    stack = answer;
+  // minimal is a fixed set without a toolchain, so it neither asks nor records a stack.
+  let stack: string | null = null;
+  if (preset !== 'minimal') {
+    if (detection.stacks.length > 0) {
+      stack = detection.stacks[0] ?? null;
+    } else {
+      const answer = await prompter.select<string>({
+        message: 'Which language stack does this project use?',
+        choices: [
+          ...catalog.byKind('stack').map((c) => ({
+            value: c.name,
+            label: c.name,
+            hint: c.summary,
+          })),
+          { value: SKIP_STACK, label: 'Skip', hint: 'no toolchain' },
+        ],
+        initial: SKIP_STACK,
+      });
+      if (answer === CANCEL) return cancel();
+      stack = answer === SKIP_STACK ? null : answer;
+    }
   }
 
   const hostFiles =
@@ -174,19 +195,12 @@ export async function runInit(options: InitOptions): Promise<number> {
   }
 
   const toolchain = stack === null ? undefined : catalog.get(`stack/${stack}`);
-  if (stack !== null && toolchain !== undefined) {
-    const answer = await prompter.confirm({
-      message: `Set up the ${stack} toolchain? (${toolchain.summary})`,
-      initial: preset !== 'minimal',
-    });
-    if (answer === CANCEL) return cancel();
-    if (answer) {
-      for (const id of [toolchain.id, 'hook/run-tool']) {
-        const component = catalog.get(id);
-        if (component !== undefined && !chosen.includes(component)) chosen.push(component);
-      }
-    } else {
-      stack = null;
+  if (toolchain === undefined) {
+    stack = null;
+  } else {
+    for (const id of [toolchain.id, 'hook/run-tool']) {
+      const component = catalog.get(id);
+      if (component !== undefined && !chosen.includes(component)) chosen.push(component);
     }
   }
 
