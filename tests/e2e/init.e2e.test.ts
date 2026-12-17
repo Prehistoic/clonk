@@ -41,7 +41,7 @@ function drive(keys: string[], options: { columns?: number; env?: Record<string,
   return { raw: parsed.raw, text: parsed.raw.replace(ANSI, ''), exit: parsed.exit };
 }
 
-const ENTERS = ['enter', 'enter', 'enter', 'enter', 'enter']; // preset, docs, components, host, confirm
+const ENTERS = ['enter', 'enter', 'enter', 'enter']; // preset, components, host, confirm
 
 describe('clonk init in a real terminal', () => {
   it('sets up the project when every default is accepted', () => {
@@ -54,14 +54,14 @@ describe('clonk init in a real terminal', () => {
   });
 
   it('writes nothing and exits 130 on Ctrl+C at the component list', () => {
-    const { text, exit } = drive(['enter', 'enter', 'ctrl-c']);
+    const { text, exit } = drive(['enter', 'ctrl-c']);
     expect(exit).toBe(130);
     expect(text).toContain('Cancelled. Nothing was written.');
     expect(readdirSync(project)).toEqual([]);
   });
 
   it('writes nothing when the review is declined', () => {
-    const { text, exit } = drive([...ENTERS.slice(0, 4), 'down', 'enter']);
+    const { text, exit } = drive([...ENTERS.slice(0, 3), 'down', 'enter']);
     expect(exit).toBe(130);
     expect(text).toContain('Write these changes?');
     expect(readdirSync(project)).toEqual([]);

@@ -10,7 +10,6 @@ import {
 } from '../core/catalog.js';
 import { type ProjectConfig, SCM_HOSTS, type ScmHost } from '../core/config.js';
 import { type Detection, detectProject } from '../core/detect.js';
-import { renderComponentText } from '../core/docs.js';
 import { applyInstall, InstallError, isInitialised, planInstall } from '../core/install.js';
 import { CANCEL, type Choice, type Prompter } from '../ui/prompter.js';
 import { renderReview, summariseChanges } from '../ui/review.js';
@@ -69,28 +68,6 @@ function describeProject(detection: Detection): string {
   ].join('\n');
 }
 
-/** Lets the user read about components before choosing, without leaving the flow. */
-async function browseDocs(prompter: Prompter, catalog: Catalog): Promise<boolean> {
-  const wants = await prompter.confirm({
-    message: 'Read about any component before choosing?',
-    initial: false,
-  });
-  if (wants === CANCEL) return false;
-  if (!wants) return true;
-
-  for (;;) {
-    const choices: Choice<string>[] = [
-      { value: '', label: 'Done reading, continue' },
-      ...catalog.components.map((c) => ({ value: c.id, label: c.id, hint: c.summary })),
-    ];
-    const picked = await prompter.select({ message: 'Which component?', choices, initial: '' });
-    if (picked === CANCEL) return false;
-    if (picked === '') return true;
-    const component = catalog.get(picked);
-    if (component !== undefined) prompter.note(renderComponentText(component), component.id);
-  }
-}
-
 /**
  * `clonk init`: detect the project, let the user choose what to install, show exactly what will
  * happen, and only then write. Returns the process exit code.
@@ -131,8 +108,6 @@ export async function runInit(options: InitOptions): Promise<number> {
     initial: 'default',
   });
   if (preset === CANCEL) return cancel();
-
-  if (!(await browseDocs(prompter, catalog))) return cancel();
 
   const groups: Record<string, Choice<string>[]> = {};
   for (const kind of KINDS.filter((k) => k !== 'stack' && k !== 'user' && k !== 'scm-file')) {

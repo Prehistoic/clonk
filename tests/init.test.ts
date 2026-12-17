@@ -44,8 +44,8 @@ const gitRepo = (remote: string) => {
 const run = (prompter: FakePrompter) =>
   runInit({ projectRoot: root, prompter, clonkVersion: '0.3.0', width: 100 });
 
-/** preset, skip docs, accept the preset's components, (host), confirm. */
-const happy = (preset = 'default') => [preset, false, acceptInitial];
+/** preset, accept the preset's components, (host), confirm. */
+const happy = (preset = 'default') => [preset, acceptInitial];
 
 describe('runInit', () => {
   it('sets up a project end to end with the default preset', async () => {
@@ -157,7 +157,7 @@ describe('runInit', () => {
 
   it('installs only what the user selected', async () => {
     gitRepo('git@github.com:acme/app.git');
-    const prompter = new FakePrompter(['full', false, ['core/claude-md'], acceptInitial, true]);
+    const prompter = new FakePrompter(['full', ['core/claude-md'], acceptInitial, true]);
     expect(await run(prompter)).toBe(0);
     expect(existsSync(join(root, 'CLAUDE.md'))).toBe(true);
     expect(existsSync(join(root, '.claude/settings.json'))).toBe(false);
@@ -169,7 +169,6 @@ describe('runInit', () => {
     let initial: string[] = [];
     const prompter = new FakePrompter([
       'minimal',
-      false,
       (o: { initial: string[] }) => {
         initial = o.initial;
         return o.initial;
@@ -182,32 +181,14 @@ describe('runInit', () => {
     expect(initial).toContain('command/review');
     expect(initial).not.toContain('rule/conventional-commits');
   });
-
-  it('lets the user read component docs without leaving the flow', async () => {
-    gitRepo('git@github.com:acme/app.git');
-    const prompter = new FakePrompter([
-      'default',
-      true,
-      'command/review',
-      '',
-      acceptInitial,
-      acceptInitial,
-      true,
-    ]);
-    expect(await run(prompter)).toBe(0);
-    const notes = prompter.shown('note').join('\n');
-    expect(notes).toContain('command/review');
-    expect(notes).toContain('WHEN TO USE IT');
-  });
 });
 
 describe('cancelling', () => {
   it.each([
     ['at the preset', [CANCEL]],
-    ['while reading docs', ['default', true, CANCEL]],
-    ['at the component list', ['default', false, CANCEL]],
-    ['at the review screen', ['default', false, acceptInitial, 'none', CANCEL]],
-    ['by declining the review', ['default', false, acceptInitial, 'none', false]],
+    ['at the component list', ['default', CANCEL]],
+    ['at the review screen', ['default', acceptInitial, 'none', CANCEL]],
+    ['by declining the review', ['default', acceptInitial, 'none', false]],
   ])('%s writes nothing and exits 130', async (_name, answers) => {
     const prompter = new FakePrompter(answers);
     expect(await run(prompter)).toBe(130);
