@@ -1,0 +1,13 @@
+summary: 'Find a root cause before fixing: reproduce, isolate, hypothesise, verify'
+description: |
+  A procedure for investigating failing tests and unexpected behaviour: reproduce it, narrow it
+  down, form and test hypotheses, and only then fix it, ending with a regression test.
+whenToUse: |
+  When a test fails, a command errors or behaviour differs from what was expected and the cause is
+  not obvious.
+tradeoffs: |
+  It slows down fixes that are obvious at a glance. If the test-runner agent is installed, the
+  procedure may hand it the test runs; it works without it.
+presets:
+  - default
+  - full

@@ -7,6 +7,8 @@ import { planInstall } from '../src/core/install.js';
 
 const SKILLS: Record<string, string> = {
   tdd: 'Implement behaviour test-first: failing test, minimal change, refactor. Use for new features and bug fixes.',
+  debug:
+    'Find a root cause before fixing: reproduce, isolate, hypothesise, verify. Use for failing tests or unexpected behaviour.',
 };
 
 let catalog: Catalog;
@@ -45,5 +47,14 @@ describe.each(Object.entries(SKILLS))('skill/%s', (name, description) => {
     const change = plan.changes.find((c) => c.path === `.claude/skills/${name}/SKILL.md`);
     expect(change?.action).toBe('create');
     expect(change?.newContent).toContain(`name: ${name}`);
+  });
+});
+
+describe('skill/debug', () => {
+  it('forbids fixing before a reproduction and ends with a regression test', () => {
+    const text = catalog.get('skill/debug')?.files[0]?.content ?? '';
+    expect(text).toMatch(/until step 1 succeeds/);
+    expect(text).toMatch(/regression test/);
+    expect(text).toContain('test-runner');
   });
 });
