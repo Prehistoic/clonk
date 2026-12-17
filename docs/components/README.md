@@ -76,6 +76,7 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 | Component | Summary | minimal | default | custom |
 |---|---|---|---|---|
 | [mcp/context7](mcp/context7.md) | Up-to-date library documentation for Claude (Context7) | - | - | - |
+| [mcp/sequential-thinking](mcp/sequential-thinking.md) | Step-by-step reasoning tool for complex problems (Sequential Thinking) | - | - | - |
 
 ## CI workflows
 
