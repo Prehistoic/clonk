@@ -1,0 +1,12 @@
+summary: 'Restructure code in small, behaviour-preserving steps with tests green'
+description: |
+  A procedure for restructuring code without changing what it does: pin the current behaviour with
+  characterization tests, then change the structure one small step at a time, one commit per step.
+whenToUse: |
+  When code works but is hard to read, change or extend, and you want to restructure it safely.
+tradeoffs: |
+  It is slower than editing freely and needs tests around the area first. It applies changes; for
+  read-only suggestions on a diff use the code-simplifier agent instead.
+presets:
+  - default
+  - full

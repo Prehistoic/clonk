@@ -41,6 +41,7 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 |---|---|---|---|---|
 | [skill/agent-routing](skill/agent-routing.md) | Which subagent or command to use for which kind of task | - | - | yes |
 | [skill/debug](skill/debug.md) | Find a root cause before fixing: reproduce, isolate, hypothesise, verify | - | yes | yes |
+| [skill/refactor](skill/refactor.md) | Restructure code in small, behaviour-preserving steps with tests green | - | yes | yes |
 | [skill/repo-scaffolding](skill/repo-scaffolding.md) | How to set up or restructure a repository: layout, docs, tests, CI and security | - | - | yes |
 | [skill/security-review](skill/security-review.md) | Review changes for security problems and run the stack scanners | - | - | yes |
 | [skill/tdd](skill/tdd.md) | Implement behaviour test-first: failing test, minimal change, refactor | - | yes | yes |

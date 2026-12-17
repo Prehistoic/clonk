@@ -9,6 +9,8 @@ const SKILLS: Record<string, string> = {
   tdd: 'Implement behaviour test-first: failing test, minimal change, refactor. Use for new features and bug fixes.',
   debug:
     'Find a root cause before fixing: reproduce, isolate, hypothesise, verify. Use for failing tests or unexpected behaviour.',
+  refactor:
+    'Restructure code in small, behaviour-preserving steps with tests green. Use for cleanup and restructuring, not for new behaviour.',
 };
 
 let catalog: Catalog;
@@ -56,5 +58,14 @@ describe('skill/debug', () => {
     expect(text).toMatch(/until step 1 succeeds/);
     expect(text).toMatch(/regression test/);
     expect(text).toContain('test-runner');
+  });
+});
+
+describe('skill/refactor', () => {
+  it('requires characterization tests and one step per commit', () => {
+    const text = catalog.get('skill/refactor')?.files[0]?.content ?? '';
+    expect(text).toMatch(/characterization tests/);
+    expect(text).toMatch(/one small step/i);
+    expect(text).toMatch(/Change no behaviour/);
   });
 });
