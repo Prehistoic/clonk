@@ -100,7 +100,7 @@ describe('hook/prompt-secret-scan component', () => {
     expect(components).toHaveLength(4);
     const options = {
       clonkVersion: '1.1.0',
-      config: { schemaVersion: 1, preset: 'custom', scm: 'none', stack: null },
+      config: { schemaVersion: 1, preset: 'custom', scm: 'none', stack: null, gitFlow: 'main' },
     } as const;
     await applyInstall(dir, await planInstall(dir, components), options);
     const settingsPath = join(dir, '.claude', 'settings.json');

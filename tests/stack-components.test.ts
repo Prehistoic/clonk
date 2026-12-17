@@ -173,6 +173,7 @@ describe('run-tool.sh', () => {
         preset: 'default',
         scm: 'none',
         stack: 'python',
+        gitFlow: 'main',
       },
     });
     expect(statSync(join(dir, '.claude/hooks/run-tool.sh')).mode & 0o111).not.toBe(0);

@@ -121,6 +121,7 @@ export async function planRepair(
       preset: 'default',
       scm: detection.scm ?? 'none',
       stack: detection.stacks[0] ?? null,
+      gitFlow: adopted.some((c) => c.id === 'rule/gitflow') ? 'release' : 'main',
     },
   };
 }

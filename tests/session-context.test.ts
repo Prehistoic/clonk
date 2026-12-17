@@ -123,7 +123,7 @@ describe('hook/session-context component', () => {
     expect(components).toHaveLength(3);
     const options = {
       clonkVersion: '1.1.0',
-      config: { schemaVersion: 1, preset: 'custom', scm: 'none', stack: null },
+      config: { schemaVersion: 1, preset: 'custom', scm: 'none', stack: null, gitFlow: 'main' },
     } as const;
     await applyInstall(dir, await planInstall(dir, components), options);
     const path = join(dir, '.claude', 'settings.json');
