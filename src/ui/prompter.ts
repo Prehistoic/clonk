@@ -33,6 +33,12 @@ export interface Prompter {
     choices: Choice<T>[];
     initial?: T;
   }): Promise<T | Cancel>;
+  /** A plain multi-select; the terminal UI also supports `a` to select everything. */
+  multiselect<T extends string>(options: {
+    message: string;
+    choices: Choice<T>[];
+    initial: T[];
+  }): Promise<T[] | Cancel>;
   /** A multi-select with the choices shown under group headings. */
   groupMultiselect<T extends string>(options: {
     message: string;
