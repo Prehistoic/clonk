@@ -52,7 +52,7 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 | [hook/observe](hook/observe.md) | Logs which tools Claude uses, locally, for `clonk report` | - | - | yes |
 | [hook/router](hook/router.md) | Suggests the right command or agent from your prompt | - | - | yes |
 | [hook/run-tool](hook/run-tool.md) | One wrapper that runs the stack's lint, format, test and security tools safely | - | - | - |
-| [hook/statusline](hook/statusline.md) | A status line showing model, git branch, context use, cost and profile | - | yes | yes |
+| [hook/statusline](hook/statusline.md) | A status line showing repo, branch, model, context bar, cost, lines changed and usage | - | yes | yes |
 
 ## Language toolchains
 
