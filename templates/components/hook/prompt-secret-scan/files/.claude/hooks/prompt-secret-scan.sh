@@ -19,6 +19,8 @@ prompt="$(printf '%s' "$flat" | sed -nE 's/.*"prompt" *: *"(([^"\\]|\\.)*)".*/\1
 # lines is still seen as one), then \" and \\ become the plain characters.
 prompt="$(printf '%s' "$prompt" | sed -E 's/\\[nrt]/ /g; s/\\"/"/g; s/\\\\/\\/g')"
 
+# _secrets.sh sits next to this script once installed; fail open if it is missing.
+# shellcheck disable=SC1091
 source "$(dirname "${BASH_SOURCE[0]}")/_secrets.sh" 2>/dev/null || exit 0
 
 found="$(printf '%s' "$prompt" | find_secrets | paste -sd, - | sed 's/,/, /g')"
