@@ -3,14 +3,12 @@ import { fileURLToPath } from 'node:url';
 import { Command } from 'commander';
 import { loadCatalog } from './core/catalog.js';
 import { SHELLS, type Shell, renderCompletion } from './commands/completion.js';
-import { runDiff } from './commands/diff.js';
 import { runDoctor } from './commands/doctor.js';
 import { runReport } from './commands/report.js';
 import { runBackup, runDelete, runRepair, runRestore } from './commands/maintenance.js';
 import { runInfo } from './commands/info.js';
 import { runInit } from './commands/init.js';
 import { createClackPrompter } from './ui/clack-prompter.js';
-import { runProfile } from './commands/profile.js';
 import { runUserInit, userRoot } from './commands/user.js';
 import { runUpgrade } from './commands/upgrade.js';
 import { runUpdate } from './commands/update.js';
@@ -56,30 +54,10 @@ export function buildProgram(): Command {
     });
 
   program
-    .command('profile [action] [name]')
-    .description(
-      'show the active profile, or change it with `profile set <minimal|standard|strict>`',
-    )
-    .action(async (action: string | undefined, name: string | undefined) => {
-      process.exitCode = await runProfile({
-        projectRoot: process.cwd(),
-        ...(action === undefined ? {} : { action }),
-        ...(name === undefined ? {} : { name }),
-      });
-    });
-
-  program
     .command('report')
     .description('summarise the local log of Claude tool use')
     .action(async () => {
       process.exitCode = await runReport({ projectRoot: process.cwd() });
-    });
-
-  program
-    .command('diff [path]')
-    .description('show how installed files differ from what clonk installed and from new templates')
-    .action(async (path: string | undefined) => {
-      process.exitCode = await runDiff(process.cwd(), path);
     });
 
   program
@@ -224,13 +202,6 @@ export function buildProgram(): Command {
         clonkVersion: getVersion(),
         scope: 'user',
       });
-    });
-
-  user
-    .command('diff [path]')
-    .description('show how user-level files differ from what clonk installed')
-    .action(async (path: string | undefined) => {
-      process.exitCode = await runDiff(userRoot(), path);
     });
 
   user

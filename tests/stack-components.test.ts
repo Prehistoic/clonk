@@ -74,11 +74,8 @@ describe('run-tool.sh', () => {
     );
     chmodSync(file, 0o755);
   };
-  const configure = (profile: string) =>
-    writeFileSync(
-      join(dir, '.clonk', 'config.json'),
-      JSON.stringify({ stack: 'demo', profile }, null, 2),
-    );
+  const configure = () =>
+    writeFileSync(join(dir, '.clonk', 'config.json'), JSON.stringify({ stack: 'demo' }, null, 2));
   const table = (...rows: string[]) =>
     writeFileSync(join(dir, '.claude', 'toolchain', 'demo.tsv'), `# header\n${rows.join('\n')}\n`);
   const run = (role: string, env: Record<string, string> = {}) =>
@@ -89,7 +86,7 @@ describe('run-tool.sh', () => {
     });
 
   it('passes when the tool finds nothing', () => {
-    configure('standard');
+    configure();
     fakeTool('lintr', 0, 'clean');
     table('lint\tlintr\t1\tlintr --version\tlintr .\tget lintr');
     const result = run('lint');
@@ -98,42 +95,41 @@ describe('run-tool.sh', () => {
   });
 
   it("passes the tool's own exit code through when it finds problems", () => {
-    configure('standard');
+    configure();
     fakeTool('scan', 7);
     table('sast\tscan\t1\tscan --version\tscan .\tget scan');
     expect(run('sast').status).toBe(7);
   });
 
-  it('skips a missing lint tool with one warning, in every profile', () => {
-    for (const profile of ['minimal', 'standard', 'strict']) {
-      configure(profile);
-      table('lint\tnope-lint\t1\tnope-lint --version\tnope-lint .\tget nope-lint');
-      const result = run('lint');
-      expect(result.status, profile).toBe(0);
-      expect(result.stderr).toContain(
-        'nope-lint (lint) is not installed; skipping. Install: get nope-lint',
-      );
-    }
+  it('skips a missing lint tool with one warning', () => {
+    configure();
+    table('lint\tnope-lint\t1\tnope-lint --version\tnope-lint .\tget nope-lint');
+    const result = run('lint');
+    expect(result.status).toBe(0);
+    expect(result.stderr).toContain(
+      'nope-lint (lint) is not installed; skipping. Install: get nope-lint',
+    );
   });
 
-  it('warns loudly about a missing security tool, and blocks only in strict', () => {
+  it('warns loudly about a missing security tool without blocking', () => {
+    configure();
     table('secrets\tnope-scan\t1\tnope-scan --version\tnope-scan .\tget nope-scan');
-    configure('standard');
-    const lenient = run('secrets');
-    expect(lenient.status).toBe(0);
-    expect(lenient.stderr).toContain('SECURITY TOOL MISSING');
-    configure('strict');
-    expect(run('secrets').status).toBe(69);
+    const result = run('secrets');
+    expect(result.status).toBe(0);
+    expect(result.stderr).toContain('SECURITY TOOL MISSING');
   });
 
-  it('lets an environment variable override the profile', () => {
-    configure('standard');
+  it('ignores a legacy CLONK_PROFILE and a profile in the config', () => {
+    writeFileSync(
+      join(dir, '.clonk', 'config.json'),
+      JSON.stringify({ stack: 'demo', profile: 'strict' }, null, 2),
+    );
     table('secrets\tnope-scan\t1\tnope-scan --version\tnope-scan .\tget nope-scan');
-    expect(run('secrets', { CLONK_PROFILE: 'strict' }).status).toBe(69);
+    expect(run('secrets', { CLONK_PROFILE: 'strict' }).status).toBe(0);
   });
 
-  it('reports findings even when another tool of the same role is missing in strict mode', () => {
-    configure('strict');
+  it('reports findings even when another tool of the same role is missing', () => {
+    configure();
     fakeTool('scan', 3);
     table(
       'sast\tgone\t1\tgone --version\tgone .\tget gone',
@@ -143,7 +139,7 @@ describe('run-tool.sh', () => {
   });
 
   it('does not let a tool consume the tool table through stdin', () => {
-    configure('standard');
+    configure();
     const reader = join(bin, 'reader');
     writeFileSync(reader, '#!/bin/sh\ncat >/dev/null\nexit 0\n');
     chmodSync(reader, 0o755);
@@ -177,7 +173,6 @@ describe('run-tool.sh', () => {
         preset: 'default',
         scm: 'none',
         stack: 'python',
-        profile: 'standard',
       },
     });
     expect(statSync(join(dir, '.claude/hooks/run-tool.sh')).mode & 0o111).not.toBe(0);

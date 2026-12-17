@@ -6,7 +6,7 @@
 
 Adds .gitlab-ci.yml with one job per language it finds (Python, Node.js, Go or Rust, chosen by
 marker files). Each job installs dependencies and betterleaks from a pinned, checksum-verified
-release, then runs every check through .claude/hooks/run-tool.sh in the strict profile.
+release, then runs every check through .claude/hooks/run-tool.sh.
 
 ## When to use it
 
@@ -14,8 +14,8 @@ In a GitLab project with a stack toolchain installed.
 
 ## Trade-offs
 
-Strict means a missing security tool fails the pipeline, so include the tools in your dev
-dependencies (see `clonk doctor`). Images use floating major tags (python:3, node:lts, golang:1,
+A missing security tool only warns and does not fail the pipeline, so include the tools in your
+dev dependencies (see `clonk doctor`). Images use floating major tags (python:3, node:lts, golang:1,
 rust:1); pin them to digests for reproducible builds. The Go and Rust tool installs are not
 pinned. It overwrites nothing without asking, but an existing .gitlab-ci.yml must be merged by
 hand.

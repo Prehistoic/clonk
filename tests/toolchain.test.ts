@@ -156,7 +156,7 @@ describe('doctor toolchain', () => {
   afterEach(() => rmSync(root, { recursive: true, force: true }));
 
   it('lists the toolchain with a warning and an install hint for missing tools', async () => {
-    const catalog = await installWith('standard');
+    const catalog = await installWith();
     const code = await runDoctor(root, {
       catalog,
       stack: 'python',
@@ -195,31 +195,31 @@ describe('doctor toolchain', () => {
     expect(out.join('\n')).not.toContain('Toolchain');
   });
 
-  async function installWith(profile: 'standard' | 'strict') {
+  async function installWith() {
     const catalog = await loadCatalog();
     const components = catalog.components.filter((c) => c.presets.includes('default'));
     await applyInstall(root, await planInstall(root, components), {
       clonkVersion: '0.5.0',
-      config: { schemaVersion: 1, preset: 'default', scm: 'github', stack: 'python', profile },
+      config: { schemaVersion: 1, preset: 'default', scm: 'github', stack: 'python' },
     });
     return catalog;
   }
 
   it('doctor warns about missing tools with the install command', async () => {
-    const catalog = await installWith('standard');
+    const catalog = await installWith();
     expect(
       await runDoctor(root, { catalog, io, formatter: plain, exec: onlyInstalled('ruff') }),
     ).toBe(0);
     expect(out.join('\n')).toContain('bandit: uv add --dev bandit');
   });
 
-  it('doctor fails in strict profile when a security tool is missing, not for a missing linter', async () => {
-    const catalog = await installWith('strict');
+  it('doctor only warns when a security tool or a linter is missing', async () => {
+    const catalog = await installWith();
     const everythingButBandit: Exec = (argv) =>
       Promise.resolve(
         argv[0] === 'bandit' ? { code: 127, output: '' } : { code: 0, output: 'x 99.0.0' },
       );
-    expect(await runDoctor(root, { catalog, io, exec: everythingButBandit })).toBe(1);
+    expect(await runDoctor(root, { catalog, io, exec: everythingButBandit })).toBe(0);
     out.length = 0;
     const noRuff: Exec = (argv) =>
       Promise.resolve(

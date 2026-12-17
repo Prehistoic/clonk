@@ -3,9 +3,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFormatter } from '../src/ui/format.js';
-import { type Catalog, createCatalog, loadCatalog } from '../src/core/catalog.js';
+import { type Catalog, loadCatalog } from '../src/core/catalog.js';
 import { applyInstall, planInstall } from '../src/core/install.js';
-import { runDiff } from '../src/commands/diff.js';
 import { runDoctor } from '../src/commands/doctor.js';
 
 let root: string;
@@ -25,7 +24,6 @@ async function install(): Promise<void> {
       preset: 'default',
       scm: 'github',
       stack: null,
-      profile: 'standard',
     },
   });
 }
@@ -44,48 +42,8 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 describe('commands in a project without clonk', () => {
   it('all say to run init and fail', async () => {
-    expect(await runDiff(root, undefined, { catalog, io: io() })).toBe(1);
     expect(await runDoctor(root, { catalog, io: io() })).toBe(1);
     expect(text()).toContain('clonk init');
-  });
-});
-
-describe('runDiff', () => {
-  it('reports a fresh install as unchanged', async () => {
-    await install();
-    expect(await runDiff(root, undefined, { catalog, io: io() })).toBe(0);
-    expect(text()).toContain('Everything matches');
-  });
-
-  it('shows your edits as a diff against what was installed', async () => {
-    await install();
-    const review = '.claude/commands/review.md';
-    write(review, `${readFileSync(join(root, review), 'utf8')}\nMy extra step\n`);
-    await runDiff(root, undefined, { catalog, io: io() });
-    expect(text()).toContain(`${review}: modified`);
-    expect(text()).toContain('+My extra step');
-  });
-
-  it('shows the upcoming template change for an outdated file', async () => {
-    await install();
-    const updated = createCatalog(
-      catalog.components.map((c) =>
-        c.id !== 'command/review'
-          ? c
-          : { ...c, files: c.files.map((f) => ({ ...f, content: `${f.content}New line\n` })) },
-      ),
-    );
-    await runDiff(root, undefined, { catalog: updated, io: io() });
-    expect(text()).toContain('outdated');
-    expect(text()).toContain('+New line');
-  });
-
-  it('restricts to one path and rejects unknown ones', async () => {
-    await install();
-    expect(await runDiff(root, 'nope.txt', { catalog, io: io() })).toBe(1);
-    expect(err.join('\n')).toContain('not managed');
-    expect(await runDiff(root, '.claude/commands/review.md', { catalog, io: io() })).toBe(0);
-    expect(text()).toContain('clean');
   });
 });
 

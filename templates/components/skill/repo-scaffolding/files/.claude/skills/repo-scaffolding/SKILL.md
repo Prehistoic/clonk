@@ -11,7 +11,7 @@ plan before writing files.
 ## 1. Find out what exists
 
 - Detect the stack from marker files (`pyproject.toml`, `package.json`, `go.mod`, `Cargo.toml`).
-- Read `.clonk/config.json` (stack, profile, scm) and `.claude/toolchain/<stack>.tsv` if present:
+- Read `.clonk/config.json` (stack, scm) and `.claude/toolchain/<stack>.tsv` if present:
   these are the commands the project already agreed on. Use them; do not substitute your own.
 - List what is missing from the checklist below. Do not overwrite existing files.
 

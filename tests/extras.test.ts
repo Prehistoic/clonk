@@ -30,9 +30,9 @@ describe('CI components', () => {
     for (const u of uses) expect(u, u).toMatch(/@[0-9a-f]{40}$/);
   });
 
-  it('the GitHub CI runs every role through the wrapper in the strict profile', () => {
+  it('the GitHub CI runs every role through the wrapper', () => {
     const text = content('ci/github-ci', '.github/workflows/ci.yml');
-    expect(text).toContain('CLONK_PROFILE: strict');
+    expect(text).not.toContain('CLONK_PROFILE');
     for (const role of ['lint', 'typecheck', 'test', 'sast', 'deps-audit', 'secrets']) {
       expect(text).toContain(`run: .claude/hooks/run-tool.sh ${role}`);
     }

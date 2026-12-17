@@ -27,7 +27,6 @@ beforeEach(async () => {
       preset: 'default',
       scm: 'github',
       stack: null,
-      profile: 'standard',
     },
   });
 });

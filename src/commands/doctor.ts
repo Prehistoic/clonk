@@ -7,7 +7,6 @@ import { detectProject } from '../core/detect.js';
 import {
   type Exec,
   type ToolStatus,
-  SECURITY_ROLES,
   checkTool,
   defaultExec,
   isKnownStack,
@@ -185,23 +184,14 @@ async function resolveStack(root: string, option: string | undefined): Promise<s
   return (await detectProject(root)).stacks[0] ?? null;
 }
 
-async function toolchainReport(
-  root: string,
-  stack: string,
-  strict: boolean,
-  exec: Exec,
-): Promise<ToolchainReport> {
+async function toolchainReport(root: string, stack: string, exec: Exec): Promise<ToolchainReport> {
   const toolchain = await loadToolchain(stack);
   const tools: ToolRow[] = [];
   for (const tool of toolchain.tools) {
     const status = await checkTool(tool, root, exec);
     const ok = status.state === 'ok';
-    // A missing tool is a warning; only the strict profile makes a missing security tool fail.
-    const level: CheckLevel = ok
-      ? 'ok'
-      : strict && SECURITY_ROLES.includes(tool.role)
-        ? 'fail'
-        : 'warn';
+    // A missing or outdated tool is only a warning.
+    const level: CheckLevel = ok ? 'ok' : 'warn';
     tools.push({
       id: tool.id,
       role: tool.role,
@@ -306,7 +296,6 @@ export async function collectReport(
   const scope = options.scope ?? 'project';
   const result = await inspectProject(root, catalog);
   let checks: Check[];
-  let strict = false;
   let summary: ReturnType<typeof summarise> | null = null;
   let initNext = '';
   if (result.status === 'not-initialised') {
@@ -333,12 +322,11 @@ export async function collectReport(
     ];
   } else {
     checks = stateChecks(root, result.state, scope);
-    strict = result.state.config?.profile === 'strict';
     summary = summarise(result.state);
   }
   const stack = scope === 'project' ? await resolveStack(root, options.stack) : null;
   const toolchain =
-    stack !== null && isKnownStack(stack) ? await toolchainReport(root, stack, strict, exec) : null;
+    stack !== null && isKnownStack(stack) ? await toolchainReport(root, stack, exec) : null;
   const levels = [...checks, ...(toolchain?.tools ?? [])].map((c) => c.level);
   const failed = levels.includes('fail');
   const next =
@@ -453,7 +441,7 @@ export function renderReport(report: Report, fmt: Formatter): string {
 
 /**
  * Implements `clonk doctor [--json] [--stack name]`. Exit code 1 if any check fails; a missing
- * tool only warns, except for a security tool under the strict profile.
+ * tool only warns.
  */
 export async function runDoctor(
   projectRoot: string,

@@ -1,8 +1,5 @@
-# Runs the project's checks through .claude/hooks/run-tool.sh in the strict profile.
+# Runs the project's checks through .claude/hooks/run-tool.sh.
 stages: [test]
-
-variables:
-  CLONK_PROFILE: strict
 
 checks:python:
   stage: test

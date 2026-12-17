@@ -2,7 +2,6 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { runDiff } from '../src/commands/diff.js';
 import { runDoctor } from '../src/commands/doctor.js';
 import { runUserInit, userRoot } from '../src/commands/user.js';
 import { loadCatalog, type Catalog } from '../src/core/catalog.js';
@@ -90,7 +89,7 @@ describe('clonk user init', () => {
     expect(again.shown('error').join()).toContain('already set up');
   });
 
-  it('is checked by doctor without project-only warnings, and diff sees edits', async () => {
+  it('is checked by doctor without project-only warnings', async () => {
     await run(new FakePrompter([ALL, true]));
     const out: string[] = [];
     const io = { out: (t: string) => out.push(t), err: (t: string) => out.push(t) };
@@ -99,11 +98,6 @@ describe('clonk user init', () => {
     expect(text).not.toContain('git repository');
     expect(text).not.toContain('.gitignore');
     expect(text).toContain('All good');
-
-    writeFileSync(join(root, 'statusline.sh'), '#!/bin/sh\necho changed\n');
-    out.length = 0;
-    expect(await runDiff(root, undefined, { catalog, io })).toBe(0);
-    expect(out.join('\n')).toContain('statusline.sh: modified');
   });
 
   it('does not offer user components in the project picker', async () => {
