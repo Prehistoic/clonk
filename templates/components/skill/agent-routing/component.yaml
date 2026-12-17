@@ -9,4 +9,4 @@ tradeoffs: |
   It describes the components installed by clonk. If you remove an agent or command, remove its row
   too.
 presets:
-  - full
+  - custom

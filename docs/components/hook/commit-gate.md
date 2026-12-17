@@ -34,7 +34,7 @@ only warns, so the commit goes ahead; in `strict` it is blocked. Change the prof
 
 - minimal: not included
 - default: not included
-- full: included
+- custom: included
 
 ## What it changes in your project
 

@@ -8,4 +8,4 @@ tradeoffs: |
   It only suggests; you or Claude apply the changes. It can miss context that is outside the diff.
 presets:
   - default
-  - full
+  - custom

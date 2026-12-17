@@ -188,7 +188,7 @@ describe('runInit', () => {
 
   it('installs only what the user selected', async () => {
     gitRepo('git@github.com:acme/app.git');
-    const prompter = new FakePrompter(['full', ['core/claude-md'], SKIP, acceptInitial, true]);
+    const prompter = new FakePrompter(['custom', ['core/claude-md'], SKIP, acceptInitial, true]);
     expect(await run(prompter)).toBe(0);
     expect(existsSync(join(root, 'CLAUDE.md'))).toBe(true);
     expect(existsSync(join(root, '.claude/settings.json'))).toBe(false);

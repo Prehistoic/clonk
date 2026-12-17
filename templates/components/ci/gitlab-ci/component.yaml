@@ -16,4 +16,4 @@ requires:
   - a stack toolchain (stack/<name>)
   - GitLab CI
 presets:
-  - full
+  - custom

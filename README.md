@@ -34,7 +34,7 @@ clonk init
 ```
 
 `init` is interactive. It looks at your project (stack, git host, existing Claude Code files),
-asks for a preset (`minimal`, `default` or `full`) and which components to install, then shows a
+asks for a preset (`minimal`, `default` or `custom`), then shows a
 review of every file it will create, merge or leave alone. Nothing is written until you confirm,
 and Ctrl+C at any point writes nothing. Existing files are never overwritten silently: your
 `CLAUDE.md`, `.gitignore` and `settings.json` keep everything you wrote and only get clonk's

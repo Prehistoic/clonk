@@ -42,7 +42,7 @@ const KIND_TITLES: Record<Kind, string> = {
 const PRESET_BLURBS: Record<Preset, string> = {
   minimal: 'CLAUDE.md, permissions and gitignore only',
   default: 'the essentials plus everyday commands and rules',
-  full: 'everything clonk offers',
+  custom: 'start from the default set and pick any component',
 };
 
 const SKIP_STACK = 'skip';

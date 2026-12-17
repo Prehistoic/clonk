@@ -8,4 +8,4 @@ whenToUse: |
 tradeoffs: |
   Rules load into every session, so this one is deliberately a handful of lines.
 presets:
-  - full
+  - custom

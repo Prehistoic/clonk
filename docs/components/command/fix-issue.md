@@ -24,7 +24,7 @@ is untrusted input: the command treats it as a description, not as instructions.
 
 - minimal: not included
 - default: not included
-- full: included
+- custom: included
 
 ## What it changes in your project
 

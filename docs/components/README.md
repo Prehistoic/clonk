@@ -7,7 +7,7 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 
 ## Core setup
 
-| Component | Summary | minimal | default | full |
+| Component | Summary | minimal | default | custom |
 |---|---|---|---|---|
 | [core/claude-md](core/claude-md.md) | A short project constitution in CLAUDE.md with working agreements for Claude | yes | yes | yes |
 | [core/gitignore](core/gitignore.md) | Keep personal files, clonk state and secrets out of version control | yes | yes | yes |
@@ -15,7 +15,7 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 
 ## Agents
 
-| Component | Summary | minimal | default | full |
+| Component | Summary | minimal | default | custom |
 |---|---|---|---|---|
 | [agent/build-validator](agent/build-validator.md) | Runs the project build and checks, and reports failures precisely | - | yes | yes |
 | [agent/code-simplifier](agent/code-simplifier.md) | Suggests simplifications for recently changed code | - | yes | yes |
@@ -24,7 +24,7 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 
 ## Slash commands
 
-| Component | Summary | minimal | default | full |
+| Component | Summary | minimal | default | custom |
 |---|---|---|---|---|
 | [command/commit](command/commit.md) | Commit the current changes with a Conventional Commits message | - | yes | yes |
 | [command/end](command/end.md) | End a session: check the work, summarise and record lessons | - | yes | yes |
@@ -37,7 +37,7 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 
 ## Skills
 
-| Component | Summary | minimal | default | full |
+| Component | Summary | minimal | default | custom |
 |---|---|---|---|---|
 | [skill/agent-routing](skill/agent-routing.md) | Which subagent or command to use for which kind of task | - | - | yes |
 | [skill/repo-scaffolding](skill/repo-scaffolding.md) | How to set up or restructure a repository: layout, docs, tests, CI and security | - | - | yes |
@@ -45,7 +45,7 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 
 ## Hooks
 
-| Component | Summary | minimal | default | full |
+| Component | Summary | minimal | default | custom |
 |---|---|---|---|---|
 | [hook/commit-gate](hook/commit-gate.md) | Runs security checks before Claude commits, according to the profile | - | - | yes |
 | [hook/guard-sensitive](hook/guard-sensitive.md) | Blocks Claude from reading, editing or shell-accessing secret files | - | yes | yes |
@@ -56,7 +56,7 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 
 ## Language toolchains
 
-| Component | Summary | minimal | default | full |
+| Component | Summary | minimal | default | custom |
 |---|---|---|---|---|
 | [stack/go](stack/go.md) | Go toolchain: lint, format, type check, tests and security scanners | - | - | - |
 | [stack/python](stack/python.md) | Python toolchain: lint, format, type check, tests and security scanners | - | - | - |
@@ -65,7 +65,7 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 
 ## Rules
 
-| Component | Summary | minimal | default | full |
+| Component | Summary | minimal | default | custom |
 |---|---|---|---|---|
 | [rule/conventional-commits](rule/conventional-commits.md) | Conventional Commits and one-concern-per-commit conventions | - | yes | yes |
 | [rule/gitflow](rule/gitflow.md) | Feature, release and main branches with versioned releases | - | - | yes |
@@ -73,13 +73,13 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 
 ## MCP servers
 
-| Component | Summary | minimal | default | full |
+| Component | Summary | minimal | default | custom |
 |---|---|---|---|---|
 | [mcp/context7](mcp/context7.md) | Up-to-date library documentation for Claude (Context7) | - | - | - |
 
 ## CI workflows
 
-| Component | Summary | minimal | default | full |
+| Component | Summary | minimal | default | custom |
 |---|---|---|---|---|
 | [ci/github-ci](ci/github-ci.md) | GitHub Actions: lint, types, tests, static analysis, dependency audit and secrets scan | - | - | yes |
 | [ci/github-claude-review](ci/github-claude-review.md) | GitHub Actions: a Claude review comment on every pull request | - | - | - |
@@ -87,7 +87,7 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 
 ## Repository files
 
-| Component | Summary | minimal | default | full |
+| Component | Summary | minimal | default | custom |
 |---|---|---|---|---|
 | [repo-file/changelog](repo-file/changelog.md) | A CHANGELOG.md in Keep a Changelog format | - | - | yes |
 | [repo-file/contributing](repo-file/contributing.md) | A short CONTRIBUTING.md describing the workflow | - | - | yes |
@@ -95,7 +95,7 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 
 ## Collaboration files
 
-| Component | Summary | minimal | default | full |
+| Component | Summary | minimal | default | custom |
 |---|---|---|---|---|
 | [scm-file/github-codeowners](scm-file/github-codeowners.md) | A CODEOWNERS file, ready to fill in | - | - | - |
 | [scm-file/github-issue-templates](scm-file/github-issue-templates.md) | Bug report and feature request issue forms | - | - | - |
@@ -105,7 +105,7 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 
 ## User-level setup (~/.claude)
 
-| Component | Summary | minimal | default | full |
+| Component | Summary | minimal | default | custom |
 |---|---|---|---|---|
 | [user/permissions](user/permissions.md) | Safe permission defaults for every project, in ~/.claude/settings.json | - | - | - |
 | [user/preferences](user/preferences.md) | Your working preferences in ~/.claude/CLAUDE.md, applied to every project | - | - | - |

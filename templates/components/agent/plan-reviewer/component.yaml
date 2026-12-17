@@ -8,4 +8,4 @@ tradeoffs: |
   It costs a separate model call. It can only read, so it cannot verify claims by running code.
 presets:
   - default
-  - full
+  - custom

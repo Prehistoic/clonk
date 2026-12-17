@@ -41,7 +41,7 @@ describe('rendering', () => {
     expect(markdown).toContain('.claude/commands/review.md (created)');
     const text = renderComponentText(component);
     expect(text).toContain('WHAT IT DOES');
-    expect(text).toContain('INCLUDED IN PRESETS: minimal, default, full');
+    expect(text).toContain('INCLUDED IN PRESETS: minimal, default, custom');
   });
 
   it('is deterministic', async () => {

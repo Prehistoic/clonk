@@ -13,7 +13,7 @@ tradeoffs: |
 requires:
   - bash
 presets:
-  - full
+  - custom
 merge:
   .claude/settings.json:
     hooks:

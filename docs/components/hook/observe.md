@@ -27,7 +27,7 @@ it gets large. The hook runs after every tool call and adds a few milliseconds e
 
 - minimal: not included
 - default: not included
-- full: included
+- custom: included
 
 ## What it changes in your project
 

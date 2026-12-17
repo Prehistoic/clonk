@@ -15,4 +15,4 @@ tradeoffs: |
 presets:
   - minimal
   - default
-  - full
+  - custom

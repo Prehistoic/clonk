@@ -9,4 +9,4 @@ tradeoffs: |
   It runs commands, so it needs the permissions for them. It reports; it does not fix.
 presets:
   - default
-  - full
+  - custom

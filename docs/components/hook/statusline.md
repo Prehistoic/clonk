@@ -29,7 +29,7 @@ leaves that part out. The cost is an estimate computed by Claude Code. If you al
 
 - minimal: not included
 - default: included
-- full: included
+- custom: included
 
 ## What it changes in your project
 

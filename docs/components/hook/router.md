@@ -26,7 +26,7 @@ anywhere.
 
 - minimal: not included
 - default: not included
-- full: included
+- custom: included
 
 ## What it changes in your project
 

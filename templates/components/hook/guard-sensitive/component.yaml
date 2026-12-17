@@ -22,7 +22,7 @@ requires:
   - bash
 presets:
   - default
-  - full
+  - custom
 merge:
   .claude/settings.json:
     hooks:

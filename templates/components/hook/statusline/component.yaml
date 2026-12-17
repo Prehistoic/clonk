@@ -16,7 +16,7 @@ requires:
   - git
 presets:
   - default
-  - full
+  - custom
 merge:
   .claude/settings.json:
     statusLine:
