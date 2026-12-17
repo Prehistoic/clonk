@@ -33,7 +33,7 @@ describe('generated stack components', () => {
       const catalog = await loadCatalog();
       const component = catalog.get(`stack/${stack}`);
       expect(component).toBeDefined();
-      const table = component?.files[0]?.content ?? '';
+      const table = component?.files.find((f) => f.path.endsWith('.tsv'))?.content ?? '';
       const allow = (
         component?.merge['.claude/settings.json'] as { permissions: { allow: string[] } }
       ).permissions.allow;
