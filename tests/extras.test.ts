@@ -183,6 +183,7 @@ describe('repo-file/adr', () => {
         preset: 'custom',
         scm: 'github',
         stack: null,
+        gitFlow: 'main',
       } as const;
       await applyInstall(root, await planInstall(root, components), {
         clonkVersion: '0.0.0',
