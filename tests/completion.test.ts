@@ -19,6 +19,13 @@ describe('shell completion', () => {
     expect(script).toContain('command/review');
   });
 
+  it('offers doctor with --stack and no longer offers status or tools', () => {
+    expect(topLevel).toContain('doctor');
+    expect(topLevel).not.toContain('status');
+    expect(topLevel).not.toContain('tools');
+    expect(renderCompletion('bash', program, ids)).toContain('--stack');
+  });
+
   it('offers real options, such as --dry-run for upgrade', () => {
     expect(renderCompletion('bash', program, ids)).toContain('--dry-run');
   });
