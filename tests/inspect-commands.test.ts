@@ -119,6 +119,13 @@ describe('runDoctor', () => {
     expect(text()).toContain('not a git repository');
   });
 
+  it('does not warn about the gitignore on a fresh install', async () => {
+    await install();
+    await runDoctor(root, { catalog, io: io() });
+    expect(text()).toContain('secret files are git-ignored');
+    expect(text()).not.toContain('.gitignore does not list');
+  });
+
   it('does not treat your edits as a problem', async () => {
     await install();
     write('.claude/commands/review.md', 'mine\n');
