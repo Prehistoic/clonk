@@ -59,6 +59,25 @@ describe('CI components', () => {
     expect(jobs.sort()).toEqual(['checks:go', 'checks:node', 'checks:python', 'checks:rust']);
   });
 
+  it('both CI templates run for pull requests and for main and release branches', () => {
+    const github = parse(content('ci/github-ci', '.github/workflows/ci.yml')) as {
+      on: { pull_request: unknown; push: { branches: string[] } };
+    };
+    expect(github.on).toHaveProperty('pull_request');
+    expect(github.on.push.branches).toEqual(['main', 'release/**']);
+
+    const gitlab = parse(content('ci/gitlab-ci', '.gitlab-ci.yml')) as {
+      workflow: { rules: { if: string }[] };
+    };
+    const rules = gitlab.workflow.rules.map((r) => r.if);
+    expect(rules[0]).toContain('merge_request_event');
+    const branch = /=~ \/(.+)\/$/.exec(rules[1] ?? '')?.[1] ?? '';
+    const re = new RegExp(branch.replaceAll('\\/', '/'));
+    for (const name of ['main', 'release/1.2.0']) expect(re.test(name), name).toBe(true);
+    for (const name of ['feature/x', 'release', 'mainline'])
+      expect(re.test(name), name).toBe(false);
+  });
+
   it('the Claude review skips forks and treats pull request text as untrusted', () => {
     const text = content('ci/github-claude-review', '.github/workflows/claude-review.yml');
     expect(text).toContain('head.repo.full_name == github.repository');

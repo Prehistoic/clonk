@@ -200,7 +200,13 @@ describe('doctor toolchain', () => {
     const components = catalog.components.filter((c) => c.presets.includes('default'));
     await applyInstall(root, await planInstall(root, components), {
       clonkVersion: '0.5.0',
-      config: { schemaVersion: 1, preset: 'default', scm: 'github', stack: 'python' },
+      config: {
+        schemaVersion: 1,
+        preset: 'default',
+        scm: 'github',
+        stack: 'python',
+        gitFlow: 'main',
+      },
     });
     return catalog;
   }
