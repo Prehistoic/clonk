@@ -4,7 +4,8 @@
 
 ## What it does
 
-Adds .github/workflows/ci.yml, which runs on every pull request and on pushes to main. It sets up
+Adds .github/workflows/ci.yml, which runs on every pull request and on pushes to main and
+release/** branches (the latter matter only for the feature to release to main git flow). It sets up
 the language it finds (Python, Node.js, Go or Rust), installs dependencies, installs betterleaks
 from a pinned, checksum-verified release, then runs each check through .claude/hooks/run-tool.sh.
 Third-party actions are pinned to commit SHAs.

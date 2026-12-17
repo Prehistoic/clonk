@@ -33,7 +33,7 @@ Commands that ask questions need a terminal. Read-only commands work anywhere.
 - `.clonk/manifest.json`: what was installed, with hashes (written atomically; the previous copy is
   in `.clonk/backups/manifest.previous.json`).
 - `.clonk/base/`: copies of each file as installed, the base of the three-way merge.
-- `.clonk/config.json`: preset, host and stack (an older `profile` field is ignored).
+- `.clonk/config.json`: preset, host, stack and git flow (`main` or `release`; an older `profile` field is ignored).
 - `.clonk/overrides.json` (yours, commit it): `{ "pinned": ["path", ...] }` keeps `upgrade` away
   from those paths.
 - `.clonk/backups/`, `.clonk/observability/`: local, git-ignored.

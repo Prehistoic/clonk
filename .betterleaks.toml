@@ -5,8 +5,12 @@ title = "clonk"
 # Discard a finding only when it is the fake credential used as a test fixture, in that one file.
 # Keep every exception this narrow (one file and one exact value, never a directory) and say why.
 # Fixture: tests/detect.test.ts checks that remote URL parsing ignores the user:password part.
+# Fixture: tests/prompt-secret-scan.test.ts feeds the prompt scanner fake secrets so it can check that
+# it blocks them: a fake private key block and a fake hard-coded password.
 filter = '''
-attributes["path"] == "tests/detect.test.ts" && finding["match"] contains "user:token@"
+(attributes["path"] == "tests/detect.test.ts" && finding["match"] contains "user:token@")
+|| (attributes["path"] == "tests/prompt-secret-scan.test.ts" && finding["match"] contains "BEGIN RSA PRIVATE KEY")
+|| (attributes["path"] == "tests/prompt-secret-scan.test.ts" && finding["match"] contains "Sup3rS3cretValue")
 '''
 
 [extend]
