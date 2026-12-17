@@ -258,7 +258,6 @@ export async function runInit(options: InitOptions): Promise<number> {
     preset,
     scm,
     stack,
-    profile: 'standard',
   };
   const spinner = prompter.spinner();
   spinner.start('Writing files');

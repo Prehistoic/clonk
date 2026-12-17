@@ -1,7 +1,7 @@
 summary: 'The clonk status line in every project'
 description: |
   Adds ~/.claude/statusline.sh and points your user-level statusLine setting at it: model, git
-  branch, context use, estimated cost and the clonk profile of the current project.
+  branch, context use, and estimated cost.
 whenToUse: |
   Once per machine, if you want the same status line everywhere.
 tradeoffs: |

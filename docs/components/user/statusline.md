@@ -5,7 +5,7 @@
 ## What it does
 
 Adds ~/.claude/statusline.sh and points your user-level statusLine setting at it: model, git
-branch, context use, estimated cost and the clonk profile of the current project.
+branch, context use, and estimated cost.
 
 ## When to use it
 

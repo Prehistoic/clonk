@@ -9,8 +9,7 @@ description: |
   `core/permissions`: it also catches shell commands such as `cat .env` or `cp ~/.ssh/id_rsa /tmp`,
   which deny rules cannot express.
 whenToUse: |
-  In every project that has secrets on disk, which is nearly all of them. It applies in every
-  profile.
+  In every project that has secrets on disk, which is nearly all of them.
 tradeoffs: |
   It fails closed: if the hook input is empty or cannot be understood, the call is blocked rather
   than allowed. It matches file names, not content, so it will not notice a secret pasted into an

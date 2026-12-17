@@ -179,31 +179,31 @@ describe('runTools and doctor', () => {
     expect(err.join()).toContain('no stack found');
   });
 
-  async function installWith(profile: 'standard' | 'strict') {
+  async function installWith() {
     const catalog = await loadCatalog();
     const components = catalog.components.filter((c) => c.presets.includes('default'));
     await applyInstall(root, await planInstall(root, components), {
       clonkVersion: '0.5.0',
-      config: { schemaVersion: 1, preset: 'default', scm: 'github', stack: 'python', profile },
+      config: { schemaVersion: 1, preset: 'default', scm: 'github', stack: 'python' },
     });
     return catalog;
   }
 
   it('doctor warns about missing tools with the install command', async () => {
-    const catalog = await installWith('standard');
+    const catalog = await installWith();
     expect(await runDoctor(root, { catalog, io, exec: onlyInstalled('ruff') })).toBe(0);
     expect(out.join('\n')).toMatch(
       /warn\s+bandit \(sast\) is not installed\. Install: uv add --dev bandit/,
     );
   });
 
-  it('doctor fails in strict profile when a security tool is missing, not for a missing linter', async () => {
-    const catalog = await installWith('strict');
+  it('doctor only warns when a security tool or a linter is missing', async () => {
+    const catalog = await installWith();
     const everythingButBandit: Exec = (argv) =>
       Promise.resolve(
         argv[0] === 'bandit' ? { code: 127, output: '' } : { code: 0, output: 'x 99.0.0' },
       );
-    expect(await runDoctor(root, { catalog, io, exec: everythingButBandit })).toBe(1);
+    expect(await runDoctor(root, { catalog, io, exec: everythingButBandit })).toBe(0);
     out.length = 0;
     const noRuff: Exec = (argv) =>
       Promise.resolve(

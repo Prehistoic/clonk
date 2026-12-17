@@ -16,7 +16,7 @@ before they enter history.
 
 Each person must install pre-commit and run `pre-commit install` once. The hooks use no external
 repositories, so there is nothing extra to pin or trust, but they need the stack toolchain and the
-hook/run-tool wrapper. A missing security tool only warns outside the strict profile.
+hook/run-tool wrapper. A missing security tool only warns.
 
 ## Requires
 

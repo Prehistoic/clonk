@@ -33,19 +33,19 @@ describe('statusline.sh', () => {
       rate_limits: { five_hour: { used_percentage: 77 } },
     });
 
-  it('shows model, context, cost and profile, using the context percentage not the rate limit', () => {
-    const result = run(statusline, session(), { CLONK_PROFILE: 'strict' });
+  it('shows model, context and cost, using the context percentage not the rate limit', () => {
+    const result = run(statusline, session());
     expect(result.status).toBe(0);
-    expect(result.stdout.trim()).toBe('Opus · ctx 8% · $0.01 · strict');
+    expect(result.stdout.trim()).toBe('Opus · ctx 8% · $0.01');
   });
 
-  it('reads the profile from the project config', () => {
+  it('does not show a profile, even when the project config still has one', () => {
     mkdirSync(join(dir, '.clonk'));
     writeFileSync(
       join(dir, '.clonk', 'config.json'),
       JSON.stringify({ profile: 'minimal' }, null, 2),
     );
-    expect(run(statusline, session()).stdout).toContain('minimal');
+    expect(run(statusline, session()).stdout).not.toContain('minimal');
   });
 
   it('shows the git branch when in a repository', () => {

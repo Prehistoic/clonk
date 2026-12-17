@@ -30,7 +30,6 @@ export async function runStatus(
   const lines = [
     `clonk ${options.clonkVersion} (project set up with ${manifest.clonkVersion})`,
     `preset:  ${config?.preset ?? 'unknown'}`,
-    `profile: ${config?.profile ?? 'unknown'}`,
     `stack:   ${config?.stack ?? 'none'}`,
     `scm:     ${config?.scm ?? 'unknown'}`,
     `files:   ${String(files.length)} tracked (${files_ === '' ? 'none' : files_})`,
@@ -45,8 +44,8 @@ function nextStep(counts: Map<FileHealth, number>, configProblem: boolean): stri
   const has = (h: FileHealth) => (counts.get(h) ?? 0) > 0;
   if (has('missing') || configProblem) return 'Next: run `clonk doctor` to see what is wrong.';
   if (has('conflicted'))
-    return 'Next: run `clonk diff` to review files that you and the templates both changed.';
+    return 'Next: run `clonk upgrade --dry-run` to see how files that you and the templates both changed would be merged.';
   if (has('modified') || has('outdated'))
-    return 'Next: run `clonk diff` to review what differs from the templates.';
+    return 'Next: run `clonk upgrade --dry-run` to see what would change.';
   return 'Next: nothing to do. Everything is in sync.';
 }

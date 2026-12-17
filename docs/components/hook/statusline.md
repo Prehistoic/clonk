@@ -1,12 +1,12 @@
 # hook/statusline
 
-> A status line showing model, git branch, context use, cost and profile
+> A status line showing model, git branch, context use and cost
 
 ## What it does
 
 Adds `.claude/statusline.sh` and points Claude Code's `statusLine` setting at it. The line looks
-like `Opus · main · ctx 8% · $0.01 · standard`: the model, the git branch, how much of the
-context window is used, the estimated session cost, and the active clonk profile.
+like `Opus · main · ctx 8% · $0.01`: the model, the git branch, how much of the
+context window is used, and the estimated session cost.
 
 ## When to use it
 

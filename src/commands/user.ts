@@ -23,7 +23,6 @@ const USER_CONFIG: ProjectConfig = {
   preset: 'minimal',
   scm: 'none',
   stack: null,
-  profile: 'standard',
 };
 
 export function userComponents(catalog: Catalog): Component[] {
@@ -46,9 +45,7 @@ export async function runUserInit(options: {
   prompter.intro(`clonk ${options.clonkVersion}: user setup`);
 
   if (await isInitialised(root)) {
-    prompter.error(
-      `${root} is already set up by clonk. Run \`clonk user diff\` to see how it differs, or \`clonk user upgrade\` to update it.`,
-    );
+    prompter.error(`${root} is already set up by clonk. Run \`clonk user upgrade\` to update it.`);
     return 1;
   }
   prompter.note(
