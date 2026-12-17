@@ -47,7 +47,7 @@ describe('clonk init in a real terminal', () => {
   it('sets up the project when every default is accepted', () => {
     const { text, exit } = drive(ENTERS);
     expect(exit).toBe(0);
-    expect(text).toContain('22 to create');
+    expect(text).toContain('25 to create');
     expect(text).toContain('clonk is set up.');
     expect(readFileSync(join(project, 'CLAUDE.md'), 'utf8')).toContain('Working agreements');
     expect(existsSync(join(project, '.clonk', 'manifest.json'))).toBe(true);
@@ -77,7 +77,7 @@ describe('clonk init in a real terminal', () => {
     const { text, exit } = drive(ENTERS, { columns: 60 });
     expect(exit).toBe(0);
     const review = text.split('\n').filter((line) => /^│\s+create\s/.test(line));
-    expect(review.length).toBe(22);
+    expect(review.length).toBe(25);
     for (const line of review) expect(line.length).toBeLessThanOrEqual(60);
   });
 
