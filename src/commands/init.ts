@@ -7,7 +7,13 @@ import {
   PRESETS,
   type Preset,
 } from '../core/catalog.js';
-import { FLOW_RULES, type GitFlow, type ProjectConfig, type ScmHost } from '../core/config.js';
+import {
+  FLOW_RENOVATE,
+  FLOW_RULES,
+  type GitFlow,
+  type ProjectConfig,
+  type ScmHost,
+} from '../core/config.js';
 import { type Detection, detectProject } from '../core/detect.js';
 import { applyInstall, InstallError, isInitialised, planInstall } from '../core/install.js';
 import { CANCEL, type Choice, type Prompter } from '../ui/prompter.js';
@@ -57,7 +63,11 @@ const FLOW_CHOICES: Choice<GitFlow>[] = [
 const BRANCH_POLICY = 'ci/github-branch-policy';
 
 /** Components init installs or offers on its own, so the grouped questions leave them out. */
-const FLOW_COMPONENTS = new Set<string>([...Object.values(FLOW_RULES), BRANCH_POLICY]);
+const FLOW_COMPONENTS = new Set<string>([
+  ...Object.values(FLOW_RULES),
+  ...Object.values(FLOW_RENOVATE),
+  BRANCH_POLICY,
+]);
 
 export function componentsForPreset(catalog: Catalog, preset: Preset): Component[] {
   return catalog.components.filter((c) => c.presets.includes(preset));
@@ -141,7 +151,7 @@ export async function runInit(options: InitOptions): Promise<number> {
     for (const group of CUSTOM_GROUPS) {
       const members = group.kinds
         .flatMap((kind) => catalog.byKind(kind))
-        .filter((c) => !FLOW_COMPONENTS.has(c.id));
+        .filter((c) => !FLOW_COMPONENTS.has(c.id) || c.id === FLOW_RENOVATE[gitFlow]);
       if (members.length === 0) continue;
       const answer = await prompter.multiselect({
         message: `${group.title} (a = all)`,
