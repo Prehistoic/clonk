@@ -10,4 +10,4 @@ tradeoffs: |
   It runs the scanners and read-only git commands, so it needs the permissions for them. It reports;
   it never edits files or installs anything.
 presets:
-  - full
+  - custom

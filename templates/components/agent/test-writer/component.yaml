@@ -9,4 +9,4 @@ tradeoffs: |
   It writes and edits files, and runs the tests. It only writes tests: it never changes production
   code, and never weakens or deletes an existing test.
 presets:
-  - full
+  - custom
