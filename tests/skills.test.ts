@@ -69,3 +69,12 @@ describe('skill/refactor', () => {
     expect(text).toMatch(/Change no behaviour/);
   });
 });
+
+describe('refactor and code-simplifier', () => {
+  it('reference each other', () => {
+    const skill = catalog.get('skill/refactor')?.files[0]?.content ?? '';
+    const agent = catalog.get('agent/code-simplifier')?.files[0]?.content ?? '';
+    expect(skill).toContain('code-simplifier');
+    expect(agent).toContain('refactor skill');
+  });
+});
