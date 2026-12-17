@@ -5,12 +5,10 @@ import { loadCatalog } from './core/catalog.js';
 import { SHELLS, type Shell, renderCompletion } from './commands/completion.js';
 import { runDoctor } from './commands/doctor.js';
 import { runReport } from './commands/report.js';
-import { runStatus } from './commands/status.js';
 import { runBackup, runDelete, runRepair, runRestore } from './commands/maintenance.js';
 import { runInfo } from './commands/info.js';
 import { runInit } from './commands/init.js';
 import { createClackPrompter } from './ui/clack-prompter.js';
-import { runTools } from './commands/tools.js';
 import { runUserInit, userRoot } from './commands/user.js';
 import { runUpgrade } from './commands/upgrade.js';
 import { runUpdate } from './commands/update.js';
@@ -44,17 +42,15 @@ export function buildProgram(): Command {
 
   program
     .command('doctor')
-    .description('check that the clonk setup in this project is healthy')
+    .description('check the setup, its files and the toolchain, and say what to do next')
     .option('--json', 'print the result as JSON')
-    .action(async (options: { json?: boolean }) => {
-      process.exitCode = await runDoctor(process.cwd(), { json: options.json === true });
-    });
-
-  program
-    .command('status')
-    .description('show the project setup and what to do next')
-    .action(async () => {
-      process.exitCode = await runStatus(process.cwd(), { clonkVersion: getVersion() });
+    .option('--stack <name>', 'python, typescript, go or rust (default: this project)')
+    .action(async (options: { json?: boolean; stack?: string }) => {
+      process.exitCode = await runDoctor(process.cwd(), {
+        json: options.json === true,
+        clonkVersion: getVersion(),
+        ...(options.stack === undefined ? {} : { stack: options.stack }),
+      });
     });
 
   program
@@ -62,19 +58,6 @@ export function buildProgram(): Command {
     .description('summarise the local log of Claude tool use')
     .action(async () => {
       process.exitCode = await runReport({ projectRoot: process.cwd() });
-    });
-
-  program
-    .command('tools')
-    .description(
-      "check the stack's lint, test and security tools and show how to install missing ones",
-    )
-    .option('--stack <name>', 'python, typescript, go or rust (default: this project)')
-    .action(async (options: { stack?: string }) => {
-      process.exitCode = await runTools({
-        projectRoot: process.cwd(),
-        ...(options.stack === undefined ? {} : { stack: options.stack }),
-      });
     });
 
   program
@@ -216,6 +199,7 @@ export function buildProgram(): Command {
     .action(async (options: { json?: boolean }) => {
       process.exitCode = await runDoctor(userRoot(), {
         json: options.json === true,
+        clonkVersion: getVersion(),
         scope: 'user',
       });
     });

@@ -19,10 +19,20 @@ describe('shell completion', () => {
     expect(script).toContain('command/review');
   });
 
+  it('offers doctor with --stack and no longer offers status or tools', () => {
+    expect(topLevel).toContain('doctor');
+    expect(topLevel).not.toContain('status');
+    expect(topLevel).not.toContain('tools');
+    expect(renderCompletion('bash', program, ids)).toContain('--stack');
+  });
+
   it.each(SHELLS)('%s does not offer the removed commands', (shell) => {
     const script = renderCompletion(shell, program, ids);
     expect(script).not.toMatch(/\bprofile\b/);
     expect(script).not.toMatch(/\bdiff\b/);
+    expect(script).not.toMatch(/\bstatus\b/);
+    expect(script).not.toMatch(/\btools\b/);
+    expect(script).toMatch(/\bdoctor\b/);
   });
 
   it('offers real options, such as --dry-run for upgrade', () => {

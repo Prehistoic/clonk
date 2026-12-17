@@ -1,22 +1,30 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Catalog, loadCatalog } from '../core/catalog.js';
-import { type ProjectState, inspectProject } from '../core/state.js';
-import type { ProjectConfig } from '../core/config.js';
+import { type FileHealth, type ProjectState, inspectProject } from '../core/state.js';
+import { loadProjectConfig } from '../core/config.js';
+import { detectProject } from '../core/detect.js';
 import {
   type Exec,
+  type ToolStatus,
   checkTool,
   defaultExec,
   isKnownStack,
   loadToolchain,
 } from '../core/toolchain.js';
+import { type Formatter, defaultFormatter } from '../ui/format.js';
 import { type CommandIO, defaultIO } from './io.js';
 
 export type CheckLevel = 'ok' | 'warn' | 'fail';
 export interface Check {
-  name: string;
+  id: string;
   level: CheckLevel;
-  message: string;
+  /** One line: what is the case. */
+  title: string;
+  /** What was looked at. */
+  detail: string;
+  /** What to do about it, or null when nothing is needed. */
+  fix: string | null;
 }
 
 export type Scope = 'project' | 'user';
@@ -34,37 +42,76 @@ function normalizeIgnore(line: string): string | null {
 
 function stateChecks(root: string, state: ProjectState, scope: Scope): Check[] {
   const checks: Check[] = [];
-  const add = (name: string, level: CheckLevel, message: string) =>
-    checks.push({ name, level, message });
+  const add = (
+    id: string,
+    level: CheckLevel,
+    title: string,
+    detail: string,
+    fix: string | null = null,
+  ) => checks.push({ id, level, title, detail, fix });
 
-  add('manifest', 'ok', `${String(state.files.length)} files tracked`);
-  if (state.configProblem === null) add('config', 'ok', '.clonk/config.json is valid');
-  else add('config', 'fail', state.configProblem);
+  add('manifest', 'ok', `${String(state.files.length)} files tracked`, 'read .clonk/manifest.json');
+  if (state.configProblem === null) {
+    add('config', 'ok', '.clonk/config.json is valid', 'read .clonk/config.json');
+  } else {
+    add(
+      'config',
+      'fail',
+      state.configProblem,
+      'read .clonk/config.json',
+      'Fix or restore .clonk/config.json (a backup is in .clonk/backups).',
+    );
+  }
 
   for (const file of state.files) {
-    for (const problem of file.problems) add(file.path, 'fail', `${file.path} ${problem}`);
-    if (file.health === 'missing') {
-      add(file.path, 'fail', `${file.path} is missing (or clonk's part of it was removed)`);
-    } else if (file.health === 'conflicted') {
-      add(file.path, 'warn', `${file.path} was changed by you and by the templates`);
-    } else if (file.health === 'outdated') {
-      add(file.path, 'warn', `${file.path} has a newer template available`);
+    for (const problem of file.problems) {
+      add(file.path, 'fail', `${file.path} ${problem}`, `inspected ${file.path}`);
     }
-    // 'modified' is the user's right and is not reported as a problem.
+    if (file.health === 'missing') {
+      add(
+        file.path,
+        'fail',
+        `${file.path} is missing (or clonk's part of it was removed)`,
+        `compared ${file.path} with the install records`,
+        'Run `clonk repair` to restore it.',
+      );
+    } else if (file.health === 'conflicted') {
+      add(
+        file.path,
+        'warn',
+        `${file.path} was changed by you and by the templates`,
+        `compared ${file.path} with the install records and the current templates`,
+        'Run `clonk upgrade` to merge the template changes with yours.',
+      );
+    } else if (file.health === 'outdated') {
+      add(
+        file.path,
+        'warn',
+        `${file.path} has a newer template available`,
+        `compared ${file.path} with the current templates`,
+        'Run `clonk upgrade` to bring it up to date.',
+      );
+    }
+    // 'modified' is the user's right, so it is not reported as a problem.
   }
   if (state.unknownComponents.length > 0) {
     add(
       'components',
       'warn',
       `installed components this clonk no longer ships: ${state.unknownComponents.join(', ')}`,
+      'compared the install records with the components this clonk ships',
+      'Update clonk, or run `clonk delete` to remove what it installed.',
     );
   }
 
   if (scope === 'project') {
+    const inGit = existsSync(join(root, '.git'));
     add(
       'git',
-      existsSync(join(root, '.git')) ? 'ok' : 'warn',
-      existsSync(join(root, '.git')) ? 'inside a git repository' : 'not a git repository',
+      inGit ? 'ok' : 'warn',
+      inGit ? 'inside a git repository' : 'not a git repository',
+      'looked for .git',
+      inGit ? null : 'Run `git init` so that changes can be reviewed and undone.',
     );
 
     const gitignorePath = join(root, '.gitignore');
@@ -76,8 +123,17 @@ function stateChecks(root: string, state: ProjectState, scope: Scope): Check[] {
         .filter((l): l is string => l !== null),
     );
     const unignored = SENSITIVE_IGNORES.filter((pattern) => !lines.has(pattern));
-    if (unignored.length === 0) add('gitignore', 'ok', 'secret files are git-ignored');
-    else add('gitignore', 'warn', `.gitignore does not list: ${unignored.join(', ')}`);
+    if (unignored.length === 0) {
+      add('gitignore', 'ok', 'secret files are git-ignored', 'read .gitignore');
+    } else {
+      add(
+        'gitignore',
+        'warn',
+        `.gitignore does not list: ${unignored.join(', ')}`,
+        'read .gitignore',
+        `Add ${unignored.join(', ')} to .gitignore so that secrets are not committed.`,
+      );
+    }
   }
 
   const claudeMd = join(root, 'CLAUDE.md');
@@ -87,78 +143,306 @@ function stateChecks(root: string, state: ProjectState, scope: Scope): Check[] {
       add(
         'CLAUDE.md',
         'warn',
-        `CLAUDE.md has ${String(count)} lines; keep it under ${String(CLAUDE_MD_MAX_LINES)} and move detail into skills or rules`,
+        `CLAUDE.md has ${String(count)} lines (the limit is ${String(CLAUDE_MD_MAX_LINES)})`,
+        'counted the lines of CLAUDE.md',
+        'Move detail into skills or rules so that it stays short.',
       );
-    } else add('CLAUDE.md', 'ok', `CLAUDE.md is ${String(count)} lines`);
+    } else {
+      add(
+        'CLAUDE.md',
+        'ok',
+        `CLAUDE.md is ${String(count)} lines`,
+        'counted the lines of CLAUDE.md',
+      );
+    }
   }
   return checks;
 }
 
-async function toolChecks(root: string, config: ProjectConfig, exec: Exec): Promise<Check[]> {
-  if (config.stack === null || !isKnownStack(config.stack)) return [];
-  const toolchain = await loadToolchain(config.stack);
-  const checks: Check[] = [];
+export interface ToolRow {
+  id: string;
+  role: string;
+  state: ToolStatus['state'];
+  version: string | null;
+  minVersion: string | null;
+  required: boolean;
+  level: CheckLevel;
+  /** How to get the tool, or null when it is fine. */
+  fix: string | null;
+}
+
+export interface ToolchainReport {
+  stack: string;
+  tools: ToolRow[];
+}
+
+/** The stack to report on: the option, else the project's config, else what is detected. */
+async function resolveStack(root: string, option: string | undefined): Promise<string | null> {
+  if (option !== undefined) return option;
+  const config = await loadProjectConfig(root);
+  if (config.status === 'ok' && config.config.stack !== null) return config.config.stack;
+  return (await detectProject(root)).stacks[0] ?? null;
+}
+
+async function toolchainReport(root: string, stack: string, exec: Exec): Promise<ToolchainReport> {
+  const toolchain = await loadToolchain(stack);
+  const tools: ToolRow[] = [];
   for (const tool of toolchain.tools) {
     const status = await checkTool(tool, root, exec);
-    if (status.state === 'ok') {
-      checks.push({
-        name: tool.id,
-        level: 'ok',
-        message: `${tool.id} (${tool.role}) is installed`,
-      });
-      continue;
-    }
-    const problem =
-      status.state === 'outdated'
-        ? `${tool.id} ${status.version} is older than the required ${status.minVersion}`
-        : `${tool.id} (${tool.role}) is not installed`;
-    checks.push({
-      name: tool.id,
-      level: 'warn',
-      message: `${problem}. Install: ${tool.install}`,
+    const ok = status.state === 'ok';
+    // A missing or outdated tool is only a warning.
+    const level: CheckLevel = ok ? 'ok' : 'warn';
+    tools.push({
+      id: tool.id,
+      role: tool.role,
+      state: status.state,
+      version: status.state === 'missing' ? null : status.version,
+      minVersion: tool.minVersion,
+      required: tool.required,
+      level,
+      fix: ok ? null : tool.install,
     });
   }
-  return checks;
+  return { stack, tools };
+}
+
+export interface ProjectSummary {
+  /** The clonk version that set the project up. */
+  setUpWith: string;
+  preset: string | null;
+  stack: string | null;
+  scm: string | null;
+}
+
+export interface FileProblem {
+  path: string;
+  health: FileHealth;
+  /** What to do about it, or null when it is yours to keep. */
+  fix: string | null;
+}
+
+export interface FilesSummary {
+  total: number;
+  counts: Record<FileHealth, number>;
+  /** Every tracked file that is not clean. */
+  problems: FileProblem[];
+}
+
+export interface Report {
+  ok: boolean;
+  /** The running clonk version. */
+  version: string;
+  project: ProjectSummary | null;
+  files: FilesSummary | null;
+  checks: Check[];
+  toolchain: ToolchainReport | null;
+  /** The one thing to do next. */
+  next: string;
+}
+
+const HEALTHS: FileHealth[] = ['clean', 'outdated', 'modified', 'conflicted', 'missing'];
+const FILE_FIX: Record<FileHealth, string | null> = {
+  clean: null,
+  modified: null,
+  outdated: 'Run `clonk upgrade` to bring it up to date.',
+  conflicted: 'Run `clonk upgrade` to merge the template changes with yours.',
+  missing: 'Run `clonk repair` to restore it.',
+};
+
+function summarise(state: ProjectState): { project: ProjectSummary; files: FilesSummary } {
+  const counts = Object.fromEntries(HEALTHS.map((h) => [h, 0])) as Record<FileHealth, number>;
+  for (const file of state.files) counts[file.health] += 1;
+  return {
+    project: {
+      setUpWith: state.manifest.clonkVersion,
+      preset: state.config?.preset ?? null,
+      stack: state.config?.stack ?? null,
+      scm: state.config?.scm ?? null,
+    },
+    files: {
+      total: state.files.length,
+      counts,
+      problems: state.files
+        .filter((f) => f.health !== 'clean')
+        .map((f) => ({ path: f.path, health: f.health, fix: FILE_FIX[f.health] })),
+    },
+  };
+}
+
+function nextStep(
+  files: FilesSummary,
+  state: ProjectState,
+  failed: boolean,
+  warned: boolean,
+): string {
+  const { counts } = files;
+  if (counts.missing > 0) return 'Run `clonk repair` to restore the missing files.';
+  if (state.configProblem !== null) return 'Fix .clonk/config.json (see the checks above).';
+  if (counts.conflicted > 0 || counts.outdated > 0) {
+    return 'Run `clonk upgrade` to bring files up to date with the templates.';
+  }
+  if (failed) return 'Resolve the failing checks above.';
+  if (warned) return 'Nothing is broken; see the warnings above for what to improve.';
+  return 'Nothing to do. Everything is in sync.';
 }
 
 /** Runs every health check without changing anything. */
-export async function collectChecks(
+export async function collectReport(
   root: string,
   catalog: Catalog,
-  exec: Exec = defaultExec,
-  scope: Scope = 'project',
-): Promise<Check[]> {
+  options: { exec?: Exec; scope?: Scope; stack?: string; clonkVersion?: string } = {},
+): Promise<Report> {
+  const exec = options.exec ?? defaultExec;
+  const scope = options.scope ?? 'project';
   const result = await inspectProject(root, catalog);
+  let checks: Check[];
+  let summary: ReturnType<typeof summarise> | null = null;
+  let initNext = '';
   if (result.status === 'not-initialised') {
-    return [
+    checks = [
       {
-        name: 'manifest',
+        id: 'manifest',
         level: 'fail',
-        message:
-          scope === 'user'
-            ? 'no clonk setup here; run `clonk user init`'
-            : 'no clonk setup here; run `clonk init`',
+        title: 'no clonk setup here',
+        detail: 'looked for .clonk/manifest.json',
+        fix: scope === 'user' ? 'Run `clonk user init`.' : 'Run `clonk init`.',
       },
     ];
-  }
-  if (result.status === 'broken') {
-    return [
+    initNext = scope === 'user' ? 'Run `clonk user init`.' : 'Run `clonk init`.';
+  } else if (result.status === 'broken') {
+    initNext = 'Run `clonk repair` to rebuild the install records.';
+    checks = [
       {
-        name: 'manifest',
+        id: 'manifest',
         level: 'fail',
-        message: `.clonk/manifest.json cannot be used: ${result.reason}. Run \`clonk repair\` to rebuild it (the previous copy is in .clonk/backups/manifest.previous.json).`,
+        title: `.clonk/manifest.json cannot be used: ${result.reason}`,
+        detail: 'read .clonk/manifest.json',
+        fix: 'Run `clonk repair` to rebuild it (the previous copy is in .clonk/backups/manifest.previous.json).',
       },
     ];
+  } else {
+    checks = stateChecks(root, result.state, scope);
+    summary = summarise(result.state);
   }
-  const checks = stateChecks(root, result.state, scope);
-  if (result.state.config !== null)
-    checks.push(...(await toolChecks(root, result.state.config, exec)));
-  return checks;
+  const stack = scope === 'project' ? await resolveStack(root, options.stack) : null;
+  const toolchain =
+    stack !== null && isKnownStack(stack) ? await toolchainReport(root, stack, exec) : null;
+  const levels = [...checks, ...(toolchain?.tools ?? [])].map((c) => c.level);
+  const failed = levels.includes('fail');
+  const next =
+    summary !== null && result.status === 'ok'
+      ? nextStep(summary.files, result.state, failed, levels.includes('warn'))
+      : initNext;
+  return {
+    ok: !failed,
+    version: options.clonkVersion ?? 'unknown',
+    project: summary?.project ?? null,
+    files: summary?.files ?? null,
+    checks,
+    toolchain,
+    next,
+  };
 }
 
-const MARK: Record<CheckLevel, string> = { ok: 'ok  ', warn: 'warn', fail: 'FAIL' };
+const KIND = { ok: 'ok', warn: 'warn', fail: 'fail' } as const;
 
-/** Implements `clonk doctor [--json]`. Exit code 1 if any check fails. */
+function toolDescription(tool: ToolRow): string {
+  if (tool.state === 'ok') return tool.version ?? 'installed';
+  if (tool.state === 'outdated') {
+    return `${String(tool.version)}, need ${String(tool.minVersion)} or newer`;
+  }
+  return `not installed${tool.required ? '' : ' (optional)'}`;
+}
+
+/** Lays the report out as sections: Project, Files, Checks, Toolchain, Next step. */
+export function renderReport(report: Report, fmt: Formatter): string {
+  const out: string[] = [];
+  const section = (title: string) => out.push('', fmt.heading(title));
+  const indent = (text: string, by = 4) =>
+    text
+      .split('\n')
+      .map((line) => ' '.repeat(by) + line)
+      .join('\n');
+
+  if (report.project !== null && report.files !== null) {
+    const { project, files } = report;
+    section('Project');
+    out.push(
+      indent(
+        fmt.table(
+          [
+            [fmt.label('clonk'), `${report.version} (set up with ${project.setUpWith})`],
+            [fmt.label('preset'), project.preset ?? 'unknown'],
+            [fmt.label('stack'), project.stack ?? 'none'],
+            [fmt.label('scm'), project.scm ?? 'unknown'],
+          ],
+          { width: 76 },
+        ),
+        2,
+      ),
+    );
+
+    section('Files');
+    const counted = HEALTHS.filter((h) => files.counts[h] > 0)
+      .map((h) => `${String(files.counts[h])} ${h}`)
+      .join(', ');
+    out.push(`  ${String(files.total)} tracked${counted === '' ? '' : `: ${counted}`}`);
+    const listed = files.problems.filter((f) => f.health !== 'clean');
+    if (listed.length > 0) {
+      const rows = listed.map((f) => [
+        fmt.mark(f.health === 'missing' ? 'fail' : f.health === 'modified' ? 'info' : 'warn'),
+        f.path,
+        f.health,
+        f.fix ?? fmt.dim('yours to keep'),
+      ]);
+      out.push(indent(fmt.table(rows, { width: 76 }), 2));
+    }
+  }
+
+  section('Checks');
+  for (const check of report.checks) {
+    out.push(`  ${fmt.mark(KIND[check.level])} ${check.title}`);
+    if (check.level !== 'ok') {
+      out.push(fmt.dim(indent(fmt.wrap(`Looked at: ${check.detail}`, 70), 4)));
+      if (check.fix !== null) out.push(indent(fmt.wrap(check.fix, 70), 4));
+    }
+  }
+
+  if (report.toolchain !== null) {
+    section(`Toolchain (${report.toolchain.stack})`);
+    const rows = report.toolchain.tools.map((t) => [
+      fmt.mark(KIND[t.level]),
+      t.role,
+      t.id,
+      toolDescription(t),
+    ]);
+    out.push(indent(fmt.table(rows, { width: 76 }), 2));
+    for (const tool of report.toolchain.tools) {
+      if (tool.fix !== null) out.push(indent(fmt.wrap(`${tool.id}: ${tool.fix}`, 70), 4));
+    }
+  }
+
+  section('Next step');
+  out.push(`  ${report.next}`);
+
+  const all = [...report.checks, ...(report.toolchain?.tools ?? [])];
+  const failed = all.filter((c) => c.level === 'fail').length;
+  const warned = all.filter((c) => c.level === 'warn').length;
+  out.push(
+    '',
+    failed > 0
+      ? `${fmt.mark('fail')} ${String(failed)} problem(s), ${String(warned)} warning(s).`
+      : warned > 0
+        ? `${fmt.mark('warn')} No problems, ${String(warned)} warning(s).`
+        : `${fmt.mark('ok')} All good.`,
+  );
+  return out.slice(1).join('\n');
+}
+
+/**
+ * Implements `clonk doctor [--json] [--stack name]`. Exit code 1 if any check fails; a missing
+ * tool only warns.
+ */
 export async function runDoctor(
   projectRoot: string,
   options: {
@@ -167,29 +451,26 @@ export async function runDoctor(
     io?: CommandIO;
     exec?: Exec;
     scope?: Scope;
+    stack?: string;
+    clonkVersion?: string;
+    formatter?: Formatter;
   } = {},
 ): Promise<number> {
   const io = options.io ?? defaultIO;
-  const checks = await collectChecks(
-    projectRoot,
-    options.catalog ?? (await loadCatalog()),
-    options.exec,
-    options.scope,
-  );
-  const failed = checks.filter((c) => c.level === 'fail').length;
-  const warned = checks.filter((c) => c.level === 'warn').length;
-
-  if (options.json === true) {
-    io.out(JSON.stringify({ ok: failed === 0, checks }, null, 2));
-  } else {
-    io.out(checks.map((c) => `${MARK[c.level]}  ${c.message}`).join('\n'));
-    io.out(
-      failed > 0
-        ? `\n${String(failed)} problem(s), ${String(warned)} warning(s).`
-        : warned > 0
-          ? `\nNo problems, ${String(warned)} warning(s).`
-          : '\nAll good.',
-    );
+  if (options.stack !== undefined && !isKnownStack(options.stack)) {
+    io.err(`clonk: unknown stack '${options.stack}'. Known stacks: python, typescript, go, rust.`);
+    return 1;
   }
-  return failed > 0 ? 1 : 0;
+  const report = await collectReport(projectRoot, options.catalog ?? (await loadCatalog()), {
+    ...(options.exec === undefined ? {} : { exec: options.exec }),
+    ...(options.scope === undefined ? {} : { scope: options.scope }),
+    ...(options.stack === undefined ? {} : { stack: options.stack }),
+    ...(options.clonkVersion === undefined ? {} : { clonkVersion: options.clonkVersion }),
+  });
+  if (options.json === true) {
+    io.out(JSON.stringify(report, null, 2));
+  } else {
+    io.out(renderReport(report, options.formatter ?? defaultFormatter()));
+  }
+  return report.ok ? 0 : 1;
 }

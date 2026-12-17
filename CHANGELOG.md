@@ -7,19 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `clonk doctor` now covers what `clonk status` and `clonk tools` did: a project summary, file
+  health with the command that fixes each problem, the checks, the stack's toolchain (missing
+  tools are warnings with an install hint) and a next step. It takes `--stack` and a richer
+  `--json` report (`ok`, `version`, `project`, `files`, `checks`, `toolchain`, `next`).
+- Generated stack docs and the stack sections of CLAUDE.md point at `clonk doctor`.
+
 ### Removed
 
+- `clonk status` and `clonk tools`; use `clonk doctor`.
 - `clonk profile`, and the profile concept with it: the `profile` field in `.clonk/config.json`
   (an older config that still has it is read and the field ignored), the `CLONK_PROFILE`
   environment variable, and the strict and minimal behaviours. The commit gate always runs the
   secrets scan, and a missing security tool always warns instead of blocking. The status line no
   longer shows a profile, and the GitHub and GitLab CI templates no longer set `CLONK_PROFILE`.
 - `clonk diff` and `clonk user diff`. Use `clonk upgrade --dry-run` to see what would change.
-
-### Changed
-
-- Generated stack docs and the stack sections of CLAUDE.md point at `clonk doctor` instead of
-  `clonk tools`.
 
 ## [1.0.1] - 2026-12-16
 
