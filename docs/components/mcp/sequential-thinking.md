@@ -27,7 +27,7 @@ is pinned; update it deliberately.
 
 - minimal: not included
 - default: not included
-- full: not included
+- custom: not included
 
 ## What it changes in your project
 
