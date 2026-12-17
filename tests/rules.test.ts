@@ -11,9 +11,9 @@ describe('always-loaded rules', () => {
   it.each([
     ['rule/security', '.claude/rules/security.md'],
     ['rule/testing', '.claude/rules/testing.md'],
-  ])('%s is in the default and full presets and has no paths frontmatter', async (id, path) => {
+  ])('%s is in the default and custom presets and has no paths frontmatter', async (id, path) => {
     const component = await body(id);
-    expect(component.presets).toEqual(expect.arrayContaining(['default', 'full']));
+    expect(component.presets).toEqual(expect.arrayContaining(['default', 'custom']));
     const file = component.files.find((f) => f.path === path);
     expect(file, path).toBeDefined();
     expect(file?.content).not.toMatch(/^---/);

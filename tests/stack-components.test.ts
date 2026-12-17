@@ -206,7 +206,6 @@ describe('stack rules', () => {
           preset: 'default',
           scm: 'none',
           stack: 'python',
-          profile: 'standard',
         },
       });
       expect(readFileSync(join(dir, '.claude/rules/python.md'), 'utf8')).toContain('# Python');

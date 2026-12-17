@@ -25,7 +25,7 @@ Nothing beyond Claude Code itself.
 
 - minimal: not included
 - default: included
-- full: included
+- custom: included
 
 ## What it changes in your project
 

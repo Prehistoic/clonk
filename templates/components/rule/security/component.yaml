@@ -12,4 +12,4 @@ tradeoffs: |
   one is kept short.
 presets:
   - default
-  - full
+  - custom

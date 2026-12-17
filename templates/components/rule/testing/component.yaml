@@ -10,4 +10,4 @@ tradeoffs: |
   every session, so this one is kept short.
 presets:
   - default
-  - full
+  - custom
