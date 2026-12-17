@@ -67,6 +67,7 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 
 | Component | Summary | minimal | default | custom |
 |---|---|---|---|---|
+| [rule/basic-gitflow](rule/basic-gitflow.md) | Feature branches merged straight into main | - | - | yes |
 | [rule/conventional-commits](rule/conventional-commits.md) | Conventional Commits and one-concern-per-commit conventions | - | yes | yes |
 | [rule/gitflow](rule/gitflow.md) | Feature, release and main branches with versioned releases | - | - | yes |
 | [rule/repo-hygiene](rule/repo-hygiene.md) | A few always-true repository invariants | - | - | yes |

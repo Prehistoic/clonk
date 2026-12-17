@@ -7,7 +7,7 @@ import {
   PRESETS,
   type Preset,
 } from '../core/catalog.js';
-import { type ProjectConfig, type ScmHost } from '../core/config.js';
+import { type GitFlow, type ProjectConfig, type ScmHost } from '../core/config.js';
 import { type Detection, detectProject } from '../core/detect.js';
 import { applyInstall, InstallError, isInitialised, planInstall } from '../core/install.js';
 import { CANCEL, type Choice, type Prompter } from '../ui/prompter.js';
@@ -44,6 +44,25 @@ const HOST_CHOICES: Choice<ScmHost>[] = [
   { value: 'gitlab', label: 'GitLab' },
   { value: 'none', label: 'Skip', hint: 'no collaboration files' },
 ];
+
+const FLOW_CHOICES: Choice<GitFlow>[] = [
+  { value: 'main', label: 'feature → main', hint: 'feature branches merge straight into main' },
+  {
+    value: 'release',
+    label: 'feature → release → main',
+    hint: 'features merge into a release/<version> branch, which merges into main',
+  },
+];
+
+/** The rule component that explains each flow; init installs the one matching the answer. */
+export const FLOW_RULES: Record<GitFlow, string> = {
+  main: 'rule/basic-gitflow',
+  release: 'rule/gitflow',
+};
+const BRANCH_POLICY = 'ci/github-branch-policy';
+
+/** Components init installs or offers on its own, so the grouped questions leave them out. */
+const FLOW_COMPONENTS = new Set<string>([...Object.values(FLOW_RULES), BRANCH_POLICY]);
 
 export function componentsForPreset(catalog: Catalog, preset: Preset): Component[] {
   return catalog.components.filter((c) => c.presets.includes(preset));
@@ -112,13 +131,22 @@ export async function runInit(options: InitOptions): Promise<number> {
   });
   if (preset === CANCEL) return cancel();
 
+  const gitFlow = await prompter.select<GitFlow>({
+    message: 'Which git flow does this project follow?',
+    choices: FLOW_CHOICES,
+    initial: 'main',
+  });
+  if (gitFlow === CANCEL) return cancel();
+
   const chosen = componentsForPreset(catalog, preset === 'custom' ? 'default' : preset);
   if (preset === 'custom') {
     // Custom starts from the default set; each group question replaces that group's members.
     const grouped = new Set<Kind>(CUSTOM_GROUPS.flatMap((g) => g.kinds));
     const selected = chosen.filter((c) => !grouped.has(c.kind));
     for (const group of CUSTOM_GROUPS) {
-      const members = group.kinds.flatMap((kind) => catalog.byKind(kind));
+      const members = group.kinds
+        .flatMap((kind) => catalog.byKind(kind))
+        .filter((c) => !FLOW_COMPONENTS.has(c.id));
       if (members.length === 0) continue;
       const answer = await prompter.multiselect({
         message: `${group.title} (a = all)`,
@@ -165,6 +193,22 @@ export async function runInit(options: InitOptions): Promise<number> {
       if (answer === CANCEL) return cancel();
       stack = answer === SKIP_STACK ? null : answer;
     }
+  }
+
+  // minimal is core files only, so it records the flow but installs no rule for it.
+  if (preset !== 'minimal') {
+    const rule = catalog.get(FLOW_RULES[gitFlow]);
+    if (rule !== undefined && !chosen.includes(rule)) chosen.push(rule);
+  }
+
+  const policy = catalog.get(BRANCH_POLICY);
+  if (preset === 'custom' && gitFlow === 'release' && scm === 'github' && policy !== undefined) {
+    const add = await prompter.confirm({
+      message: `Add ${policy.id}? ${policy.summary}`,
+      initial: false,
+    });
+    if (add === CANCEL) return cancel();
+    if (add && !chosen.includes(policy)) chosen.push(policy);
   }
 
   const hostFiles =
@@ -241,7 +285,7 @@ export async function runInit(options: InitOptions): Promise<number> {
     preset,
     scm,
     stack,
-    gitFlow: 'main',
+    gitFlow,
   };
   const spinner = prompter.spinner();
   spinner.start('Writing files');

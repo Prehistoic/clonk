@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -47,8 +48,8 @@ const run = (prompter: FakePrompter) =>
   runInit({ projectRoot: root, prompter, clonkVersion: '0.3.0', width: 100 });
 
 const SKIP = 'skip';
-/** The preset only: minimal and default ask no component questions. */
-const happy = (preset = 'default') => [preset];
+/** The preset and the default git flow: minimal and default ask no component questions. */
+const happy = (preset = 'default') => [preset, acceptInitial];
 
 describe('runInit', () => {
   it('sets up a project end to end with the default preset', async () => {
@@ -208,6 +209,7 @@ describe('runInit', () => {
     };
     const prompter = new FakePrompter([
       'custom',
+      acceptInitial,
       record('extensions'),
       record('automation'),
       record('files'),
@@ -232,6 +234,7 @@ describe('runInit', () => {
     let extensionInitial: string[] = [];
     const prompter = new FakePrompter([
       'custom',
+      acceptInitial,
       (o: { choices: { value: string }[]; initial: string[] }) => {
         extensions = o.choices.map((c) => c.value);
         extensionInitial = o.initial;
@@ -249,7 +252,7 @@ describe('runInit', () => {
     expect(existsSync(join(root, 'CLAUDE.md'))).toBe(true);
     expect(existsSync(join(root, '.claude/commands/commit.md'))).toBe(true);
     expect(existsSync(join(root, '.claude/commands/review.md'))).toBe(false);
-    expect(existsSync(join(root, '.claude/rules'))).toBe(false);
+    expect(readdirSync(join(root, '.claude/rules'))).toEqual(['basic-gitflow.md']);
   });
 
   it('skips a group question that has no members', async () => {
@@ -266,6 +269,7 @@ describe('runInit', () => {
     } as Catalog;
     const prompter = new FakePrompter([
       'custom',
+      acceptInitial,
       acceptInitial,
       acceptInitial,
       SKIP,
@@ -286,10 +290,11 @@ describe('runInit', () => {
 describe('cancelling', () => {
   it.each([
     ['at the preset', [CANCEL]],
-    ['at a custom component list', ['custom', CANCEL]],
-    ['at the stack question', ['default', 'none', CANCEL]],
-    ['at the review screen', ['default', 'none', SKIP, CANCEL]],
-    ['by declining the review', ['default', 'none', SKIP, false]],
+    ['at the git flow question', ['default', CANCEL]],
+    ['at a custom component list', ['custom', 'main', CANCEL]],
+    ['at the stack question', ['default', 'main', 'none', CANCEL]],
+    ['at the review screen', ['default', 'main', 'none', SKIP, CANCEL]],
+    ['by declining the review', ['default', 'main', 'none', SKIP, false]],
   ])('%s writes nothing and exits 130', async (_name, answers) => {
     const prompter = new FakePrompter(answers);
     expect(await run(prompter)).toBe(130);
@@ -297,6 +302,79 @@ describe('cancelling', () => {
     expect(existsSync(join(root, '.clonk'))).toBe(false);
     expect(existsSync(join(root, 'CLAUDE.md'))).toBe(false);
     expect(existsSync(join(root, '.claude'))).toBe(false);
+  });
+});
+
+describe('git flow', () => {
+  const rules = () => readdirSync(join(root, '.claude/rules')).sort();
+
+  it('asks right after the preset, offering feature to main first and by default', async () => {
+    gitRepo('git@github.com:acme/app.git');
+    let options: { choices: { value: string }[]; initial: string } | undefined;
+    const prompter = new FakePrompter([
+      'default',
+      (o: NonNullable<typeof options>) => {
+        options = o;
+        return 'main';
+      },
+      SKIP,
+      acceptInitial,
+      true,
+    ]);
+    expect(await run(prompter)).toBe(0);
+    expect(prompter.asked.slice(0, 2)).toEqual([
+      'select: Which preset?',
+      'select: Which git flow does this project follow?',
+    ]);
+    expect(options?.choices.map((c) => c.value)).toEqual(['main', 'release']);
+    expect(options?.initial).toBe('main');
+  });
+
+  it.each([
+    ['default', 'main', 'basic-gitflow.md', 'gitflow.md'],
+    ['default', 'release', 'gitflow.md', 'basic-gitflow.md'],
+  ])('%s with the %s flow installs only %s', async (preset, flow, installed, other) => {
+    gitRepo('git@github.com:acme/app.git');
+    const prompter = new FakePrompter([preset, flow, SKIP, acceptInitial, true]);
+    expect(await run(prompter)).toBe(0);
+    expect(await loadProjectConfig(root)).toMatchObject({ config: { gitFlow: flow } });
+    expect(rules()).toContain(installed);
+    expect(rules()).not.toContain(other);
+  });
+
+  it('installs the matching rule in custom and does not offer either flow rule', async () => {
+    gitRepo('git@github.com:acme/app.git');
+    const offered: string[] = [];
+    const record = (o: { choices: { value: string }[]; initial: string[] }) => {
+      offered.push(...o.choices.map((c) => c.value));
+      return o.initial;
+    };
+    const prompter = new FakePrompter([
+      'custom',
+      'release',
+      record,
+      record,
+      record,
+      SKIP,
+      acceptInitial,
+      true,
+    ]);
+    expect(await run(prompter)).toBe(0);
+    expect(offered).toContain('rule/conventional-commits');
+    expect(offered).not.toContain('rule/gitflow');
+    expect(offered).not.toContain('rule/basic-gitflow');
+    expect(rules()).toContain('gitflow.md');
+    expect(rules()).not.toContain('basic-gitflow.md');
+  });
+
+  it('records the flow for minimal but installs no flow rule', async () => {
+    gitRepo('git@github.com:acme/app.git');
+    const prompter = new FakePrompter(['minimal', 'release', acceptInitial, true]);
+    expect(await run(prompter)).toBe(0);
+    expect(await loadProjectConfig(root)).toMatchObject({
+      config: { preset: 'minimal', gitFlow: 'release' },
+    });
+    expect(existsSync(join(root, '.claude/rules'))).toBe(false);
   });
 });
 
