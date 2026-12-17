@@ -148,4 +148,17 @@ describe('hook/session-context component', () => {
     const component = (await loadCatalog()).get('hook/session-context');
     expect(component?.presets).toEqual(['default', 'custom']);
   });
+
+  it('keeps /start from running its own git commands', () => {
+    const start = readFileSync(
+      join(
+        import.meta.dirname,
+        '..',
+        'templates/components/command/start/files/.claude/commands/start.md',
+      ),
+      'utf8',
+    );
+    expect(start).not.toMatch(/Run `git status`/);
+    expect(start).toContain('already in your context');
+  });
 });
