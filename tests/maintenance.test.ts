@@ -39,6 +39,7 @@ beforeEach(async () => {
       preset: 'default',
       scm: 'github',
       stack: null,
+      gitFlow: 'main',
     },
   });
 });
