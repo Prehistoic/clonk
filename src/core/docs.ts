@@ -1,3 +1,4 @@
+import { createFormatter, type Formatter } from '../ui/format.js';
 import { PRESETS, KINDS, type Catalog, type Component, type Kind } from './catalog.js';
 
 const KIND_TITLES: Record<Kind, string> = {
@@ -107,53 +108,61 @@ export function generateDocs(catalog: Catalog): Map<string, string> {
   return files;
 }
 
-/** Plain-text rendering for the terminal (`clonk info <component>`). */
-export function renderComponentText(component: Component): string {
+/** Deterministic formatter used when the caller does not supply one: no colour, ASCII marks. */
+const plainFormatter = (): Formatter =>
+  createFormatter({ color: false, width: 80, unicode: false });
+
+/** Terminal rendering of one component (`clonk info <component>`). */
+export function renderComponentText(
+  component: Component,
+  fmt: Formatter = plainFormatter(),
+): string {
   const indent = (text: string) =>
     text
       .split('\n')
       .map((line) => (line === '' ? '' : `  ${line}`))
       .join('\n');
-  const presets =
-    component.presets.length === 0 ? 'none (opt-in only)' : component.presets.join(', ');
+  const section = (title: string, body: string) => [fmt.label(title), body, ''];
+  const created = new Set(component.files.map((f) => f.path));
+  const presets = PRESETS.map((preset) =>
+    component.presets.includes(preset) ? `${fmt.mark('ok')} ${preset}` : fmt.dim(`  ${preset}`),
+  ).join('\n');
+  const changes = component.touches.map((path) => {
+    const text = describeChanges({ ...component, touches: [path] })[0] ?? path;
+    return `${fmt.mark(created.has(path) ? 'ok' : 'info')} ${text}`;
+  });
   return [
-    `${component.id}`,
+    fmt.heading(component.id),
     component.summary,
     '',
-    'WHAT IT DOES',
-    indent(component.description),
-    '',
-    'WHEN TO USE IT',
-    indent(component.whenToUse),
-    '',
-    'TRADE-OFFS',
-    indent(component.tradeoffs),
-    '',
-    'REQUIRES',
-    component.requires.length === 0
-      ? '  Nothing beyond Claude Code itself.'
-      : component.requires.map((r) => `  - ${r}`).join('\n'),
-    '',
-    `INCLUDED IN PRESETS: ${presets}`,
-    '',
-    'WHAT IT CHANGES IN YOUR PROJECT',
-    describeChanges(component)
-      .map((c) => `  - ${c}`)
-      .join('\n'),
-    '',
-  ].join('\n');
+    ...section('What it does', indent(component.description)),
+    ...section('When to use', indent(component.whenToUse)),
+    ...section('Trade-offs', indent(component.tradeoffs)),
+    ...section(
+      'Requires',
+      component.requires.length === 0
+        ? '  Nothing beyond Claude Code itself.'
+        : component.requires.map((r) => `  ${r}`).join('\n'),
+    ),
+    ...section('Presets', indent(presets)),
+    ...section('Changes', indent(changes.join('\n'))),
+  ]
+    .join('\n')
+    .trimEnd();
 }
 
 /** One line per component, grouped by kind, for `clonk info` with no argument. */
-export function renderCatalogListing(catalog: Catalog): string {
-  const lines: string[] = [];
+export function renderCatalogListing(catalog: Catalog, fmt: Formatter = plainFormatter()): string {
+  const lines: string[] = [fmt.heading('clonk components'), ''];
   for (const kind of KINDS) {
     const components = catalog.byKind(kind);
     if (components.length === 0) continue;
-    lines.push(KIND_TITLES[kind].toUpperCase());
-    for (const c of components) lines.push(`  ${c.id.padEnd(32)} ${c.summary}`);
+    lines.push(fmt.label(KIND_TITLES[kind]));
+    for (const c of components) {
+      lines.push(`  ${fmt.heading(c.id.padEnd(32))} ${fmt.dim(c.summary)}`);
+    }
     lines.push('');
   }
-  lines.push('Run `clonk info <component>` for details.');
+  lines.push(fmt.dim('Tip: run `clonk info <component>` for details.'));
   return lines.join('\n');
 }
