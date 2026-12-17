@@ -41,27 +41,27 @@ function drive(keys: string[], options: { columns?: number; env?: Record<string,
   return { raw: parsed.raw, text: parsed.raw.replace(ANSI, ''), exit: parsed.exit };
 }
 
-const ENTERS = ['enter', 'enter', 'enter', 'enter', 'enter']; // preset, host, stack, collaboration files, confirm
+const ENTERS = ['enter', 'enter', 'enter', 'enter', 'enter', 'enter']; // preset, git flow, host, stack, collaboration files, confirm
 
 describe('clonk init in a real terminal', () => {
   it('sets up the project when every default is accepted', () => {
     const { text, exit } = drive(ENTERS);
     expect(exit).toBe(0);
-    expect(text).toContain('21 to create');
+    expect(text).toContain('22 to create');
     expect(text).toContain('clonk is set up.');
     expect(readFileSync(join(project, 'CLAUDE.md'), 'utf8')).toContain('Working agreements');
     expect(existsSync(join(project, '.clonk', 'manifest.json'))).toBe(true);
   });
 
   it('writes nothing and exits 130 on Ctrl+C at the host question', () => {
-    const { text, exit } = drive(['enter', 'ctrl-c']);
+    const { text, exit } = drive(['enter', 'enter', 'ctrl-c']);
     expect(exit).toBe(130);
     expect(text).toContain('Cancelled. Nothing was written.');
     expect(readdirSync(project)).toEqual([]);
   });
 
   it('writes nothing when the review is declined', () => {
-    const { text, exit } = drive([...ENTERS.slice(0, 4), 'down', 'enter']);
+    const { text, exit } = drive([...ENTERS.slice(0, 5), 'down', 'enter']);
     expect(exit).toBe(130);
     expect(text).toContain('Write these changes?');
     expect(readdirSync(project)).toEqual([]);
@@ -77,7 +77,7 @@ describe('clonk init in a real terminal', () => {
     const { text, exit } = drive(ENTERS, { columns: 60 });
     expect(exit).toBe(0);
     const review = text.split('\n').filter((line) => /^│\s+create\s/.test(line));
-    expect(review.length).toBe(21);
+    expect(review.length).toBe(22);
     for (const line of review) expect(line.length).toBeLessThanOrEqual(60);
   });
 
