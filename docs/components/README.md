@@ -82,6 +82,7 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 
 | Component | Summary | minimal | default | custom |
 |---|---|---|---|---|
+| [ci/github-branch-policy](ci/github-branch-policy.md) | GitHub Actions: pull requests into main must come from release/<version> | - | - | yes |
 | [ci/github-ci](ci/github-ci.md) | GitHub Actions: lint, types, tests, static analysis, dependency audit and secrets scan | - | - | yes |
 | [ci/github-claude-review](ci/github-claude-review.md) | GitHub Actions: a Claude review comment on every pull request | - | - | - |
 | [ci/gitlab-ci](ci/gitlab-ci.md) | GitLab CI: lint, types, tests, static analysis, dependency audit and secrets scan | - | - | yes |

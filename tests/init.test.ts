@@ -356,15 +356,46 @@ describe('git flow', () => {
       record,
       record,
       SKIP,
+      false,
       acceptInitial,
       true,
     ]);
     expect(await run(prompter)).toBe(0);
+    expect(offered).not.toContain('ci/github-branch-policy');
     expect(offered).toContain('rule/conventional-commits');
     expect(offered).not.toContain('rule/gitflow');
     expect(offered).not.toContain('rule/basic-gitflow');
     expect(rules()).toContain('gitflow.md');
     expect(rules()).not.toContain('basic-gitflow.md');
+  });
+
+  it.each([
+    ['release', 'github', true],
+    ['main', 'github', false],
+    ['release', 'gitlab', false],
+  ])('offers the branch policy for %s on %s: %s', async (flow, host, offered) => {
+    gitRepo(`git@${host}.com:acme/app.git`);
+    const prompter = new FakePrompter([
+      'custom',
+      flow,
+      acceptInitial,
+      acceptInitial,
+      acceptInitial,
+      SKIP,
+      ...(offered ? [true] : []),
+      acceptInitial,
+      true,
+    ]);
+    expect(await run(prompter)).toBe(0);
+    expect(prompter.asked.some((q) => q.includes('ci/github-branch-policy'))).toBe(offered);
+    expect(existsSync(join(root, '.github/workflows/branch-policy.yml'))).toBe(offered);
+  });
+
+  it('does not offer the branch policy for the default preset', async () => {
+    gitRepo('git@github.com:acme/app.git');
+    const prompter = new FakePrompter(['default', 'release', SKIP, acceptInitial, true]);
+    expect(await run(prompter)).toBe(0);
+    expect(prompter.asked.some((q) => q.includes('branch-policy'))).toBe(false);
   });
 
   it('records the flow for minimal but installs no flow rule', async () => {
