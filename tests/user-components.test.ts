@@ -1,10 +1,12 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { collectReport } from '../src/commands/doctor.js';
 import { runUserInit } from '../src/commands/user.js';
 import { listBackups, restoreBackup } from '../src/core/backup.js';
 import { loadCatalog, type Catalog } from '../src/core/catalog.js';
+import type { Exec } from '../src/core/toolchain.js';
 import { FakePrompter } from './helpers/fake-prompter.js';
 
 let root: string;
@@ -15,7 +17,7 @@ beforeEach(async () => {
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-type Settings = Record<string, any>;
+type Settings = Record<string, unknown>;
 const install = (ids: string[]) =>
   runUserInit({
     root,
@@ -25,6 +27,11 @@ const install = (ids: string[]) =>
   });
 const settings = (): Settings =>
   JSON.parse(readFileSync(join(root, 'settings.json'), 'utf8')) as Settings;
+async function revert(): Promise<void> {
+  const backup = (await listBackups(root)).backups[0];
+  if (backup === undefined) throw new Error('no backup was taken');
+  await restoreBackup(root, backup.id, { clonkVersion: '1.1.0' });
+}
 const seed = (value: Settings) => writeFileSync(join(root, 'settings.json'), JSON.stringify(value));
 
 describe('user/privacy', () => {
@@ -49,8 +56,7 @@ describe('user/privacy', () => {
   it('can be reverted from the backup', async () => {
     seed({ model: 'opus' });
     await install(['user/privacy']);
-    const [backup] = (await listBackups(root)).backups;
-    await restoreBackup(root, backup!.id, { clonkVersion: '1.1.0' });
+    await revert();
     expect(settings()).toEqual({ model: 'opus' });
   });
 });
@@ -69,8 +75,7 @@ describe('user/attribution', () => {
 
   it('can be reverted from the backup', async () => {
     await install(['user/attribution']);
-    const [backup] = (await listBackups(root)).backups;
-    await restoreBackup(root, backup!.id, { clonkVersion: '1.1.0' });
+    await revert();
     expect(existsSync(join(root, 'settings.json'))).toBe(false);
   });
 });
@@ -90,8 +95,77 @@ describe('user/voice', () => {
   it('can be reverted from the backup', async () => {
     seed({ voice: { mode: 'hold' } });
     await install(['user/voice']);
-    const [backup] = (await listBackups(root)).backups;
-    await restoreBackup(root, backup!.id, { clonkVersion: '1.1.0' });
+    await revert();
     expect(settings()).toEqual({ voice: { mode: 'hold' } });
+  });
+});
+
+describe('doctor with a required command', () => {
+  const NEEDS = `summary: Needs a tool
+description: |
+  Merges a setting.
+whenToUse: Never.
+tradeoffs: None.
+requiredCommands:
+  - sometool
+presets: []
+merge:
+  settings.json:
+    custom: true
+`;
+  let custom: Catalog;
+  beforeEach(async () => {
+    const dir = join(root, '_catalog');
+    mkdirSync(join(dir, 'components', 'user', 'needs'), { recursive: true });
+    writeFileSync(join(dir, 'components', 'user', 'needs', 'component.yaml'), NEEDS);
+    custom = await loadCatalog(dir);
+    mkdirSync(join(root, 'home'));
+    await runUserInit({
+      root: join(root, 'home'),
+      prompter: new FakePrompter([['user/needs'], true]),
+      clonkVersion: '1.1.0',
+      catalog: custom,
+    });
+  });
+
+  const exec = (present: boolean): Exec => {
+    const calls: string[][] = [];
+    const fn: Exec = (argv) => {
+      calls.push([...argv]);
+      return Promise.resolve({ code: present ? 0 : 1, output: '' });
+    };
+    return Object.assign(fn, { calls });
+  };
+  const run = async (e: Exec) =>
+    (await collectReport(join(root, 'home'), custom, { exec: e, scope: 'user' })).checks;
+
+  it('is ok when the command exists, asking the shell through exec', async () => {
+    const e = exec(true);
+    const checks = await run(e);
+    expect(checks.find((c) => c.id === 'sometool')?.level).toBe('ok');
+    expect((e as unknown as { calls: string[][] }).calls[0]).toEqual([
+      'sh',
+      '-c',
+      'command -v "$1"',
+      'sh',
+      'sometool',
+    ]);
+  });
+
+  it('fails when the command is missing and the settings are in place', async () => {
+    expect((await run(exec(false))).find((c) => c.id === 'sometool')?.level).toBe('fail');
+  });
+
+  it('only warns when the component part of settings.json was removed', async () => {
+    writeFileSync(join(root, 'home', 'settings.json'), '{}');
+    expect((await run(exec(false))).find((c) => c.id === 'sometool')?.level).toBe('warn');
+  });
+
+  it('does not check commands in project scope', async () => {
+    const { checks } = await collectReport(join(root, 'home'), custom, {
+      exec: exec(false),
+      scope: 'project',
+    });
+    expect(checks.some((c) => c.id === 'sometool')).toBe(false);
   });
 });

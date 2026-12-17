@@ -199,3 +199,13 @@ export async function checkTool(
   }
   return { state: 'ok', version };
 }
+
+/** True when `command` is on the PATH, asked of the shell (`command -v` is a shell builtin). */
+export async function commandExists(
+  command: string,
+  cwd: string,
+  exec: Exec = defaultExec,
+): Promise<boolean> {
+  const result = await exec(['sh', '-c', 'command -v "$1"', 'sh', command], cwd);
+  return result.code === 0;
+}
