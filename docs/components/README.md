@@ -40,6 +40,7 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 | Component | Summary | minimal | default | custom |
 |---|---|---|---|---|
 | [skill/agent-routing](skill/agent-routing.md) | Which subagent or command to use for which kind of task | - | - | yes |
+| [skill/create-issue](skill/create-issue.md) | Draft and file an issue on your Git host after checking templates and duplicates | - | - | yes |
 | [skill/docs-writer](skill/docs-writer.md) | Write or update README, docs and docstrings from the code | - | - | yes |
 | [skill/release](skill/release.md) | Prepare a release: version bump, changelog, release commit and pull request | - | - | yes |
 | [skill/repo-scaffolding](skill/repo-scaffolding.md) | How to set up or restructure a repository: layout, docs, tests, CI and security | - | - | yes |
