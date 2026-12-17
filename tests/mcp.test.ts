@@ -25,3 +25,16 @@ describe('mcp/sequential-thinking', () => {
     expect(component?.presets).toEqual([]);
   });
 });
+
+describe('mcp/playwright', () => {
+  it('starts the pinned server with npx, is opt-in and warns about the browser download', () => {
+    const component = catalog.get('mcp/playwright');
+    expect(servers('mcp/playwright')['playwright']).toEqual({
+      command: 'npx',
+      args: ['-y', '@playwright/mcp@0.0.87'],
+    });
+    expect(component?.presets).toEqual([]);
+    expect(component?.tradeoffs).toContain('browser binaries');
+    expect(component?.requires.join(' ')).toContain('browser');
+  });
+});
