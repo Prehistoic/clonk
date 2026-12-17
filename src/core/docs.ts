@@ -117,11 +117,7 @@ export function renderComponentText(
   component: Component,
   fmt: Formatter = plainFormatter(),
 ): string {
-  const indent = (text: string) =>
-    text
-      .split('\n')
-      .map((line) => (line === '' ? '' : `  ${line}`))
-      .join('\n');
+  const indent = (text: string) => fmt.wrap(text, undefined, 2);
   const section = (title: string, body: string) => [fmt.label(title), body, ''];
   const created = new Set(component.files.map((f) => f.path));
   const presets = PRESETS.map((preset) =>
@@ -141,8 +137,8 @@ export function renderComponentText(
     ...section(
       'Requires',
       component.requires.length === 0
-        ? '  Nothing beyond Claude Code itself.'
-        : component.requires.map((r) => `  ${r}`).join('\n'),
+        ? indent('Nothing beyond Claude Code itself.')
+        : indent(component.requires.join('\n')),
     ),
     ...section('Presets', indent(presets)),
     ...section('Changes', indent(changes.join('\n'))),
@@ -158,9 +154,10 @@ export function renderCatalogListing(catalog: Catalog, fmt: Formatter = plainFor
     const components = catalog.byKind(kind);
     if (components.length === 0) continue;
     lines.push(fmt.label(KIND_TITLES[kind]));
-    for (const c of components) {
-      lines.push(`  ${fmt.heading(c.id.padEnd(32))} ${fmt.dim(c.summary)}`);
-    }
+    // Dim word by word so the styling survives the table's line wrapping.
+    const dimmed = (text: string) => text.split(/\s+/).map(fmt.dim).join(' ');
+    const rows = components.map((c) => [`  ${fmt.heading(c.id)}`, dimmed(c.summary)]);
+    lines.push(fmt.table(rows));
     lines.push('');
   }
   lines.push(fmt.dim('Tip: run `clonk info <component>` for details.'));
