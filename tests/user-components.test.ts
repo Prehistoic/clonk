@@ -6,6 +6,7 @@ import { collectReport } from '../src/commands/doctor.js';
 import { runUserInit } from '../src/commands/user.js';
 import { listBackups, restoreBackup } from '../src/core/backup.js';
 import { loadCatalog, type Catalog } from '../src/core/catalog.js';
+import { mergeJsonAdditive, type Json } from '../src/core/merge.js';
 import type { Exec } from '../src/core/toolchain.js';
 import { FakePrompter } from './helpers/fake-prompter.js';
 
@@ -167,5 +168,48 @@ merge:
       scope: 'project',
     });
     expect(checks.some((c) => c.id === 'sometool')).toBe(false);
+  });
+});
+
+describe('user/rtk', () => {
+  const HOOK = { matcher: 'Bash', hooks: [{ type: 'command', command: 'rtk hook claude' }] };
+  const hooksOf = () => (settings()['hooks'] as { PreToolUse: unknown[] }).PreToolUse;
+
+  it('merges only the rtk hook into a fresh settings.json', async () => {
+    expect(await install(['user/rtk'])).toBe(0);
+    expect(settings()).toEqual({ hooks: { PreToolUse: [HOOK] } });
+  });
+
+  it('keeps existing hooks and does not duplicate its own', async () => {
+    const mine = { matcher: 'Bash', hooks: [{ type: 'command', command: 'my-hook' }] };
+    seed({ hooks: { PreToolUse: [mine] } });
+    expect(await install(['user/rtk'])).toBe(0);
+    expect(hooksOf()).toEqual([mine, HOOK]);
+  });
+
+  it('is idempotent: merging the fragment into its own result changes nothing', () => {
+    const fragment = catalog.get('user/rtk')?.merge['settings.json'] as Json;
+    const once = mergeJsonAdditive({}, fragment).value as Json;
+    expect(mergeJsonAdditive(once, fragment).value).toEqual(once);
+    expect(once).toEqual({ hooks: { PreToolUse: [HOOK] } });
+  });
+
+  it('can be reverted from the backup', async () => {
+    seed({ model: 'opus' });
+    await install(['user/rtk']);
+    await revert();
+    expect(settings()).toEqual({ model: 'opus' });
+  });
+
+  it('is doctor-checked: ok with rtk, FAIL without it while the hook is installed', async () => {
+    await install(['user/rtk']);
+    const present: Exec = () => Promise.resolve({ code: 0, output: '/usr/bin/rtk' });
+    const absent: Exec = () => Promise.resolve({ code: 1, output: '' });
+    const level = async (e: Exec) =>
+      (await collectReport(root, catalog, { exec: e, scope: 'user' })).checks.find(
+        (c) => c.id === 'rtk',
+      )?.level;
+    expect(await level(present)).toBe('ok');
+    expect(await level(absent)).toBe('fail');
   });
 });
