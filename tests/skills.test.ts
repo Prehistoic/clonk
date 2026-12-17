@@ -37,3 +37,19 @@ describe('skill/release', () => {
     expect(text).toContain('Never skip hooks');
   });
 });
+
+describe('skill/docs-writer', () => {
+  it('is custom-only with no host dependency', async () => {
+    const component = await skill('docs-writer');
+    expect(component.presets).toEqual(['custom']);
+    expect(component.requires).toEqual([]);
+  });
+
+  it('installs a SKILL.md that reads code first and keeps examples runnable', async () => {
+    const text = await content('docs-writer');
+    expectFrontmatter(text, 'docs-writer');
+    expect(text).toContain('Read the code first');
+    expect(text).toContain('runnable');
+    expect(text).toContain('`Unreleased`');
+  });
+});
