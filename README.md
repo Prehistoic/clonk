@@ -98,12 +98,13 @@ tools for you.
 clonk backup           # snapshot everything clonk tracks
 clonk restore --list   # list backups (no terminal needed)
 clonk restore [id]     # go back to one; the current state is backed up first
-clonk repair           # rebuild lost or damaged install records from what is on disk
+clonk repair           # rebuild lost install records, or put back tracked files you deleted
 clonk delete           # remove what clonk installed; your edits and the backups stay
 ```
 
-`upgrade`, `delete` and `restore` always take a backup first. `repair` never changes your files:
-it only records which components are still intact on disk.
+`upgrade`, `delete` and `restore` always take a backup first. `repair` also backs up first when it restores deleted files, and never overwrites a file you changed.
+When the install records are lost, it only records which components are still intact on disk and
+changes none of your files.
 
 ## Browsing components
 

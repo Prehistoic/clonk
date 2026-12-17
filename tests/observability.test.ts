@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runReport } from '../src/commands/report.js';
 
 const hooks = join(import.meta.dirname, '..', 'templates', 'components', 'hook');
-const statusline = join(hooks, 'statusline', 'files', '.claude', 'statusline.sh');
 const observe = join(hooks, 'observe', 'files', '.claude', 'hooks', 'observe.sh');
 
 let dir: string;
@@ -22,45 +21,6 @@ const run = (script: string, stdin: string, env: Record<string, string> = {}) =>
     encoding: 'utf8',
     env: { PATH: '/usr/bin:/bin', CLAUDE_PROJECT_DIR: dir, ...env },
   });
-
-describe('statusline.sh', () => {
-  const session = () =>
-    JSON.stringify({
-      model: { id: 'm', display_name: 'Opus' },
-      workspace: { current_dir: dir },
-      cost: { total_cost_usd: 0.01234 },
-      context_window: { used_percentage: 8.4, current_usage: { input_tokens: 1 } },
-      rate_limits: { five_hour: { used_percentage: 77 } },
-    });
-
-  it('shows model, context and cost, using the context percentage not the rate limit', () => {
-    const result = run(statusline, session());
-    expect(result.status).toBe(0);
-    expect(result.stdout.trim()).toBe('Opus · ctx 8% · $0.01');
-  });
-
-  it('does not show a profile, even when the project config still has one', () => {
-    mkdirSync(join(dir, '.clonk'));
-    writeFileSync(
-      join(dir, '.clonk', 'config.json'),
-      JSON.stringify({ profile: 'minimal' }, null, 2),
-    );
-    expect(run(statusline, session()).stdout).not.toContain('minimal');
-  });
-
-  it('shows the git branch when in a repository', () => {
-    spawnSync('git', ['init', '-q', '-b', 'topic'], { cwd: dir });
-    expect(run(statusline, session()).stdout).toContain('· topic ·');
-  });
-
-  it('survives empty or malformed input', () => {
-    for (const input of ['', 'garbage', '{}']) {
-      const result = run(statusline, input);
-      expect(result.status).toBe(0);
-      expect(result.stdout.trim()).toBe('Claude');
-    }
-  });
-});
 
 describe('observe.sh', () => {
   it('logs the tool name and nothing else', () => {

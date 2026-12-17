@@ -23,6 +23,15 @@ export type Scope = 'project' | 'user';
 export const CLAUDE_MD_MAX_LINES = 200;
 const SENSITIVE_IGNORES = ['.env', '*.pem', '*.key'];
 
+/** Reduces a .gitignore line to a comparable pattern, or null for blanks, comments and negations. */
+function normalizeIgnore(line: string): string | null {
+  let pattern = line.trim();
+  if (pattern === '' || pattern.startsWith('#') || pattern.startsWith('!')) return null;
+  pattern = pattern.replace(/^\/+/, '').replace(/\/+$/, '');
+  while (pattern.startsWith('**/')) pattern = pattern.slice(3);
+  return pattern === '' ? null : pattern;
+}
+
 function stateChecks(root: string, state: ProjectState, scope: Scope): Check[] {
   const checks: Check[] = [];
   const add = (name: string, level: CheckLevel, message: string) =>
@@ -60,7 +69,12 @@ function stateChecks(root: string, state: ProjectState, scope: Scope): Check[] {
 
     const gitignorePath = join(root, '.gitignore');
     const ignored = existsSync(gitignorePath) ? readFileSync(gitignorePath, 'utf8') : '';
-    const lines = new Set(ignored.split('\n').map((l) => l.trim()));
+    const lines = new Set(
+      ignored
+        .split('\n')
+        .map(normalizeIgnore)
+        .filter((l): l is string => l !== null),
+    );
     const unignored = SENSITIVE_IGNORES.filter((pattern) => !lines.has(pattern));
     if (unignored.length === 0) add('gitignore', 'ok', 'secret files are git-ignored');
     else add('gitignore', 'warn', `.gitignore does not list: ${unignored.join(', ')}`);

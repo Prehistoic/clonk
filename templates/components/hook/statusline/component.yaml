@@ -1,19 +1,20 @@
-summary: A status line showing model, git branch, context use and cost
+summary: A status line showing repo, branch, model, context bar, cost, lines changed and usage
 description: |
-  Adds `.claude/statusline.sh` and points Claude Code's `statusLine` setting at it. The line looks
-  like `Opus · main · ctx 8% · $0.01`: the model, the git branch, how much of the
-  context window is used, and the estimated session cost.
+  Adds `.claude/statusline.sh` and points Claude Code's `statusLine` setting at it. It prints one
+  row: the repo and git branch, the model with a context-use bar, the estimated session cost, the
+  lines added and removed, and the 5-hour and weekly usage bars when your plan reports them.
 whenToUse: |
   When you want context and cost always in view, so you notice a session filling up before it
   forgets things.
 tradeoffs: |
-  The script runs after every update of the conversation, so it stays tiny: only bash, sed and
-  git, no jq. It reads the session JSON that Claude Code provides; if a field is missing it
-  leaves that part out. The cost is an estimate computed by Claude Code. If you already have a
-  `statusLine` in `.claude/settings.json`, yours is kept and this one is not applied.
+  The script runs after every update of the conversation. It needs bash, git and jq, and reads the
+  session JSON that Claude Code provides; a missing field is left out. The cost is an estimate
+  computed by Claude Code. If you already have a `statusLine` in `.claude/settings.json`, yours is
+  kept and this one is not applied.
 requires:
   - bash
   - git
+  - jq
 presets:
   - default
   - full

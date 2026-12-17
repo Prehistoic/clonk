@@ -7,6 +7,7 @@ import {
   backupProject,
   planDelete,
   planRepair,
+  type RepairPlan,
 } from '../core/maintenance.js';
 import { CANCEL, type Prompter } from '../ui/prompter.js';
 import { EXIT_CANCELLED } from './init.js';
@@ -111,7 +112,7 @@ export async function runRestore(
   }
 }
 
-/** `clonk repair [--dry-run]`: rebuild lost install records from what is on disk. */
+/** `clonk repair [--dry-run]`: rebuild lost install records, or restore missing tracked files. */
 export async function runRepair(
   options: Common & { catalog?: Catalog; prompter?: Prompter; dryRun?: boolean },
 ): Promise<number> {
@@ -122,6 +123,7 @@ export async function runRepair(
     io.out('The install records are fine; nothing to repair. Run `clonk doctor` for other checks.');
     return 0;
   }
+  if (plan.restore.length > 0) return repairMissingFiles(options, plan, io);
   const lines = [
     plan.adopted.length === 0
       ? 'No installed components were found intact on disk.'
@@ -153,6 +155,43 @@ export async function runRepair(
     const result = await applyRepair(options.projectRoot, plan, options.clonkVersion);
     prompter.outro(
       `Tracking ${String(result.tracked)} file(s) again. Run \`clonk doctor\` to check.`,
+    );
+    return 0;
+  } catch (error) {
+    return failure(prompter, error);
+  }
+}
+
+async function repairMissingFiles(
+  options: Common & { prompter?: Prompter; dryRun?: boolean },
+  plan: RepairPlan,
+  io: CommandIO,
+): Promise<number> {
+  const lines = [
+    `${String(plan.restore.length)} tracked file(s) are missing and will be restored:`,
+    ...plan.restore.map((i) => `  ${i.path}`),
+    'Files you changed are not touched. A backup is taken first.',
+  ];
+  if (options.dryRun === true) {
+    io.out(`${lines.join('\n')}\n\nDry run: nothing was changed.`);
+    return 0;
+  }
+  const prompter = options.prompter;
+  if (prompter === undefined) {
+    io.err('clonk: `clonk repair` is interactive. Use --dry-run to preview without a terminal.');
+    return 1;
+  }
+  prompter.intro('clonk repair');
+  prompter.note(lines.join('\n'), 'Restoring missing files');
+  const ok = await prompter.confirm({ message: 'Restore these files?', initial: true });
+  if (ok === CANCEL || !ok) {
+    prompter.cancelled('Nothing was changed.');
+    return EXIT_CANCELLED;
+  }
+  try {
+    const result = await applyRepair(options.projectRoot, plan, options.clonkVersion);
+    prompter.outro(
+      `Restored ${String(result.restored.length)} file(s). Undo with backup ${result.backupId}.`,
     );
     return 0;
   } catch (error) {

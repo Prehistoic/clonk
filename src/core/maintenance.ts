@@ -10,6 +10,7 @@ import { resolveInsideReal } from './safe-path.js';
 import { inspectProject, jsonContains } from './state.js';
 import { atomicWrite } from './fs-util.js';
 import { baseDir } from './paths.js';
+import { type UpgradeItem, applyUpgrade, planUpgrade } from './upgrade.js';
 
 async function readIfExists(path: string): Promise<string | null> {
   try {
@@ -46,6 +47,8 @@ export interface RepairPlan {
   adopted: Component[];
   config: ProjectConfig;
   configRebuilt: boolean;
+  /** Tracked files missing from disk, to be put back (only when the manifest itself is fine). */
+  restore: UpgradeItem[];
 }
 
 async function holds(projectRoot: string, component: Component): Promise<boolean> {
@@ -83,23 +86,35 @@ async function holds(projectRoot: string, component: Component): Promise<boolean
 }
 
 /**
- * Works out what rebuilding a lost manifest would track: every component whose content is found
- * intact on disk. Returns null when the manifest is fine (there is nothing to repair).
+ * Works out what repair would do. With a lost manifest: track every component whose content is
+ * found intact on disk. With a healthy manifest: put back tracked files that are missing from
+ * disk (files you changed are never touched). Returns null when there is nothing to repair.
  */
 export async function planRepair(
   projectRoot: string,
   catalog: Catalog,
 ): Promise<RepairPlan | null> {
-  if ((await loadManifest(projectRoot)).status === 'ok') return null;
+  if ((await loadManifest(projectRoot)).status === 'ok') {
+    const planned = await planUpgrade(projectRoot, catalog);
+    if (planned.status !== 'ok') return null;
+    const restore = planned.plan.items.filter((i) => i.action === 'restore');
+    if (restore.length === 0) return null;
+    const config = await loadProjectConfig(projectRoot);
+    if (config.status !== 'ok') return null;
+    return { adopted: [], config: config.config, configRebuilt: false, restore };
+  }
   const adopted: Component[] = [];
   for (const component of catalog.components) {
     if (await holds(projectRoot, component)) adopted.push(component);
   }
   const loaded = await loadProjectConfig(projectRoot);
-  if (loaded.status === 'ok') return { adopted, config: loaded.config, configRebuilt: false };
+  if (loaded.status === 'ok') {
+    return { adopted, config: loaded.config, configRebuilt: false, restore: [] };
+  }
   const detection = await detectProject(projectRoot);
   return {
     adopted,
+    restore: [],
     configRebuilt: true,
     config: {
       schemaVersion: 1,
@@ -110,19 +125,30 @@ export async function planRepair(
   };
 }
 
-/** Records the components found by planRepair as installed. Files on disk are not changed. */
+/**
+ * Records the components found by planRepair as installed (files on disk are not changed), or
+ * restores missing files after a backup.
+ */
 export async function applyRepair(
   projectRoot: string,
   plan: RepairPlan,
   clonkVersion: string,
-): Promise<{ backupId: string; tracked: number }> {
+): Promise<{ backupId: string; tracked: number; restored: string[] }> {
+  if (plan.restore.length > 0) {
+    const result = await applyUpgrade(
+      projectRoot,
+      { items: plan.restore, kept: [], pinned: [], notes: [] },
+      { clonkVersion },
+    );
+    return { backupId: result.backupId, tracked: 0, restored: result.written };
+  }
   const install = await planInstall(projectRoot, plan.adopted);
   // Adopt, never write: the point is to record what is already on disk.
   const adoptOnly = {
     changes: install.changes.map((c) => ({ ...c, action: 'unchanged' as const })),
   };
   const result = await applyInstall(projectRoot, adoptOnly, { clonkVersion, config: plan.config });
-  return { backupId: result.backupId, tracked: result.adopted.length };
+  return { backupId: result.backupId, tracked: result.adopted.length, restored: [] };
 }
 
 // ---------------------------------------------------------------- delete
