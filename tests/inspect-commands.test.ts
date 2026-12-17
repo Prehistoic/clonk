@@ -24,6 +24,7 @@ async function install(): Promise<void> {
       preset: 'default',
       scm: 'github',
       stack: null,
+      gitFlow: 'main',
     },
   });
 }

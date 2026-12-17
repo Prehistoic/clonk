@@ -241,6 +241,7 @@ export async function runInit(options: InitOptions): Promise<number> {
     preset,
     scm,
     stack,
+    gitFlow: 'main',
   };
   const spinner = prompter.spinner();
   spinner.start('Writing files');

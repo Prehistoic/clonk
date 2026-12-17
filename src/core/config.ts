@@ -7,12 +7,16 @@ import type { Preset } from './catalog.js';
 export const CONFIG_SCHEMA_VERSION = 1;
 export const SCM_HOSTS = ['github', 'gitlab', 'none'] as const;
 export type ScmHost = (typeof SCM_HOSTS)[number];
+/** `main`: feature to main. `release`: feature to release/<version> to main. */
+export const GIT_FLOWS = ['main', 'release'] as const;
+export type GitFlow = (typeof GIT_FLOWS)[number];
 
 export interface ProjectConfig {
   schemaVersion: typeof CONFIG_SCHEMA_VERSION;
   preset: Preset;
   scm: ScmHost;
   stack: string | null;
+  gitFlow: GitFlow;
 }
 
 export function configPath(projectRoot: string): string {
@@ -45,7 +49,7 @@ export async function loadProjectConfig(projectRoot: string): Promise<ConfigLoad
   if (typeof json !== 'object' || json === null)
     return { status: 'corrupt', reason: 'not an object' };
   // Configs written before 1.1 may still carry a `profile` field; it is ignored.
-  const { schemaVersion, preset, scm, stack } = json as Record<string, unknown>;
+  const { schemaVersion, preset, scm, stack, gitFlow } = json as Record<string, unknown>;
   if (schemaVersion !== CONFIG_SCHEMA_VERSION) {
     return { status: 'corrupt', reason: `unsupported schema version ${String(schemaVersion)}` };
   }
@@ -57,6 +61,9 @@ export async function loadProjectConfig(projectRoot: string): Promise<ConfigLoad
   }
   if (stack !== null && typeof stack !== 'string')
     return { status: 'corrupt', reason: 'invalid stack' };
+  if (typeof gitFlow !== 'string' || !(GIT_FLOWS as readonly string[]).includes(gitFlow)) {
+    return { status: 'corrupt', reason: 'invalid gitFlow' };
+  }
   return {
     status: 'ok',
     config: {
@@ -64,6 +71,7 @@ export async function loadProjectConfig(projectRoot: string): Promise<ConfigLoad
       preset: preset as Preset,
       scm: scm as ScmHost,
       stack,
+      gitFlow: gitFlow as GitFlow,
     },
   };
 }
