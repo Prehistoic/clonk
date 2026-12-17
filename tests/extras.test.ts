@@ -126,3 +126,26 @@ describe('other extras', () => {
     expect(content('repo-file/changelog', 'CHANGELOG.md')).toContain('## [Unreleased]');
   });
 });
+
+describe('security-auditor agent', () => {
+  const path = '.claude/agents/security-auditor.md';
+  const tools = (): string[] =>
+    (/^tools: (.*)$/m.exec(content('agent/security-auditor', path))?.[1] ?? '')
+      .split(',')
+      .map((t) => t.trim());
+
+  it('is custom-only', () => {
+    const c = catalog.get('agent/security-auditor');
+    expect(c).toBeDefined();
+    expect(c?.presets).not.toContain('minimal');
+    expect(c?.presets).not.toContain('default');
+  });
+
+  it('is read-only and cross-references the security-review skill', () => {
+    expect(tools()).toEqual(['Read', 'Grep', 'Glob', 'Bash']);
+    expect(tools()).not.toContain('Write');
+    expect(tools()).not.toContain('Edit');
+    expect(content('agent/security-auditor', path)).toContain('security-review');
+    expect(catalog.get('agent/security-auditor')?.summary).toBeDefined();
+  });
+});
