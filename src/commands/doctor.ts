@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Catalog, loadCatalog } from '../core/catalog.js';
-import { type ProjectState, inspectProject } from '../core/state.js';
+import { type FileHealth, type ProjectState, inspectProject } from '../core/state.js';
 import { loadProjectConfig } from '../core/config.js';
 import { detectProject } from '../core/detect.js';
 import {
@@ -215,23 +215,99 @@ async function toolchainReport(
   return { stack, tools };
 }
 
+export interface ProjectSummary {
+  /** The clonk version that set the project up. */
+  setUpWith: string;
+  preset: string | null;
+  stack: string | null;
+  scm: string | null;
+}
+
+export interface FileProblem {
+  path: string;
+  health: FileHealth;
+  /** What to do about it, or null when it is yours to keep. */
+  fix: string | null;
+}
+
+export interface FilesSummary {
+  total: number;
+  counts: Record<FileHealth, number>;
+  /** Every tracked file that is not clean. */
+  problems: FileProblem[];
+}
+
 export interface Report {
   ok: boolean;
+  /** The running clonk version. */
+  version: string;
+  project: ProjectSummary | null;
+  files: FilesSummary | null;
   checks: Check[];
   toolchain: ToolchainReport | null;
+  /** The one thing to do next. */
+  next: string;
+}
+
+const HEALTHS: FileHealth[] = ['clean', 'outdated', 'modified', 'conflicted', 'missing'];
+const FILE_FIX: Record<FileHealth, string | null> = {
+  clean: null,
+  modified: null,
+  outdated: 'Run `clonk upgrade` to bring it up to date.',
+  conflicted: 'Run `clonk upgrade` to merge the template changes with yours.',
+  missing: 'Run `clonk repair` to restore it.',
+};
+
+function summarise(state: ProjectState): { project: ProjectSummary; files: FilesSummary } {
+  const counts = Object.fromEntries(HEALTHS.map((h) => [h, 0])) as Record<FileHealth, number>;
+  for (const file of state.files) counts[file.health] += 1;
+  return {
+    project: {
+      setUpWith: state.manifest.clonkVersion,
+      preset: state.config?.preset ?? null,
+      stack: state.config?.stack ?? null,
+      scm: state.config?.scm ?? null,
+    },
+    files: {
+      total: state.files.length,
+      counts,
+      problems: state.files
+        .filter((f) => f.health !== 'clean')
+        .map((f) => ({ path: f.path, health: f.health, fix: FILE_FIX[f.health] })),
+    },
+  };
+}
+
+function nextStep(
+  files: FilesSummary,
+  state: ProjectState,
+  failed: boolean,
+  warned: boolean,
+): string {
+  const { counts } = files;
+  if (counts.missing > 0) return 'Run `clonk repair` to restore the missing files.';
+  if (state.configProblem !== null) return 'Fix .clonk/config.json (see the checks above).';
+  if (counts.conflicted > 0 || counts.outdated > 0) {
+    return 'Run `clonk upgrade` to bring files up to date with the templates.';
+  }
+  if (failed) return 'Resolve the failing checks above.';
+  if (warned) return 'Nothing is broken; see the warnings above for what to improve.';
+  return 'Nothing to do. Everything is in sync.';
 }
 
 /** Runs every health check without changing anything. */
 export async function collectReport(
   root: string,
   catalog: Catalog,
-  options: { exec?: Exec; scope?: Scope; stack?: string } = {},
+  options: { exec?: Exec; scope?: Scope; stack?: string; clonkVersion?: string } = {},
 ): Promise<Report> {
   const exec = options.exec ?? defaultExec;
   const scope = options.scope ?? 'project';
   const result = await inspectProject(root, catalog);
   let checks: Check[];
   let strict = false;
+  let summary: ReturnType<typeof summarise> | null = null;
+  let initNext = '';
   if (result.status === 'not-initialised') {
     checks = [
       {
@@ -242,7 +318,9 @@ export async function collectReport(
         fix: scope === 'user' ? 'Run `clonk user init`.' : 'Run `clonk init`.',
       },
     ];
+    initNext = scope === 'user' ? 'Run `clonk user init`.' : 'Run `clonk init`.';
   } else if (result.status === 'broken') {
+    initNext = 'Run `clonk repair` to rebuild the install records.';
     checks = [
       {
         id: 'manifest',
@@ -255,12 +333,26 @@ export async function collectReport(
   } else {
     checks = stateChecks(root, result.state, scope);
     strict = result.state.config?.profile === 'strict';
+    summary = summarise(result.state);
   }
   const stack = scope === 'project' ? await resolveStack(root, options.stack) : null;
   const toolchain =
     stack !== null && isKnownStack(stack) ? await toolchainReport(root, stack, strict, exec) : null;
-  const ok = ![...checks, ...(toolchain?.tools ?? [])].some((c) => c.level === 'fail');
-  return { ok, checks, toolchain };
+  const levels = [...checks, ...(toolchain?.tools ?? [])].map((c) => c.level);
+  const failed = levels.includes('fail');
+  const next =
+    summary !== null && result.status === 'ok'
+      ? nextStep(summary.files, result.state, failed, levels.includes('warn'))
+      : initNext;
+  return {
+    ok: !failed,
+    version: options.clonkVersion ?? 'unknown',
+    project: summary?.project ?? null,
+    files: summary?.files ?? null,
+    checks,
+    toolchain,
+    next,
+  };
 }
 
 const MARK: Record<CheckLevel, string> = { ok: 'ok  ', warn: 'warn', fail: 'FAIL' };
@@ -287,6 +379,7 @@ export async function runDoctor(
     exec?: Exec;
     scope?: Scope;
     stack?: string;
+    clonkVersion?: string;
   } = {},
 ): Promise<number> {
   const io = options.io ?? defaultIO;
@@ -298,6 +391,7 @@ export async function runDoctor(
     ...(options.exec === undefined ? {} : { exec: options.exec }),
     ...(options.scope === undefined ? {} : { scope: options.scope }),
     ...(options.stack === undefined ? {} : { stack: options.stack }),
+    ...(options.clonkVersion === undefined ? {} : { clonkVersion: options.clonkVersion }),
   });
   const all = [...report.checks, ...(report.toolchain?.tools ?? [])];
   const failed = all.filter((c) => c.level === 'fail').length;
@@ -306,8 +400,28 @@ export async function runDoctor(
   if (options.json === true) {
     io.out(JSON.stringify(report, null, 2));
   } else {
-    const lines = report.checks.map(
-      (c) => `${MARK[c.level]}  ${c.title}${c.fix === null ? '' : `\n      ${c.fix}`}`,
+    const lines: string[] = [];
+    if (report.project !== null && report.files !== null) {
+      const { project, files } = report;
+      const counted = HEALTHS.filter((h) => files.counts[h] > 0)
+        .map((h) => `${String(files.counts[h])} ${h}`)
+        .join(', ');
+      lines.push(
+        `clonk ${report.version} (project set up with ${project.setUpWith})`,
+        `preset: ${project.preset ?? 'unknown'}  stack: ${project.stack ?? 'none'}  scm: ${project.scm ?? 'unknown'}`,
+        `files:  ${String(files.total)} tracked${counted === '' ? '' : ` (${counted})`}`,
+        '',
+      );
+      for (const f of files.problems) {
+        if (f.health !== 'modified')
+          lines.push(`  ${f.health}: ${f.path}${f.fix === null ? '' : ` - ${f.fix}`}`);
+      }
+      if (files.problems.some((f) => f.health !== 'modified')) lines.push('');
+    }
+    lines.push(
+      ...report.checks.map(
+        (c) => `${MARK[c.level]}  ${c.title}${c.fix === null ? '' : `\n      ${c.fix}`}`,
+      ),
     );
     if (report.toolchain !== null) {
       lines.push('', `Toolchain for ${report.toolchain.stack}:`);
@@ -318,6 +432,7 @@ export async function runDoctor(
       }
     }
     io.out(lines.join('\n'));
+    io.out(`\nNext: ${report.next}`);
     io.out(
       failed > 0
         ? `\n${String(failed)} problem(s), ${String(warned)} warning(s).`

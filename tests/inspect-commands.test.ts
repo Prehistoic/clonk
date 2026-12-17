@@ -6,7 +6,6 @@ import { type Catalog, createCatalog, loadCatalog } from '../src/core/catalog.js
 import { applyInstall, planInstall } from '../src/core/install.js';
 import { runDiff } from '../src/commands/diff.js';
 import { runDoctor } from '../src/commands/doctor.js';
-import { runStatus } from '../src/commands/status.js';
 
 let root: string;
 let catalog: Catalog;
@@ -44,8 +43,6 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 describe('commands in a project without clonk', () => {
   it('all say to run init and fail', async () => {
     expect(await runDiff(root, undefined, { catalog, io: io() })).toBe(1);
-    expect(await runStatus(root, { clonkVersion: '0.4.0', catalog, io: io() })).toBe(1);
-    expect(err.join('\n')).toContain('clonk init');
     expect(await runDoctor(root, { catalog, io: io() })).toBe(1);
     expect(text()).toContain('clonk init');
   });
@@ -90,25 +87,63 @@ describe('runDiff', () => {
   });
 });
 
-describe('runStatus', () => {
-  it('summarises a clean project', async () => {
+describe('runDoctor summary', () => {
+  const run = (json = false) =>
+    runDoctor(root, { catalog, io: io(), clonkVersion: '0.5.0', ...(json ? { json } : {}) });
+
+  it('summarises a clean project and says there is nothing to do', async () => {
     await install();
-    expect(await runStatus(root, { clonkVersion: '0.4.0', catalog, io: io() })).toBe(0);
-    expect(text()).toContain('preset:  default');
-    expect(text()).toContain('profile: standard');
-    expect(text()).toContain('nothing to do');
+    mkdirSync(join(root, '.git'));
+    expect(await run()).toBe(0);
+    expect(text()).toContain('clonk 0.5.0 (project set up with 0.4.0)');
+    expect(text()).toContain('preset: default');
+    expect(text()).not.toContain('profile');
+    expect(text()).toContain('Next: Nothing to do');
   });
 
-  it('points at diff when files were modified and at doctor when missing', async () => {
+  it('counts modified files without calling them a problem', async () => {
     await install();
     write('.claude/commands/review.md', 'mine\n');
-    await runStatus(root, { clonkVersion: '0.4.0', catalog, io: io() });
+    expect(await run()).toBe(0);
     expect(text()).toContain('1 modified');
-    expect(text()).toContain('clonk diff');
-    out = [];
+  });
+
+  it('points at repair for a missing file and lists it', async () => {
+    await install();
     rmSync(join(root, '.claude/commands/review.md'));
-    await runStatus(root, { clonkVersion: '0.4.0', catalog, io: io() });
-    expect(text()).toContain('clonk doctor');
+    expect(await run()).toBe(1);
+    expect(text()).toContain('missing: .claude/commands/review.md - Run `clonk repair`');
+    expect(text()).toContain('Next: Run `clonk repair`');
+  });
+
+  it('has the documented JSON shape', async () => {
+    await install();
+    rmSync(join(root, '.claude/commands/review.md'));
+    expect(await run(true)).toBe(1);
+    const report = JSON.parse(text()) as Record<string, unknown>;
+    expect(Object.keys(report).sort()).toEqual(
+      ['checks', 'files', 'next', 'ok', 'project', 'toolchain', 'version'].sort(),
+    );
+    expect(report).toMatchObject({
+      ok: false,
+      version: '0.5.0',
+      project: { setUpWith: '0.4.0', preset: 'default', stack: null, scm: 'github' },
+      files: { counts: { missing: 1 }, problems: [{ health: 'missing' }] },
+    });
+    const check = (report['checks'] as Record<string, unknown>[])[0];
+    expect(Object.keys(check ?? {}).sort()).toEqual(['detail', 'fix', 'id', 'level', 'title']);
+  });
+
+  it('reports a project without clonk or with a broken manifest', async () => {
+    expect(await run(true)).toBe(1);
+    expect(JSON.parse(text())).toMatchObject({ ok: false, project: null, files: null });
+    expect(text()).toContain('clonk init');
+    await install();
+    write('.clonk/manifest.json', '{oops');
+    out = [];
+    expect(await run(true)).toBe(1);
+    expect(JSON.parse(text())).toMatchObject({ ok: false, project: null });
+    expect(text()).toContain('clonk repair');
   });
 });
 
