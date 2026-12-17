@@ -7,11 +7,10 @@
 # Exit codes:
 #   0     every tool ran and found nothing, or a non-security tool is missing (skipped with a warning)
 #   N     a tool ran and found problems: its own exit code, passed through unchanged
-#   69    a security tool is missing and the profile is "strict" (nothing was scanned)
 #   2     bad usage
 #
 # A missing lint, format, type-check or test tool only warns, so it never blocks work. A missing
-# security tool (sast, deps-audit, secrets) warns loudly, and blocks in the strict profile.
+# security tool (sast, deps-audit, secrets) warns loudly.
 set -u
 
 role="${1:-}"
@@ -33,8 +32,6 @@ config_value() {
 }
 
 stack="${CLONK_STACK:-$(config_value stack)}"
-profile="${CLONK_PROFILE:-$(config_value profile)}"
-profile="${profile:-standard}"
 
 if [ -z "$stack" ]; then
   echo "clonk: no stack is configured, so there is nothing to run for '$role'." >&2
@@ -50,7 +47,6 @@ is_security=0
 case "$role" in sast | deps-audit | secrets) is_security=1 ;; esac
 
 status=0
-blocked=0
 while IFS=$'\t' read -r -u 3 row_role id _required check run install; do
   case "$row_role" in '' | '#'*) continue ;; esac
   [ "$row_role" = "$role" ] || continue
@@ -60,7 +56,6 @@ while IFS=$'\t' read -r -u 3 row_role id _required check run install; do
   if ! "${check_argv[@]}" >/dev/null 2>&1; then
     if [ "$is_security" -eq 1 ]; then
       echo "clonk: SECURITY TOOL MISSING: $id ($role) is not installed, so nothing was checked. Install: $install" >&2
-      [ "$profile" = "strict" ] && blocked=1
     else
       echo "clonk: $id ($role) is not installed; skipping. Install: $install" >&2
     fi
@@ -76,8 +71,5 @@ done 3<"$table"
 
 if [ "$status" -ne 0 ]; then
   exit "$status"
-fi
-if [ "$blocked" -eq 1 ]; then
-  exit 69
 fi
 exit 0

@@ -69,7 +69,7 @@ describe('runInit', () => {
     const config = await loadProjectConfig(root);
     expect(config).toMatchObject({
       status: 'ok',
-      config: { preset: 'default', scm: 'github', stack: 'python', profile: 'standard' },
+      config: { preset: 'default', scm: 'github', stack: 'python' },
     });
     expect((await loadManifest(root)).status).toBe('ok');
     expect(prompter.shown('intro')).toEqual(['clonk 0.3.0']);

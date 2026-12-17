@@ -48,9 +48,8 @@ If anything fails part-way, every change is rolled back.
 These commands only read; they work without a terminal and change nothing.
 
 ```sh
-clonk status        # preset, profile, stack, file health and a suggested next step
-clonk diff [path]   # your edits and pending template changes, as unified diffs
-clonk doctor        # health checks; exit code 1 on problems (--json for scripts)
+clonk doctor        # project summary, file health, checks, toolchain and a next step
+                    # exit code 1 on problems (--json for scripts)
 ```
 
 ## Upgrading a project
@@ -71,20 +70,14 @@ in `.clonk/backups/` and rolled back if a step fails. List paths that must never
 
 `clonk user init` installs settings that apply to every project into `~/.claude` (or
 `$CLAUDE_CONFIG_DIR`): safe permission defaults including secret-file deny rules, your working
-preferences in `~/.claude/CLAUDE.md`, and the status line. `clonk user doctor`, `diff`, `upgrade`,
+preferences in `~/.claude/CLAUDE.md`, and the status line. `clonk user doctor`, `upgrade`,
 `backup` and `restore` work like their project counterparts, with the same backups and three-way
 merge. Your existing settings and CLAUDE.md text are kept.
 
-## Profiles and guardrails
+## Guardrails
 
-`clonk profile` shows the active profile; `clonk profile set <minimal|standard|strict>` changes it.
-Hooks read the profile when they run, so the change applies at once and rewrites no files.
-
-| Profile  | Before Claude commits                           | A missing security tool |
-| -------- | ----------------------------------------------- | ----------------------- |
-| minimal  | nothing                                         | warns                   |
-| standard | secrets scan                                    | warns                   |
-| strict   | secrets scan, static analysis, dependency audit | blocks                  |
+Before Claude commits, the `commit-gate` hook runs a secrets scan. A missing security tool warns
+and does not block.
 
 Secret files are protected in layers: `deny` rules in `.claude/settings.json`, the
 `guard-sensitive` hook (also catches `cat .env` style shell commands and fails closed on malformed
@@ -95,14 +88,9 @@ from `.gitignore`.
 
 Each supported stack (Python, TypeScript, Go, Rust) declares the tools its hooks and CI rely on in
 `templates/stacks/<stack>/toolchain.yaml`: lint, format, type check, tests, a security scanner,
-a dependency audit, and `betterleaks` for secrets. `clonk tools` checks which are installed
-(and recent enough) and prints the install command for the rest; `clonk doctor` reports the same.
-clonk never installs system tools for you.
-
-```sh
-clonk tools                 # this project's stack
-clonk tools --stack go
-```
+a dependency audit, and `betterleaks` for secrets. `clonk doctor` checks which are installed
+(and recent enough) and prints the install command for the rest. clonk never installs system
+tools for you.
 
 ## Backups, repair and removal
 

@@ -13,8 +13,6 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { loadCatalog } from '../src/core/catalog.js';
 import { applyInstall, planInstall } from '../src/core/install.js';
-import { loadProjectConfig } from '../src/core/config.js';
-import { runProfile } from '../src/commands/profile.js';
 
 const hooks = join(import.meta.dirname, '..', 'templates', 'components', 'hook');
 const guard = join(hooks, 'guard-sensitive', 'files', '.claude', 'hooks', 'guard-sensitive.sh');
@@ -119,24 +117,20 @@ describe('commit-gate.sh', () => {
 
   it('ignores commands that are not commits', () => {
     for (const c of ['git status', 'npm test', 'git log --grep commit', 'echo commit']) {
-      expect(call(gate, bash(c), { CLONK_PROFILE: 'strict' }).status, c).toBe(0);
+      expect(call(gate, bash(c)).status, c).toBe(0);
     }
     expect(ran()).toEqual([]);
   });
 
   it('ignores non-Bash tools', () => {
-    expect(call(gate, file('Write', '/x/y'), { CLONK_PROFILE: 'strict' }).status).toBe(0);
+    expect(call(gate, file('Write', '/x/y')).status).toBe(0);
     expect(ran()).toEqual([]);
   });
 
-  it.each([
-    ['minimal', []],
-    ['standard', ['secrets']],
-    ['strict', ['secrets', 'sast', 'deps-audit']],
-  ])('runs the %s checks before a commit', (profile, roles) => {
-    const result = call(gate, bash('git commit -m "x"'), { CLONK_PROFILE: profile });
+  it('runs the secrets check before a commit', () => {
+    const result = call(gate, bash('git commit -m "x"'));
     expect(result.status).toBe(0);
-    expect(ran()).toEqual(roles);
+    expect(ran()).toEqual(['secrets']);
   });
 
   it('recognises commit in compound commands and with options', () => {
@@ -146,35 +140,26 @@ describe('commit-gate.sh', () => {
       'cd a; git commit',
     ]) {
       rmSync(join(dir, 'ran.txt'), { force: true });
-      call(gate, bash(c), { CLONK_PROFILE: 'standard' });
+      call(gate, bash(c));
       expect(ran(), c).toEqual(['secrets']);
     }
   });
 
   it('blocks the commit and shows the findings when a check fails', () => {
-    const result = call(gate, bash('git commit -m x'), {
-      CLONK_PROFILE: 'standard',
-      FAIL_ROLES: 'secrets',
-    });
+    const result = call(gate, bash('git commit -m x'), { FAIL_ROLES: 'secrets' });
     expect(result.status).toBe(2);
     expect(result.stderr).toContain('finding in secrets');
     expect(result.stderr).toContain('commit was blocked');
   });
 
-  it('reads the profile from .clonk/config.json', () => {
-    mkdirSync(join(dir, '.clonk'));
-    writeFileSync(
-      join(dir, '.clonk', 'config.json'),
-      JSON.stringify({ profile: 'strict' }, null, 2),
-    );
-    call(gate, bash('git commit -m x'));
-    expect(ran()).toEqual(['secrets', 'sast', 'deps-audit']);
+  it('does not block when the wrapper is missing', () => {
+    rmSync(join(dir, '.claude', 'hooks', 'run-tool.sh'));
+    expect(call(gate, bash('git commit -m x')).status).toBe(0);
   });
 
-  it('is blocking in strict and lenient otherwise when the wrapper is missing', () => {
-    rmSync(join(dir, '.claude', 'hooks', 'run-tool.sh'));
-    expect(call(gate, bash('git commit -m x'), { CLONK_PROFILE: 'strict' }).status).toBe(2);
-    expect(call(gate, bash('git commit -m x'), { CLONK_PROFILE: 'standard' }).status).toBe(0);
+  it('ignores a legacy CLONK_PROFILE', () => {
+    call(gate, bash('git commit -m x'), { CLONK_PROFILE: 'minimal' });
+    expect(ran()).toEqual(['secrets']);
   });
 });
 
@@ -187,7 +172,7 @@ describe('hook components', () => {
     expect(components).toHaveLength(3);
     await applyInstall(dir, await planInstall(dir, components), {
       clonkVersion: '0.6.0',
-      config: { schemaVersion: 1, preset: 'custom', scm: 'none', stack: null, profile: 'standard' },
+      config: { schemaVersion: 1, preset: 'custom', scm: 'none', stack: null },
     });
     const settings = JSON.parse(readFileSync(join(dir, '.claude', 'settings.json'), 'utf8')) as {
       hooks: { PreToolUse: { matcher: string; hooks: { command: string }[] }[] };
@@ -206,58 +191,5 @@ describe('hook components', () => {
     const result = spawnSync('shellcheck', [script], { encoding: 'utf8' });
     if (result.error !== undefined) return;
     expect(result.status, result.stdout).toBe(0);
-  });
-});
-
-describe('clonk profile', () => {
-  const out: string[] = [];
-  const err: string[] = [];
-  const io = { out: (t: string) => out.push(t), err: (t: string) => err.push(t) };
-  beforeEach(async () => {
-    out.length = 0;
-    err.length = 0;
-    const catalog = await loadCatalog();
-    await applyInstall(
-      dir,
-      await planInstall(
-        dir,
-        catalog.components.filter((c) => c.presets.includes('minimal')),
-      ),
-      {
-        clonkVersion: '0.6.0',
-        config: {
-          schemaVersion: 1,
-          preset: 'minimal',
-          scm: 'none',
-          stack: null,
-          profile: 'standard',
-        },
-      },
-    );
-  });
-
-  it('shows the active profile and the choices', async () => {
-    expect(await runProfile({ projectRoot: dir, io })).toBe(0);
-    expect(out.join('\n')).toMatch(/\* standard/);
-    expect(out.join('\n')).toContain('strict');
-  });
-
-  it('changes the profile and nothing else', async () => {
-    expect(await runProfile({ projectRoot: dir, action: 'set', name: 'strict', io })).toBe(0);
-    expect(await loadProjectConfig(dir)).toMatchObject({
-      config: { profile: 'strict', preset: 'minimal', scm: 'none' },
-    });
-  });
-
-  it('rejects unknown profiles and actions', async () => {
-    expect(await runProfile({ projectRoot: dir, action: 'set', name: 'wild', io })).toBe(1);
-    expect(await runProfile({ projectRoot: dir, action: 'set', io })).toBe(1);
-    expect(await runProfile({ projectRoot: dir, action: 'frob', io })).toBe(1);
-  });
-
-  it('fails outside a clonk project', async () => {
-    const empty = mkdtempSync(join(tmpdir(), 'clonk-empty-'));
-    expect(await runProfile({ projectRoot: empty, io })).toBe(1);
-    rmSync(empty, { recursive: true });
   });
 });

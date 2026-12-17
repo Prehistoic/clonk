@@ -84,7 +84,7 @@ export async function runInit(options: InitOptions): Promise<number> {
   if (await isInitialised(projectRoot)) {
     prompter.error(
       'This project already has clonk state in .clonk/, so `clonk init` will not run again.\n' +
-        'Run `clonk status` to see where it stands, or `clonk upgrade` to bring it up to date.',
+        'Run `clonk doctor` to see where it stands, or `clonk upgrade` to bring it up to date.',
     );
     return 1;
   }
@@ -241,7 +241,6 @@ export async function runInit(options: InitOptions): Promise<number> {
     preset,
     scm,
     stack,
-    profile: 'standard',
   };
   const spinner = prompter.spinner();
   spinner.start('Writing files');

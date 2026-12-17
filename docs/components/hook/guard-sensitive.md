@@ -15,8 +15,7 @@ which deny rules cannot express.
 
 ## When to use it
 
-In every project that has secrets on disk, which is nearly all of them. It applies in every
-profile.
+In every project that has secrets on disk, which is nearly all of them.
 
 ## Trade-offs
 

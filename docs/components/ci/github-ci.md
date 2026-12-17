@@ -6,8 +6,8 @@
 
 Adds .github/workflows/ci.yml, which runs on every pull request and on pushes to main. It sets up
 the language it finds (Python, Node.js, Go or Rust), installs dependencies, installs betterleaks
-from a pinned, checksum-verified release, then runs each check through .claude/hooks/run-tool.sh
-in the strict profile. Third-party actions are pinned to commit SHAs.
+from a pinned, checksum-verified release, then runs each check through .claude/hooks/run-tool.sh.
+Third-party actions are pinned to commit SHAs.
 
 ## When to use it
 
@@ -16,8 +16,8 @@ Claude checks its own work.
 
 ## Trade-offs
 
-Strict means a missing security tool fails the build, so make sure your dev dependencies include
-them (see `clonk tools`). The Go and Rust tool installs are not pinned to exact versions; pin them
+A missing security tool only warns and does not fail the build, so make sure your dev
+dependencies include them (see `clonk doctor`). The Go and Rust tool installs are not pinned to exact versions; pin them
 once you decide which to trust. It assumes uv for Python and npm for Node.js. Pinned actions need
 updating by hand.
 
