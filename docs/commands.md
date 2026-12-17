@@ -11,7 +11,7 @@ Commands that ask questions need a terminal. Read-only commands work anywhere.
 | `clonk diff [path]`           | Your edits and pending template changes as unified diffs                      | no                        |
 | `clonk doctor [--json]`       | Health checks; exit code 1 on problems                                        | no                        |
 | `clonk upgrade [--dry-run]`   | Three-way update of installed files; asks about conflicts                     | yes (not for `--dry-run`) |
-| `clonk repair [--dry-run]`    | Rebuild lost or damaged install records from what is on disk                  | yes (not for `--dry-run`) |
+| `clonk repair [--dry-run]`    | Rebuild lost install records, or restore tracked files deleted from disk      | yes (not for `--dry-run`) |
 | `clonk backup`                | Snapshot everything clonk tracks into `.clonk/backups/`                       | no                        |
 | `clonk restore [id] [--list]` | Go back to a backup; the current state is backed up first                     | yes (not for `--list`)    |
 | `clonk delete`                | Remove what clonk installed; your edits and the backups stay                  | yes                       |
