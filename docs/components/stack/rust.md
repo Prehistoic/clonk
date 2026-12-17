@@ -21,7 +21,7 @@ In a Rust project. Without it Claude guesses which linter or test runner to use,
 
 ## Trade-offs
 
-clonk never installs the tools itself: run `clonk tools` to see which are missing and how to install them. The permission rules allow only the exact commands listed here, so a tool you swap in needs its own rule. The security tools are required in the strict profile, so a missing one blocks there and only warns elsewhere.
+clonk never installs the tools itself: run `clonk doctor` to see which are missing and how to install them. The permission rules allow only the exact commands listed here, so a tool you swap in needs its own rule. The security tools are required in the strict profile, so a missing one blocks there and only warns elsewhere.
 
 ## Requires
 

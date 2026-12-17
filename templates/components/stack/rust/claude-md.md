@@ -9,4 +9,4 @@ Run checks through the wrapper. A missing lint, format or test tool is skipped w
 - `.claude/hooks/run-tool.sh deps-audit`: `cargo audit`
 - `.claude/hooks/run-tool.sh secrets`: `betterleaks git . --config .betterleaks.toml`
 
-Run `clonk tools` to see which tools are installed here.
+Run `clonk doctor` to see which tools are installed here.

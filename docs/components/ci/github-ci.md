@@ -17,7 +17,7 @@ Claude checks its own work.
 ## Trade-offs
 
 Strict means a missing security tool fails the build, so make sure your dev dependencies include
-them (see `clonk tools`). The Go and Rust tool installs are not pinned to exact versions; pin them
+them (see `clonk doctor`). The Go and Rust tool installs are not pinned to exact versions; pin them
 once you decide which to trust. It assumes uv for Python and npm for Node.js. Pinned actions need
 updating by hand.
 

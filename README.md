@@ -48,9 +48,9 @@ If anything fails part-way, every change is rolled back.
 These commands only read; they work without a terminal and change nothing.
 
 ```sh
-clonk status        # preset, profile, stack, file health and a suggested next step
 clonk diff [path]   # your edits and pending template changes, as unified diffs
-clonk doctor        # health checks; exit code 1 on problems (--json for scripts)
+clonk doctor        # project summary, file health, checks, toolchain and a next step
+                    # exit code 1 on problems (--json for scripts)
 ```
 
 ## Upgrading a project

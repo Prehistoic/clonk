@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `clonk doctor` now covers what `clonk status` and `clonk tools` did: a project summary, file
+  health with the command that fixes each problem, the checks, the stack's toolchain (missing
+  tools are warnings with an install hint) and a next step. It takes `--stack` and a richer
+  `--json` report (`ok`, `version`, `project`, `files`, `checks`, `toolchain`, `next`).
+
+### Removed
+
+- `clonk status` and `clonk tools`; use `clonk doctor`.
+
 ## [1.0.1] - 2026-12-16
 
 ### Changed
