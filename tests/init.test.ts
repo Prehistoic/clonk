@@ -197,7 +197,7 @@ describe('runInit', () => {
     expect(await run(prompter)).toBe(0);
     const notes = prompter.shown('note').join('\n');
     expect(notes).toContain('command/review');
-    expect(notes).toContain('WHEN TO USE IT');
+    expect(notes).toContain('When to use');
   });
 });
 

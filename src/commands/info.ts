@@ -1,4 +1,5 @@
 import { type Catalog, loadCatalog } from '../core/catalog.js';
+import { defaultFormatter } from '../ui/format.js';
 import { renderCatalogListing, renderComponentText } from '../core/docs.js';
 
 export interface InfoIO {
@@ -17,16 +18,17 @@ export async function runInfo(
   options: { catalog?: Catalog; io?: InfoIO } = {},
 ): Promise<number> {
   const io = options.io ?? defaultIO;
+  const fmt = defaultFormatter();
   const catalog = options.catalog ?? (await loadCatalog());
 
   if (query === undefined) {
-    io.out(renderCatalogListing(catalog));
+    io.out(renderCatalogListing(catalog, fmt));
     return 0;
   }
 
   const component = catalog.find(query);
   if (component !== undefined) {
-    io.out(renderComponentText(component));
+    io.out(renderComponentText(component, fmt));
     return 0;
   }
 
