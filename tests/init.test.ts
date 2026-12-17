@@ -11,6 +11,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runInit } from '../src/commands/init.js';
+import type { Catalog, Kind } from '../src/core/catalog.js';
+import { loadCatalog } from '../src/core/catalog.js';
 import { loadProjectConfig } from '../src/core/config.js';
 import { loadManifest } from '../src/core/manifest.js';
 import { acceptInitial, CANCEL, FakePrompter } from './helpers/fake-prompter.js';
@@ -44,9 +46,9 @@ const gitRepo = (remote: string) => {
 const run = (prompter: FakePrompter) =>
   runInit({ projectRoot: root, prompter, clonkVersion: '0.3.0', width: 100 });
 
-/** preset, accept the preset's components, (host), confirm. */
 const SKIP = 'skip';
-const happy = (preset = 'default') => [preset, acceptInitial];
+/** The preset only: minimal and default ask no component questions. */
+const happy = (preset = 'default') => [preset];
 
 describe('runInit', () => {
   it('sets up a project end to end with the default preset', async () => {
@@ -54,7 +56,8 @@ describe('runInit', () => {
     writeFileSync(join(root, 'pyproject.toml'), '');
     const prompter = new FakePrompter([...happy(), acceptInitial, true]);
 
-    expect(await run(prompter)).toBe(0);
+    const code = await run(prompter);
+    expect(code).toBe(0);
     expect(prompter.remaining).toBe(0);
     expect(read('CLAUDE.md')).toContain('Working agreements');
     expect(read('CLAUDE.md')).toContain('Python toolchain');
@@ -186,40 +189,107 @@ describe('runInit', () => {
     expect(none.asked.some((q) => q.includes('collaboration'))).toBe(false);
   });
 
-  it('installs only what the user selected', async () => {
+  it('does not ask which components to install for minimal or default', async () => {
     gitRepo('git@github.com:acme/app.git');
-    const prompter = new FakePrompter(['custom', ['core/claude-md'], SKIP, acceptInitial, true]);
+    const prompter = new FakePrompter([...happy('minimal'), acceptInitial, true]);
     expect(await run(prompter)).toBe(0);
-    expect(existsSync(join(root, 'CLAUDE.md'))).toBe(true);
-    expect(existsSync(join(root, '.claude/settings.json'))).toBe(false);
-    expect(existsSync(join(root, '.claude/commands/review.md'))).toBe(false);
+    expect(prompter.asked.filter((q) => q.startsWith('multiselect'))).toEqual([]);
+    expect(existsSync(join(root, '.claude/settings.json'))).toBe(true);
+    expect(existsSync(join(root, '.claude/rules/commit-messages.md'))).toBe(false);
   });
 
-  it('pre-selects the components of the chosen preset', async () => {
+  it('asks one multiselect per group for custom, starting from the default set', async () => {
     gitRepo('git@github.com:acme/app.git');
-    let initial: string[] = [];
+    const offered: Record<string, string[]> = {};
+    const record = (name: string) => (o: { initial: string[]; choices: { value: string }[] }) => {
+      offered[name] = o.initial;
+      expect(o.choices.length).toBeGreaterThan(0);
+      return o.initial;
+    };
     const prompter = new FakePrompter([
-      'minimal',
-      (o: { initial: string[] }) => {
-        initial = o.initial;
-        return o.initial;
-      },
+      'custom',
+      record('extensions'),
+      record('automation'),
+      record('files'),
+      SKIP,
       acceptInitial,
       true,
     ]);
-    await run(prompter);
-    expect(initial).toContain('core/permissions');
-    expect(initial).toContain('command/review');
-    expect(initial).not.toContain('rule/conventional-commits');
+    expect(await run(prompter)).toBe(0);
+    expect(prompter.asked.filter((q) => q.startsWith('multiselect'))).toEqual([
+      'multiselect: Extensions: agents, commands and skills (a = all)',
+      'multiselect: Automation: hooks, rules and MCP servers (a = all)',
+      'multiselect: Project files: CI workflows and repository files (a = all)',
+    ]);
+    expect(offered['extensions']).toContain('command/review');
+    expect(offered['automation']).toContain('rule/conventional-commits');
+    expect(await loadProjectConfig(root)).toMatchObject({ config: { preset: 'custom' } });
+  });
+
+  it('installs only what the user selected in custom, and offers custom-only components', async () => {
+    gitRepo('git@github.com:acme/app.git');
+    let extensions: string[] = [];
+    let extensionInitial: string[] = [];
+    const prompter = new FakePrompter([
+      'custom',
+      (o: { choices: { value: string }[]; initial: string[] }) => {
+        extensions = o.choices.map((c) => c.value);
+        extensionInitial = o.initial;
+        return ['command/commit'];
+      },
+      [],
+      [],
+      SKIP,
+      acceptInitial,
+      true,
+    ]);
+    expect(await run(prompter)).toBe(0);
+    expect(extensions).toContain('command/scaffold');
+    expect(extensionInitial).not.toContain('command/scaffold');
+    expect(existsSync(join(root, 'CLAUDE.md'))).toBe(true);
+    expect(existsSync(join(root, '.claude/commands/commit.md'))).toBe(true);
+    expect(existsSync(join(root, '.claude/commands/review.md'))).toBe(false);
+    expect(existsSync(join(root, '.claude/rules'))).toBe(false);
+  });
+
+  it('skips a group question that has no members', async () => {
+    gitRepo('git@github.com:acme/app.git');
+    const catalog = await loadCatalog();
+    const trimmed = {
+      ...catalog,
+      components: catalog.components.filter(
+        (c) => c.kind !== 'mcp' && c.kind !== 'hook' && c.kind !== 'rule',
+      ),
+      byKind: (kind: Kind) =>
+        catalog.byKind(kind).filter((c) => !['mcp', 'hook', 'rule'].includes(c.kind)),
+      get: (id: string) => catalog.get(id),
+    } as Catalog;
+    const prompter = new FakePrompter([
+      'custom',
+      acceptInitial,
+      acceptInitial,
+      SKIP,
+      acceptInitial,
+      true,
+    ]);
+    await runInit({
+      projectRoot: root,
+      prompter,
+      clonkVersion: '0.3.0',
+      width: 100,
+      catalog: trimmed,
+    });
+    expect(prompter.asked.filter((q) => q.startsWith('multiselect'))).toHaveLength(2);
   });
 });
 
 describe('cancelling', () => {
   it.each([
     ['at the preset', [CANCEL]],
-    ['at the component list', ['default', CANCEL]],
-    ['at the review screen', ['default', acceptInitial, 'none', SKIP, CANCEL]],
-    ['by declining the review', ['default', acceptInitial, 'none', SKIP, false]],
+    ['at a custom component list', ['custom', CANCEL]],
+    ['at the stack question', ['default', 'none', CANCEL]],
+    ['at the review screen', ['default', 'none', SKIP, CANCEL]],
+    ['by declining the review', ['default', 'none', SKIP, false]],
   ])('%s writes nothing and exits 130', async (_name, answers) => {
     const prompter = new FakePrompter(answers);
     expect(await run(prompter)).toBe(130);

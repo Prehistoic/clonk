@@ -2,7 +2,6 @@ import { basename } from 'node:path';
 import {
   type Catalog,
   type Component,
-  KINDS,
   type Kind,
   loadCatalog,
   PRESETS,
@@ -24,26 +23,18 @@ export interface InitOptions {
   width?: number;
 }
 
-const KIND_TITLES: Record<Kind, string> = {
-  core: 'Core setup',
-  agent: 'Agents',
-  command: 'Slash commands',
-  skill: 'Skills',
-  hook: 'Hooks',
-  stack: 'Language toolchains',
-  rule: 'Rules',
-  mcp: 'MCP servers',
-  ci: 'CI workflows',
-  'repo-file': 'Repository files',
-  'scm-file': 'Collaboration files',
-  user: 'User-level setup',
-};
-
 const PRESET_BLURBS: Record<Preset, string> = {
   minimal: 'CLAUDE.md, permissions and gitignore only',
   default: 'the essentials plus everyday commands and rules',
   custom: 'start from the default set and pick any component',
 };
+
+/** The questions `custom` asks, in order; a group without members is skipped. */
+const CUSTOM_GROUPS: { title: string; kinds: Kind[] }[] = [
+  { title: 'Extensions: agents, commands and skills', kinds: ['agent', 'command', 'skill'] },
+  { title: 'Automation: hooks, rules and MCP servers', kinds: ['hook', 'rule', 'mcp'] },
+  { title: 'Project files: CI workflows and repository files', kinds: ['ci', 'repo-file'] },
+];
 
 const SKIP_STACK = 'skip';
 
@@ -112,30 +103,33 @@ export async function runInit(options: InitOptions): Promise<number> {
     choices: PRESETS.map((p) => ({
       value: p,
       label: p,
-      hint: `${componentsForPreset(catalog, p).length} components: ${PRESET_BLURBS[p]}`,
+      hint:
+        p === 'custom'
+          ? PRESET_BLURBS[p]
+          : `${componentsForPreset(catalog, p).length} components: ${PRESET_BLURBS[p]}`,
     })),
     initial: 'default',
   });
   if (preset === CANCEL) return cancel();
 
-  const groups: Record<string, Choice<string>[]> = {};
-  for (const kind of KINDS.filter((k) => k !== 'stack' && k !== 'user' && k !== 'scm-file')) {
-    const members = catalog.byKind(kind);
-    if (members.length > 0) {
-      groups[KIND_TITLES[kind]] = members.map((c) => ({
-        value: c.id,
-        label: c.id,
-        hint: c.summary,
-      }));
+  const chosen = componentsForPreset(catalog, preset === 'custom' ? 'default' : preset);
+  if (preset === 'custom') {
+    // Custom starts from the default set; each group question replaces that group's members.
+    const grouped = new Set<Kind>(CUSTOM_GROUPS.flatMap((g) => g.kinds));
+    const selected = chosen.filter((c) => !grouped.has(c.kind));
+    for (const group of CUSTOM_GROUPS) {
+      const members = group.kinds.flatMap((kind) => catalog.byKind(kind));
+      if (members.length === 0) continue;
+      const answer = await prompter.multiselect({
+        message: `${group.title} (a = all)`,
+        choices: members.map((c) => ({ value: c.id, label: c.id, hint: c.summary })),
+        initial: chosen.filter((c) => members.includes(c)).map((c) => c.id),
+      });
+      if (answer === CANCEL) return cancel();
+      selected.push(...answer.flatMap((id) => catalog.get(id) ?? []));
     }
+    chosen.splice(0, chosen.length, ...selected);
   }
-  const chosenIds = await prompter.groupMultiselect({
-    message: 'What should be installed?',
-    groups,
-    initial: componentsForPreset(catalog, preset).map((c) => c.id),
-  });
-  if (chosenIds === CANCEL) return cancel();
-  const chosen = chosenIds.flatMap((id) => catalog.get(id) ?? []);
 
   let scm: ScmHost;
   if (detection.scm !== null) {

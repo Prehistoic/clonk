@@ -111,10 +111,13 @@ describe('clonk user init', () => {
     const project = mkdtempSync(join(tmpdir(), 'clonk-proj-'));
     let offered: string[] = [];
     const prompter = new FakePrompter([
-      'minimal',
-      false,
-      (o: { groups: Record<string, { value: string }[]> }) => {
-        offered = Object.values(o.groups).flatMap((g) => g.map((c) => c.value));
+      'custom',
+      (o: { choices: { value: string }[] }) => {
+        offered = o.choices.map((c) => c.value);
+        return o.choices.map((c) => c.value);
+      },
+      (o: { choices: { value: string }[] }) => {
+        offered.push(...o.choices.map((c) => c.value));
         return CANCEL;
       },
     ]);
