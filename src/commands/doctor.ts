@@ -2,9 +2,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Catalog, loadCatalog } from '../core/catalog.js';
 import { type ProjectState, inspectProject } from '../core/state.js';
-import type { ProjectConfig } from '../core/config.js';
+import { loadProjectConfig } from '../core/config.js';
+import { detectProject } from '../core/detect.js';
 import {
   type Exec,
+  type ToolStatus,
   SECURITY_ROLES,
   checkTool,
   defaultExec,
@@ -157,48 +159,81 @@ function stateChecks(root: string, state: ProjectState, scope: Scope): Check[] {
   return checks;
 }
 
-async function toolChecks(root: string, config: ProjectConfig, exec: Exec): Promise<Check[]> {
-  if (config.stack === null || !isKnownStack(config.stack)) return [];
-  const toolchain = await loadToolchain(config.stack);
-  const checks: Check[] = [];
+export interface ToolRow {
+  id: string;
+  role: string;
+  state: ToolStatus['state'];
+  version: string | null;
+  minVersion: string | null;
+  required: boolean;
+  level: CheckLevel;
+  /** How to get the tool, or null when it is fine. */
+  fix: string | null;
+}
+
+export interface ToolchainReport {
+  stack: string;
+  tools: ToolRow[];
+}
+
+/** The stack to report on: the option, else the project's config, else what is detected. */
+async function resolveStack(root: string, option: string | undefined): Promise<string | null> {
+  if (option !== undefined) return option;
+  const config = await loadProjectConfig(root);
+  if (config.status === 'ok' && config.config.stack !== null) return config.config.stack;
+  return (await detectProject(root)).stacks[0] ?? null;
+}
+
+async function toolchainReport(
+  root: string,
+  stack: string,
+  strict: boolean,
+  exec: Exec,
+): Promise<ToolchainReport> {
+  const toolchain = await loadToolchain(stack);
+  const tools: ToolRow[] = [];
   for (const tool of toolchain.tools) {
     const status = await checkTool(tool, root, exec);
-    if (status.state === 'ok') {
-      checks.push({
-        id: tool.id,
-        level: 'ok',
-        title: `${tool.id} (${tool.role}) is installed`,
-        detail: `ran \`${tool.check.join(' ')}\``,
-        fix: null,
-      });
-      continue;
-    }
-    const strictSecurity = config.profile === 'strict' && SECURITY_ROLES.includes(tool.role);
-    const problem =
-      status.state === 'outdated'
-        ? `${tool.id} ${status.version} is older than the required ${status.minVersion}`
-        : `${tool.id} (${tool.role}) is not installed`;
-    checks.push({
+    const ok = status.state === 'ok';
+    // A missing tool is a warning; only the strict profile makes a missing security tool fail.
+    const level: CheckLevel = ok
+      ? 'ok'
+      : strict && SECURITY_ROLES.includes(tool.role)
+        ? 'fail'
+        : 'warn';
+    tools.push({
       id: tool.id,
-      level: strictSecurity ? 'fail' : 'warn',
-      title: problem,
-      detail: `ran \`${tool.check.join(' ')}\``,
-      fix: `Install: ${tool.install}`,
+      role: tool.role,
+      state: status.state,
+      version: status.state === 'missing' ? null : status.version,
+      minVersion: tool.minVersion,
+      required: tool.required,
+      level,
+      fix: ok ? null : tool.install,
     });
   }
-  return checks;
+  return { stack, tools };
+}
+
+export interface Report {
+  ok: boolean;
+  checks: Check[];
+  toolchain: ToolchainReport | null;
 }
 
 /** Runs every health check without changing anything. */
-export async function collectChecks(
+export async function collectReport(
   root: string,
   catalog: Catalog,
-  exec: Exec = defaultExec,
-  scope: Scope = 'project',
-): Promise<Check[]> {
+  options: { exec?: Exec; scope?: Scope; stack?: string } = {},
+): Promise<Report> {
+  const exec = options.exec ?? defaultExec;
+  const scope = options.scope ?? 'project';
   const result = await inspectProject(root, catalog);
+  let checks: Check[];
+  let strict = false;
   if (result.status === 'not-initialised') {
-    return [
+    checks = [
       {
         id: 'manifest',
         level: 'fail',
@@ -207,9 +242,8 @@ export async function collectChecks(
         fix: scope === 'user' ? 'Run `clonk user init`.' : 'Run `clonk init`.',
       },
     ];
-  }
-  if (result.status === 'broken') {
-    return [
+  } else if (result.status === 'broken') {
+    checks = [
       {
         id: 'manifest',
         level: 'fail',
@@ -218,16 +252,32 @@ export async function collectChecks(
         fix: 'Run `clonk repair` to rebuild it (the previous copy is in .clonk/backups/manifest.previous.json).',
       },
     ];
+  } else {
+    checks = stateChecks(root, result.state, scope);
+    strict = result.state.config?.profile === 'strict';
   }
-  const checks = stateChecks(root, result.state, scope);
-  if (result.state.config !== null)
-    checks.push(...(await toolChecks(root, result.state.config, exec)));
-  return checks;
+  const stack = scope === 'project' ? await resolveStack(root, options.stack) : null;
+  const toolchain =
+    stack !== null && isKnownStack(stack) ? await toolchainReport(root, stack, strict, exec) : null;
+  const ok = ![...checks, ...(toolchain?.tools ?? [])].some((c) => c.level === 'fail');
+  return { ok, checks, toolchain };
 }
 
 const MARK: Record<CheckLevel, string> = { ok: 'ok  ', warn: 'warn', fail: 'FAIL' };
 
-/** Implements `clonk doctor [--json]`. Exit code 1 if any check fails. */
+function toolLine(tool: ToolRow): string {
+  const name = `${tool.role.padEnd(10)} ${tool.id}`;
+  if (tool.state === 'ok') return `${name}${tool.version === null ? '' : ` ${tool.version}`}`;
+  if (tool.state === 'outdated') {
+    return `${name} ${String(tool.version)} (need ${String(tool.minVersion)} or newer)`;
+  }
+  return `${name} is not installed${tool.required ? '' : ' (optional)'}`;
+}
+
+/**
+ * Implements `clonk doctor [--json] [--stack name]`. Exit code 1 if any check fails; a missing
+ * tool only warns, except for a security tool under the strict profile.
+ */
 export async function runDoctor(
   projectRoot: string,
   options: {
@@ -236,26 +286,38 @@ export async function runDoctor(
     io?: CommandIO;
     exec?: Exec;
     scope?: Scope;
+    stack?: string;
   } = {},
 ): Promise<number> {
   const io = options.io ?? defaultIO;
-  const checks = await collectChecks(
-    projectRoot,
-    options.catalog ?? (await loadCatalog()),
-    options.exec,
-    options.scope,
-  );
-  const failed = checks.filter((c) => c.level === 'fail').length;
-  const warned = checks.filter((c) => c.level === 'warn').length;
+  if (options.stack !== undefined && !isKnownStack(options.stack)) {
+    io.err(`clonk: unknown stack '${options.stack}'. Known stacks: python, typescript, go, rust.`);
+    return 1;
+  }
+  const report = await collectReport(projectRoot, options.catalog ?? (await loadCatalog()), {
+    ...(options.exec === undefined ? {} : { exec: options.exec }),
+    ...(options.scope === undefined ? {} : { scope: options.scope }),
+    ...(options.stack === undefined ? {} : { stack: options.stack }),
+  });
+  const all = [...report.checks, ...(report.toolchain?.tools ?? [])];
+  const failed = all.filter((c) => c.level === 'fail').length;
+  const warned = all.filter((c) => c.level === 'warn').length;
 
   if (options.json === true) {
-    io.out(JSON.stringify({ ok: failed === 0, checks }, null, 2));
+    io.out(JSON.stringify(report, null, 2));
   } else {
-    io.out(
-      checks
-        .map((c) => `${MARK[c.level]}  ${c.title}${c.fix === null ? '' : `\n      ${c.fix}`}`)
-        .join('\n'),
+    const lines = report.checks.map(
+      (c) => `${MARK[c.level]}  ${c.title}${c.fix === null ? '' : `\n      ${c.fix}`}`,
     );
+    if (report.toolchain !== null) {
+      lines.push('', `Toolchain for ${report.toolchain.stack}:`);
+      for (const tool of report.toolchain.tools) {
+        lines.push(
+          `${MARK[tool.level]}  ${toolLine(tool)}${tool.fix === null ? '' : `\n      Install: ${tool.fix}`}`,
+        );
+      }
+    }
+    io.out(lines.join('\n'));
     io.out(
       failed > 0
         ? `\n${String(failed)} problem(s), ${String(warned)} warning(s).`
