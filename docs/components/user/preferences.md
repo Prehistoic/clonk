@@ -18,7 +18,9 @@ them.
 Everything in CLAUDE.md is read in every session of every project, so the section is short.
 Project CLAUDE.md files can add to it. Edit the text after installing if a preference does not
 suit you; clonk shows the difference before replacing an edit on upgrade. The no-attribution line
-is a preference, so remove it if you want attribution.
+is a preference, so remove it if you want attribution. That line only asks Claude to leave
+attribution out; the reliable mechanism is the `user/attribution` setting, which stops Claude Code
+adding it. The line stays valid on its own if you do not install that component.
 
 ## Requires
 

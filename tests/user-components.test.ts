@@ -54,3 +54,23 @@ describe('user/privacy', () => {
     expect(settings()).toEqual({ model: 'opus' });
   });
 });
+
+describe('user/attribution', () => {
+  it('sets empty commit and pr attribution in a fresh settings.json', async () => {
+    expect(await install(['user/attribution'])).toBe(0);
+    expect(settings()['attribution']).toEqual({ commit: '', pr: '' });
+  });
+
+  it('keeps an existing attribution.commit', async () => {
+    seed({ attribution: { commit: 'x' } });
+    expect(await install(['user/attribution'])).toBe(0);
+    expect(settings()['attribution']).toEqual({ commit: 'x', pr: '' });
+  });
+
+  it('can be reverted from the backup', async () => {
+    await install(['user/attribution']);
+    const [backup] = (await listBackups(root)).backups;
+    await restoreBackup(root, backup!.id, { clonkVersion: '1.1.0' });
+    expect(existsSync(join(root, 'settings.json'))).toBe(false);
+  });
+});
