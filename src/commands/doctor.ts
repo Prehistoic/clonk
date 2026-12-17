@@ -15,9 +15,14 @@ import { type CommandIO, defaultIO } from './io.js';
 
 export type CheckLevel = 'ok' | 'warn' | 'fail';
 export interface Check {
-  name: string;
+  id: string;
   level: CheckLevel;
-  message: string;
+  /** One line: what is the case. */
+  title: string;
+  /** What was looked at. */
+  detail: string;
+  /** What to do about it, or null when nothing is needed. */
+  fix: string | null;
 }
 
 export type Scope = 'project' | 'user';
@@ -35,37 +40,76 @@ function normalizeIgnore(line: string): string | null {
 
 function stateChecks(root: string, state: ProjectState, scope: Scope): Check[] {
   const checks: Check[] = [];
-  const add = (name: string, level: CheckLevel, message: string) =>
-    checks.push({ name, level, message });
+  const add = (
+    id: string,
+    level: CheckLevel,
+    title: string,
+    detail: string,
+    fix: string | null = null,
+  ) => checks.push({ id, level, title, detail, fix });
 
-  add('manifest', 'ok', `${String(state.files.length)} files tracked`);
-  if (state.configProblem === null) add('config', 'ok', '.clonk/config.json is valid');
-  else add('config', 'fail', state.configProblem);
+  add('manifest', 'ok', `${String(state.files.length)} files tracked`, 'read .clonk/manifest.json');
+  if (state.configProblem === null) {
+    add('config', 'ok', '.clonk/config.json is valid', 'read .clonk/config.json');
+  } else {
+    add(
+      'config',
+      'fail',
+      state.configProblem,
+      'read .clonk/config.json',
+      'Fix or restore .clonk/config.json (a backup is in .clonk/backups).',
+    );
+  }
 
   for (const file of state.files) {
-    for (const problem of file.problems) add(file.path, 'fail', `${file.path} ${problem}`);
-    if (file.health === 'missing') {
-      add(file.path, 'fail', `${file.path} is missing (or clonk's part of it was removed)`);
-    } else if (file.health === 'conflicted') {
-      add(file.path, 'warn', `${file.path} was changed by you and by the templates`);
-    } else if (file.health === 'outdated') {
-      add(file.path, 'warn', `${file.path} has a newer template available`);
+    for (const problem of file.problems) {
+      add(file.path, 'fail', `${file.path} ${problem}`, `inspected ${file.path}`);
     }
-    // 'modified' is the user's right and is reported by `clonk diff`, not as a problem.
+    if (file.health === 'missing') {
+      add(
+        file.path,
+        'fail',
+        `${file.path} is missing (or clonk's part of it was removed)`,
+        `compared ${file.path} with the install records`,
+        'Run `clonk repair` to restore it.',
+      );
+    } else if (file.health === 'conflicted') {
+      add(
+        file.path,
+        'warn',
+        `${file.path} was changed by you and by the templates`,
+        `compared ${file.path} with the install records and the current templates`,
+        'Run `clonk upgrade` to merge the template changes with yours.',
+      );
+    } else if (file.health === 'outdated') {
+      add(
+        file.path,
+        'warn',
+        `${file.path} has a newer template available`,
+        `compared ${file.path} with the current templates`,
+        'Run `clonk upgrade` to bring it up to date.',
+      );
+    }
+    // 'modified' is the user's right, so it is not reported as a problem.
   }
   if (state.unknownComponents.length > 0) {
     add(
       'components',
       'warn',
       `installed components this clonk no longer ships: ${state.unknownComponents.join(', ')}`,
+      'compared the install records with the components this clonk ships',
+      'Update clonk, or run `clonk delete` to remove what it installed.',
     );
   }
 
   if (scope === 'project') {
+    const inGit = existsSync(join(root, '.git'));
     add(
       'git',
-      existsSync(join(root, '.git')) ? 'ok' : 'warn',
-      existsSync(join(root, '.git')) ? 'inside a git repository' : 'not a git repository',
+      inGit ? 'ok' : 'warn',
+      inGit ? 'inside a git repository' : 'not a git repository',
+      'looked for .git',
+      inGit ? null : 'Run `git init` so that changes can be reviewed and undone.',
     );
 
     const gitignorePath = join(root, '.gitignore');
@@ -77,8 +121,17 @@ function stateChecks(root: string, state: ProjectState, scope: Scope): Check[] {
         .filter((l): l is string => l !== null),
     );
     const unignored = SENSITIVE_IGNORES.filter((pattern) => !lines.has(pattern));
-    if (unignored.length === 0) add('gitignore', 'ok', 'secret files are git-ignored');
-    else add('gitignore', 'warn', `.gitignore does not list: ${unignored.join(', ')}`);
+    if (unignored.length === 0) {
+      add('gitignore', 'ok', 'secret files are git-ignored', 'read .gitignore');
+    } else {
+      add(
+        'gitignore',
+        'warn',
+        `.gitignore does not list: ${unignored.join(', ')}`,
+        'read .gitignore',
+        `Add ${unignored.join(', ')} to .gitignore so that secrets are not committed.`,
+      );
+    }
   }
 
   const claudeMd = join(root, 'CLAUDE.md');
@@ -88,9 +141,18 @@ function stateChecks(root: string, state: ProjectState, scope: Scope): Check[] {
       add(
         'CLAUDE.md',
         'warn',
-        `CLAUDE.md has ${String(count)} lines; keep it under ${String(CLAUDE_MD_MAX_LINES)} and move detail into skills or rules`,
+        `CLAUDE.md has ${String(count)} lines (the limit is ${String(CLAUDE_MD_MAX_LINES)})`,
+        'counted the lines of CLAUDE.md',
+        'Move detail into skills or rules so that it stays short.',
       );
-    } else add('CLAUDE.md', 'ok', `CLAUDE.md is ${String(count)} lines`);
+    } else {
+      add(
+        'CLAUDE.md',
+        'ok',
+        `CLAUDE.md is ${String(count)} lines`,
+        'counted the lines of CLAUDE.md',
+      );
+    }
   }
   return checks;
 }
@@ -103,9 +165,11 @@ async function toolChecks(root: string, config: ProjectConfig, exec: Exec): Prom
     const status = await checkTool(tool, root, exec);
     if (status.state === 'ok') {
       checks.push({
-        name: tool.id,
+        id: tool.id,
         level: 'ok',
-        message: `${tool.id} (${tool.role}) is installed`,
+        title: `${tool.id} (${tool.role}) is installed`,
+        detail: `ran \`${tool.check.join(' ')}\``,
+        fix: null,
       });
       continue;
     }
@@ -115,9 +179,11 @@ async function toolChecks(root: string, config: ProjectConfig, exec: Exec): Prom
         ? `${tool.id} ${status.version} is older than the required ${status.minVersion}`
         : `${tool.id} (${tool.role}) is not installed`;
     checks.push({
-      name: tool.id,
+      id: tool.id,
       level: strictSecurity ? 'fail' : 'warn',
-      message: `${problem}. Install: ${tool.install}`,
+      title: problem,
+      detail: `ran \`${tool.check.join(' ')}\``,
+      fix: `Install: ${tool.install}`,
     });
   }
   return checks;
@@ -134,21 +200,22 @@ export async function collectChecks(
   if (result.status === 'not-initialised') {
     return [
       {
-        name: 'manifest',
+        id: 'manifest',
         level: 'fail',
-        message:
-          scope === 'user'
-            ? 'no clonk setup here; run `clonk user init`'
-            : 'no clonk setup here; run `clonk init`',
+        title: 'no clonk setup here',
+        detail: 'looked for .clonk/manifest.json',
+        fix: scope === 'user' ? 'Run `clonk user init`.' : 'Run `clonk init`.',
       },
     ];
   }
   if (result.status === 'broken') {
     return [
       {
-        name: 'manifest',
+        id: 'manifest',
         level: 'fail',
-        message: `.clonk/manifest.json cannot be used: ${result.reason}. Run \`clonk repair\` to rebuild it (the previous copy is in .clonk/backups/manifest.previous.json).`,
+        title: `.clonk/manifest.json cannot be used: ${result.reason}`,
+        detail: 'read .clonk/manifest.json',
+        fix: 'Run `clonk repair` to rebuild it (the previous copy is in .clonk/backups/manifest.previous.json).',
       },
     ];
   }
@@ -184,7 +251,11 @@ export async function runDoctor(
   if (options.json === true) {
     io.out(JSON.stringify({ ok: failed === 0, checks }, null, 2));
   } else {
-    io.out(checks.map((c) => `${MARK[c.level]}  ${c.message}`).join('\n'));
+    io.out(
+      checks
+        .map((c) => `${MARK[c.level]}  ${c.title}${c.fix === null ? '' : `\n      ${c.fix}`}`)
+        .join('\n'),
+    );
     io.out(
       failed > 0
         ? `\n${String(failed)} problem(s), ${String(warned)} warning(s).`

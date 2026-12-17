@@ -192,9 +192,7 @@ describe('runTools and doctor', () => {
   it('doctor warns about missing tools with the install command', async () => {
     const catalog = await installWith('standard');
     expect(await runDoctor(root, { catalog, io, exec: onlyInstalled('ruff') })).toBe(0);
-    expect(out.join('\n')).toMatch(
-      /warn\s+bandit \(sast\) is not installed\. Install: uv add --dev bandit/,
-    );
+    expect(out.join('\n')).toMatch(/warn\s+bandit \(sast\) is not installed\s+Install: uv add --dev bandit/);
   });
 
   it('doctor fails in strict profile when a security tool is missing, not for a missing linter', async () => {
