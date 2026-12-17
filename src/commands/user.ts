@@ -29,6 +29,14 @@ export function userComponents(catalog: Catalog): Component[] {
   return catalog.byKind('user');
 }
 
+/**
+ * What `clonk user init` ticks by default: everything except components that need a command
+ * clonk does not install, so nothing is switched on that would fail on a machine without it.
+ */
+export function preselectedUserComponents(catalog: Catalog): Component[] {
+  return userComponents(catalog).filter((c) => c.requiredCommands.length === 0);
+}
+
 /** `clonk user init`: install user-level settings, preferences and status line. */
 export async function runUserInit(options: {
   root: string;
@@ -60,7 +68,7 @@ export async function runUserInit(options: {
     groups: {
       'User-level setup': available.map((c) => ({ value: c.id, label: c.id, hint: c.summary })),
     },
-    initial: available.map((c) => c.id),
+    initial: preselectedUserComponents(catalog).map((c) => c.id),
   });
   if (picked === CANCEL) return cancel();
   const chosen = picked.flatMap((id) => catalog.get(id) ?? []);

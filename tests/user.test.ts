@@ -16,7 +16,15 @@ beforeEach(async () => {
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-const ALL = ['user/permissions', 'user/preferences', 'user/statusline'];
+const ALL = [
+  'user/attribution',
+  'user/permissions',
+  'user/preferences',
+  'user/privacy',
+  'user/rtk',
+  'user/statusline',
+  'user/voice',
+];
 const run = (prompter: FakePrompter) =>
   runUserInit({ root, prompter, clonkVersion: '0.7.0', catalog });
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
@@ -67,6 +75,21 @@ describe('clonk user init', () => {
     writeFileSync(join(root, 'statusline.sh'), '#!/bin/sh\necho mine\n');
     expect(await run(new FakePrompter([ALL, 'keep', true]))).toBe(0);
     expect(read('statusline.sh')).toContain('echo mine');
+  });
+
+  it('offers every user component but does not preselect rtk', async () => {
+    let offered: string[] = [];
+    let initial: string[] = [];
+    const prompter = new FakePrompter([
+      (o: { groups: Record<string, { value: string }[]>; initial: string[] }) => {
+        offered = Object.values(o.groups).flatMap((g) => g.map((c) => c.value));
+        initial = o.initial;
+        return CANCEL;
+      },
+    ]);
+    expect(await run(prompter)).toBe(130);
+    expect(offered.sort()).toEqual(ALL);
+    expect(initial.sort()).toEqual(ALL.filter((id) => id !== 'user/rtk'));
   });
 
   it('installs only what was picked', async () => {
