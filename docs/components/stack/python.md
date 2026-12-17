@@ -38,7 +38,7 @@ clonk never installs the tools itself: run `clonk doctor` to see which are missi
 
 - minimal: not included
 - default: not included
-- full: not included
+- custom: not included
 
 ## What it changes in your project
 

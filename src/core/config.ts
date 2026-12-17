@@ -49,7 +49,7 @@ export async function loadProjectConfig(projectRoot: string): Promise<ConfigLoad
   if (schemaVersion !== CONFIG_SCHEMA_VERSION) {
     return { status: 'corrupt', reason: `unsupported schema version ${String(schemaVersion)}` };
   }
-  if (typeof preset !== 'string' || !['minimal', 'default', 'full'].includes(preset)) {
+  if (typeof preset !== 'string' || !['minimal', 'default', 'custom'].includes(preset)) {
     return { status: 'corrupt', reason: 'invalid preset' };
   }
   if (typeof scm !== 'string' || !(SCM_HOSTS as readonly string[]).includes(scm)) {

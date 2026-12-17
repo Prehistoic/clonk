@@ -32,7 +32,7 @@ Nothing beyond Claude Code itself.
 
 - minimal: included
 - default: included
-- full: included
+- custom: included
 
 ## What it changes in your project
 

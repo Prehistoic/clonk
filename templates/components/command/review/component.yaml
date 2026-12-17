@@ -16,4 +16,4 @@ requires:
 presets:
   - minimal
   - default
-  - full
+  - custom

@@ -34,7 +34,7 @@ mentions a secret file name, such as `grep -r .env docs/`, is blocked too.
 
 - minimal: not included
 - default: included
-- full: included
+- custom: included
 
 ## What it changes in your project
 

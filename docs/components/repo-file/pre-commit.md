@@ -28,7 +28,7 @@ hook/run-tool wrapper. A missing security tool only warns.
 
 - minimal: not included
 - default: not included
-- full: included
+- custom: included
 
 ## What it changes in your project
 

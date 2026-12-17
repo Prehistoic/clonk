@@ -15,7 +15,7 @@ tradeoffs: |
 presets:
   - minimal
   - default
-  - full
+  - custom
 gitignore:
   - .claude/settings.local.json
   - .claude/learnings/

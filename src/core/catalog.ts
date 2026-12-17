@@ -21,7 +21,7 @@ export const KINDS = [
 ] as const;
 export type Kind = (typeof KINDS)[number];
 
-export const PRESETS = ['minimal', 'default', 'full'] as const;
+export const PRESETS = ['minimal', 'default', 'custom'] as const;
 export type Preset = (typeof PRESETS)[number];
 
 export interface ComponentFile {

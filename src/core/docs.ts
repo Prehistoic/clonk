@@ -86,7 +86,7 @@ export function renderIndexMarkdown(catalog: Catalog): string {
     lines.push(
       `## ${KIND_TITLES[kind]}`,
       '',
-      '| Component | Summary | minimal | default | full |',
+      '| Component | Summary | minimal | default | custom |',
       '|---|---|---|---|---|',
     );
     for (const c of components) {

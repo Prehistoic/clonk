@@ -10,4 +10,4 @@ tradeoffs: |
   It is guidance, not automation: Claude still writes the files and you review them. It assumes the
   tools in `.clonk/` and the toolchain table, so it is most useful with a stack component installed.
 presets:
-  - full
+  - custom

@@ -30,7 +30,7 @@ commit goes ahead; CI is where a missing tool should fail.
 
 - minimal: not included
 - default: not included
-- full: included
+- custom: included
 
 ## What it changes in your project
 

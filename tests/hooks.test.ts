@@ -172,7 +172,7 @@ describe('hook components', () => {
     expect(components).toHaveLength(3);
     await applyInstall(dir, await planInstall(dir, components), {
       clonkVersion: '0.6.0',
-      config: { schemaVersion: 1, preset: 'full', scm: 'none', stack: null },
+      config: { schemaVersion: 1, preset: 'custom', scm: 'none', stack: null },
     });
     const settings = JSON.parse(readFileSync(join(dir, '.claude', 'settings.json'), 'utf8')) as {
       hooks: { PreToolUse: { matcher: string; hooks: { command: string }[] }[] };

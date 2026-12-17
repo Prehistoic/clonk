@@ -30,7 +30,7 @@ kept and this one is not applied.
 
 - minimal: not included
 - default: included
-- full: included
+- custom: included
 
 ## What it changes in your project
 

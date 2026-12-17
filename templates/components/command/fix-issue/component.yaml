@@ -10,4 +10,4 @@ tradeoffs: |
 requires:
   - gh or glab
 presets:
-  - full
+  - custom

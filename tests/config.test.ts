@@ -29,7 +29,7 @@ describe('project config', () => {
   it('loads a config without a profile and writes none', async () => {
     const config = {
       schemaVersion: 1 as const,
-      preset: 'full' as const,
+      preset: 'custom' as const,
       scm: 'none' as const,
       stack: null,
     };

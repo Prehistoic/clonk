@@ -34,6 +34,20 @@ export function createClackPrompter(): Prompter {
       return p.isCancel(result) ? CANCEL : (result as T);
     },
 
+    async multiselect<T extends string>(options: {
+      message: string;
+      choices: Choice<T>[];
+      initial: T[];
+    }): Promise<T[] | Cancel> {
+      const result = await p.multiselect<string>({
+        message: options.message,
+        options: options.choices.map(toOption),
+        initialValues: options.initial,
+        required: false,
+      });
+      return p.isCancel(result) ? CANCEL : (result as T[]);
+    },
+
     async groupMultiselect<T extends string>(options: {
       message: string;
       groups: Record<string, Choice<T>[]>;

@@ -8,4 +8,4 @@ tradeoffs: |
   It only reads and writes under `.claude/learnings/`. It does not commit or push.
 presets:
   - default
-  - full
+  - custom

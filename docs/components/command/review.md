@@ -28,7 +28,7 @@ plus file reading and searching, and cannot edit files or run your code.
 
 - minimal: included
 - default: included
-- full: included
+- custom: included
 
 ## What it changes in your project
 

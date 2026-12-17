@@ -14,4 +14,4 @@ requires:
   - hook/run-tool
   - a stack toolchain (stack/<name>)
 presets:
-  - full
+  - custom

@@ -28,7 +28,7 @@ settings.json, yours is kept and this one is not applied.
 
 - minimal: not included
 - default: not included
-- full: not included
+- custom: not included
 
 ## What it changes in your project
 

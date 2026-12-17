@@ -24,7 +24,7 @@ on the `repo-scaffolding` skill being installed.
 
 - minimal: not included
 - default: not included
-- full: included
+- custom: included
 
 ## What it changes in your project
 

@@ -9,4 +9,4 @@ tradeoffs: |
   It spends tokens exploring before it writes anything. For a one-line fix it is overkill.
 presets:
   - default
-  - full
+  - custom

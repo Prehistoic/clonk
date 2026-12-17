@@ -18,7 +18,7 @@ tradeoffs: |
 presets:
   - minimal
   - default
-  - full
+  - custom
 merge:
   .claude/settings.json:
     $schema: https://json.schemastore.org/claude-code-settings.json
