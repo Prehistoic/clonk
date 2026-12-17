@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runInfo } from '../src/commands/info.js';
 import { loadCatalog } from '../src/core/catalog.js';
+import { createFormatter } from '../src/ui/format.js';
 import {
   generateDocs,
   renderCatalogListing,
@@ -40,14 +41,60 @@ describe('rendering', () => {
     }
     expect(markdown).toContain('.claude/commands/review.md (created)');
     const text = renderComponentText(component);
-    expect(text).toContain('WHAT IT DOES');
-    expect(text).toContain('INCLUDED IN PRESETS: minimal, default, full');
+    expect(text).toContain('What it does');
+    expect(text).toContain('Presets');
+    expect(text).toContain('[ok] minimal');
+    expect(text).toContain('.claude/commands/review.md (created)');
   });
 
   it('is deterministic', async () => {
     const catalog = await loadCatalog();
     expect([...generateDocs(catalog)]).toEqual([...generateDocs(catalog)]);
     expect(renderCatalogListing(catalog)).toBe(renderCatalogListing(catalog));
+  });
+});
+
+// eslint-disable-next-line no-control-regex
+const ANSI_CODES = /\u001b\[[0-9;]*m/g;
+
+describe('terminal rendering', () => {
+  // eslint-disable-next-line no-control-regex
+  const ansi = /\u001b\[/;
+  const colored = createFormatter({ color: true, width: 60, unicode: true });
+
+  it('is plain by default and contains every id and summary', async () => {
+    const catalog = await loadCatalog();
+    const listing = renderCatalogListing(catalog);
+    expect(listing).not.toMatch(ansi);
+    for (const c of catalog.components) {
+      expect(listing).toContain(c.id);
+      expect(listing.replace(/\s+/g, ' ')).toContain(c.summary);
+      const text = renderComponentText(c);
+      expect(text).not.toMatch(ansi);
+      expect(text).toContain(c.id);
+      expect(text.replace(/\s+/g, ' ')).toContain(c.summary);
+    }
+  });
+
+  it('wraps to the formatter width', async () => {
+    const catalog = await loadCatalog();
+    const narrow = createFormatter({ color: false, width: 60, unicode: false });
+    for (const line of renderCatalogListing(catalog, narrow).split('\n')) {
+      expect(line.length).toBeLessThanOrEqual(60);
+    }
+  });
+
+  it('colours output with a colour formatter and keeps every id', async () => {
+    const catalog = await loadCatalog();
+    const listing = renderCatalogListing(catalog, colored);
+    expect(listing).toMatch(ansi);
+    const bare = listing.replace(ANSI_CODES, '');
+    for (const c of catalog.components) expect(bare).toContain(c.id);
+    const component = catalog.find('command/review');
+    if (component === undefined) throw new Error('command/review missing');
+    const text = renderComponentText(component, colored);
+    expect(text).toMatch(ansi);
+    expect(text).toContain('✓');
   });
 });
 
@@ -69,7 +116,7 @@ describe('runInfo', () => {
   it('lists every component with no argument', async () => {
     const { out, io } = capture();
     expect(await runInfo(undefined, { io })).toBe(0);
-    expect(out.join('\n')).toContain('command/review');
+    expect(out.join('\n').replace(ANSI_CODES, '')).toContain('command/review');
     expect(out.join('\n')).toContain('rule/conventional-commits');
   });
 
@@ -77,7 +124,7 @@ describe('runInfo', () => {
     for (const query of ['command/review', 'review']) {
       const { out, io } = capture();
       expect(await runInfo(query, { io })).toBe(0);
-      expect(out.join('\n')).toContain('WHEN TO USE IT');
+      expect(out.join('\n').replace(ANSI_CODES, '')).toContain('When to use');
     }
   });
 
@@ -107,6 +154,10 @@ describe('runInfo', () => {
     const catalog = await loadCatalog(dir);
     const { out, io } = capture();
     expect(await runInfo('only', { catalog, io })).toBe(0);
-    expect(out.join('\n')).toContain('INCLUDED IN PRESETS: none (opt-in only)');
+    const text = out.join('\n').replace(ANSI_CODES, '');
+    expect(text).toContain('Presets');
+    expect(text).not.toMatch(
+      /\[ok\] (minimal|default|custom|full)|✓ (minimal|default|custom|full)/,
+    );
   });
 });
