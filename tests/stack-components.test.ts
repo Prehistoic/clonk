@@ -179,3 +179,39 @@ describe('run-tool.sh', () => {
     execFileSync('bash', ['-n', join(dir, '.claude/hooks/run-tool.sh')]);
   });
 });
+
+describe('stack rules', () => {
+  it.each(STACKS)('%s ships a short language rule that repeats no tool command', async (stack) => {
+    const file = readFileSync(
+      join(templates, 'stack', stack, 'files', '.claude', 'rules', `${stack}.md`),
+      'utf8',
+    );
+    expect(file.trimEnd().split('\n').length).toBeLessThanOrEqual(12);
+    expect(file).not.toMatch(/run-tool/);
+    expect(file).not.toMatch(/^---/);
+    for (const tool of (await loadToolchain(stack)).tools) {
+      expect(file, tool.id).not.toContain(`\`${tool.run.join(' ')}\``);
+    }
+  });
+
+  it('installing the python stack writes the rule', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'clonk-rule-'));
+    try {
+      const catalog = await loadCatalog();
+      const components = ['hook/run-tool', 'stack/python'].flatMap((id) => catalog.get(id) ?? []);
+      await applyInstall(dir, await planInstall(dir, components), {
+        clonkVersion: '0.5.0',
+        config: {
+          schemaVersion: 1,
+          preset: 'default',
+          scm: 'none',
+          stack: 'python',
+          profile: 'standard',
+        },
+      });
+      expect(readFileSync(join(dir, '.claude/rules/python.md'), 'utf8')).toContain('# Python');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
