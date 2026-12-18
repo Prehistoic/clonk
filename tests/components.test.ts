@@ -122,7 +122,7 @@ describe('planAdd', () => {
   it('refuses the other git flow rule and renovate file', async () => {
     await expect(planAdd(root, catalog, ['rule/gitflow'])).rejects.toThrow(/'release' git flow/);
     await expect(planAdd(root, catalog, ['repo-file/renovate-release'])).rejects.toThrow(
-      /Use repo-file\\/renovate instead/,
+      /Use repo-file\/renovate instead/,
     );
   });
 
