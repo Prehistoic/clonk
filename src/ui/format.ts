@@ -25,8 +25,8 @@ export interface Formatter {
   mark(kind: MarkKind): string;
   table(rows: readonly (readonly string[])[], options?: TableOptions): string;
   wrap(text: string, width?: number, indent?: number): string;
-  /** Draws the lines in a box, with an optional title in the top border. */
-  box(lines: readonly string[], title?: string): string;
+  /** Draws the lines in a box with an optional title; long lines wrap to fit `width`. */
+  box(lines: readonly string[], title?: string, width?: number): string;
 }
 
 const DEFAULT_WIDTH = 80;
@@ -51,6 +51,18 @@ function visibleLength(text: string): number {
 export function termWidth(): number {
   const { isTTY, columns } = process.stdout;
   return isTTY && typeof columns === 'number' && columns > 0 ? columns : DEFAULT_WIDTH;
+}
+
+/** Wraps at spaces and, unlike wrapText, splits a word that is longer than the line. */
+function hardWrap(text: string, room: number): string[] {
+  return wrapText(text, room, 0)
+    .split('\n')
+    .flatMap((line) => {
+      const chars = Array.from(line);
+      const parts: string[] = [];
+      for (let i = 0; i < chars.length; i += room) parts.push(chars.slice(i, i + room).join(''));
+      return parts.length === 0 ? [''] : parts;
+    });
 }
 
 function wrapText(text: string, width: number, indent: number): string {
@@ -96,14 +108,16 @@ export function createFormatter(options: FormatterOptions): Formatter {
     dim: (text) => colors.dim(text),
     mark: (kind) => markColor[kind](marks[kind]),
     wrap,
-    box(lines, title) {
+    box(lines, title, width = options.width) {
       const edge = options.unicode
         ? { tl: '┌', tr: '┐', bl: '└', br: '┘', h: '─', v: '│' }
         : { tl: '+', tr: '+', bl: '+', br: '+', h: '-', v: '|' };
       const head = title === undefined ? '' : ` ${title} `;
-      const inner = Math.max(visibleLength(head) + 2, ...lines.map((l) => visibleLength(l) + 2));
+      const room = Math.max(10, width - 4);
+      const fitted = lines.flatMap((line) => hardWrap(line, room));
+      const inner = Math.max(visibleLength(head) + 2, ...fitted.map((l) => visibleLength(l) + 2));
       const top = edge.tl + head + edge.h.repeat(inner - visibleLength(head)) + edge.tr;
-      const body = lines.map(
+      const body = fitted.map(
         (l) => `${edge.v} ${l}${' '.repeat(inner - visibleLength(l) - 1)}${edge.v}`,
       );
       return [top, ...body, edge.bl + edge.h.repeat(inner) + edge.br].join('\n');

@@ -101,6 +101,7 @@ describe('checkTool', () => {
     minVersion: '1.5.0',
     required: true,
     install: 'get t',
+    installRun: null,
   };
   const exec =
     (code: number, output: string): Exec =>
@@ -169,8 +170,7 @@ describe('doctor toolchain', () => {
     expect(text).toContain('Toolchain (python)');
     expect(text).toMatch(/\[ok\]\s+lint\s+ruff\s+99\.0\.0/);
     expect(text).toMatch(/\[fail\]\s+sast\s+bandit\s+not installed/);
-    expect(text).toMatch(/\|\s+bandit\s+uv add --dev bandit\s+\|/);
-    expect(text).toContain('Install');
+    expect(text).toMatch(/\+ bandit -+\+\n\s+\| uv add --dev bandit\s+\|/);
   });
 
   it('puts the toolchain in the JSON report', async () => {

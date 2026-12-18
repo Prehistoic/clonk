@@ -510,19 +510,9 @@ export function renderReport(report: Report, fmt: Formatter): string {
       toolDescription(t),
     ]);
     out.push(indent(fmt.table(rows, { width: 76 }), 2));
-    const fixes = report.toolchain.tools.filter((t) => t.fix !== null);
-    if (fixes.length > 0) {
-      const width = Math.max(...fixes.map((t) => t.id.length));
-      out.push(
-        '',
-        indent(
-          fmt.box(
-            fixes.map((t) => `${t.id.padEnd(width)}  ${String(t.fix)}`),
-            'Install',
-          ),
-          2,
-        ),
-      );
+    for (const tool of report.toolchain.tools) {
+      if (tool.fix === null) continue;
+      out.push('', indent(fmt.box([tool.fix], tool.id, 76), 2));
     }
   }
 

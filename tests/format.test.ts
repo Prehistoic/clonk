@@ -130,4 +130,11 @@ describe('box', () => {
     expect(new Set(widths).size).toBe(1);
     expect(lines[0]).toMatch(/^┌─+┐$/);
   });
+
+  it('wraps long text inside the box and splits a word that cannot fit', () => {
+    const lines = plain.box(['one two three four five six', 'x'.repeat(30)], 'T', 20).split('\n');
+    expect(Math.max(...lines.map((l) => l.length))).toBeLessThanOrEqual(20);
+    expect(new Set(lines.map((l) => l.length)).size).toBe(1);
+    expect(lines.join('\n')).toMatch(/\| one two three\s+\|/);
+  });
 });
