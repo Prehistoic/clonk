@@ -7,23 +7,43 @@ groups them as your project, backups and repair, and this machine.
 
 Run these from the root of your project.
 
-| Command                                | What it does                                                                                    |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `clonk init`                           | Set up Claude Code in this project: preset, git flow, components, host files and the toolchain  |
-| `clonk doctor [--json] [--stack name]` | Project summary, file health, checks, toolchain and a next step; exit code 1 on problems        |
-| `clonk info [component]`               | List every component, or show what one does, when to use it, its trade-offs and what it changes |
-| `clonk upgrade [--dry-run]`            | Three-way update of installed files; asks about conflicts, `--dry-run` only previews            |
-| `clonk report`                         | Summary of the local tool-use log                                                               |
-| `clonk backup`                         | Snapshot everything clonk tracks into `.clonk/backups/`                                         |
-| `clonk restore [id] [--list]`          | Go back to a backup; the current state is backed up first; `--list` shows the backups           |
-| `clonk repair [--dry-run]`             | Rebuild lost install records, or restore tracked files deleted from disk                        |
-| `clonk delete`                         | Remove what clonk installed; your edits and the backups stay                                    |
+| Command                                         | What it does                                                                                    |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `clonk init`                                    | Set up Claude Code in this project: preset, git flow, components, host files and the toolchain  |
+| `clonk add [component...]`                      | Add components to the project; asks which when none is given, offers what they need             |
+| `clonk remove [component...] [--all] [--force]` | Remove components, or everything with `--all`; your edits and the backups stay                  |
+| `clonk doctor [--json] [--stack name]`          | Project summary, file health, checks, toolchain and a next step; exit code 1 on problems        |
+| `clonk info [component]`                        | List every component, or show what one does, when to use it, its trade-offs and what it changes |
+| `clonk upgrade [--dry-run]`                     | Three-way update of installed files; asks about conflicts, `--dry-run` only previews            |
+| `clonk report`                                  | Summary of the local tool-use log                                                               |
+| `clonk backup`                                  | Snapshot everything clonk tracks into `.clonk/backups/`                                         |
+| `clonk restore [id] [--list]`                   | Go back to a backup; the current state is backed up first; `--list` shows the backups           |
+| `clonk repair [--dry-run]`                      | Rebuild lost install records, or restore tracked files deleted from disk                        |
 
 `init` asks, in order: the preset (`minimal`, `default` or `custom`), the git flow (feature to
 main, the default, or feature to release to main), for `custom` which groups of components to
 install (`a` selects all), the git host, and the stack. It shows every file it will create, merge
 or leave alone, and writes nothing until you confirm. When it is done, it offers to install the
 stack's missing tools (default yes); a failed install never undoes the setup.
+
+### Adding and removing components
+
+`clonk add rule/security` (several ids are allowed) plans and shows the same review as `init`, asks,
+then writes and records the files, so `upgrade`, `doctor` and `repair` treat them like any other.
+Components they need (a stack needs `hook/run-tool`) are offered with them. With no id it asks
+which to add, listing what is not installed, grouped by kind (`a` selects all in a group). It
+refuses components that exclude an installed one (the two Renovate files, the two git flow rules).
+The git flow is fixed when you run `init`, so the other flow's rule and Renovate file are refused
+too, and a project has one stack: adding a stack sets it in `.clonk/config.json`.
+
+`clonk remove command/review` deletes the component's files you have not changed (changed files
+stay and are no longer tracked), takes its entries out of `.claude/settings.json`, `.mcp.json` and
+the managed sections of `CLAUDE.md` and `.gitignore`, and backs up first. An entry you wrote
+yourself with exactly the same value as one clonk added cannot be told apart and is removed too;
+restore the backup to get it back. Removing a stack clears it in `.clonk/config.json`. A component
+that another installed one needs (`hook/run-tool` while a stack is installed) is refused unless you
+pass `--force`. With no id it asks which component to remove and offers `all`; `clonk remove --all`
+removes everything clonk installed, keeping your edits and the backups. It replaces `clonk delete`.
 
 ## User level
 
@@ -91,7 +111,7 @@ In your project, under `.clonk/`:
 - `config.json`: the preset, git host (`scm`), stack and git flow (`main` or `release`).
 - `overrides.json` (yours, commit it): `{ "pinned": ["path", ...] }` keeps `upgrade` away from
   those paths. clonk never creates it.
-- `backups/`: a timestamped snapshot before `init`, `upgrade`, `restore`, `delete` and `backup`. Local and
+- `backups/`: a timestamped snapshot before `init`, `upgrade`, `restore`, `add`, `remove` and `backup`. Local and
   git-ignored.
 - `observability/`: the local tool-use log that `clonk report` reads, written by the `hook/observe`
   component. Local and git-ignored.

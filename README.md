@@ -109,17 +109,28 @@ step:
 (`clonk doctor` shows how), and CI installs them in its own workflow. `go get -tool` adds the tools'
 own dependencies to `go.mod` as indirect requirements, which is how Go tracks tool versions.
 
-## Backups, repair and removal
+## Adding and removing components
+
+```sh
+clonk add rule/security      # add components after init (asks which when none is given)
+clonk remove rule/security   # remove one; asks which when none is given
+clonk remove --all           # remove everything clonk installed; your edits and the backups stay
+```
+
+`add` shows the same review as `init` and also offers what a component needs; `remove` refuses to
+remove a component another one needs unless you pass `--force`. The git flow chosen at `init`
+stays fixed. This replaces `clonk delete`.
+
+## Backups and repair
 
 ```sh
 clonk backup           # snapshot everything clonk tracks
 clonk restore --list   # list backups (no terminal needed)
 clonk restore [id]     # go back to one; the current state is backed up first
 clonk repair           # rebuild lost install records, or put back tracked files you deleted
-clonk delete           # remove what clonk installed; your edits and the backups stay
 ```
 
-`upgrade`, `delete` and `restore` always take a backup first. `repair` also backs up first when it restores deleted files, and never overwrites a file you changed.
+`upgrade`, `add`, `remove` and `restore` always take a backup first. `repair` also backs up first when it restores deleted files, and never overwrites a file you changed.
 When the install records are lost, it only records which components are still intact on disk and
 changes none of your files.
 

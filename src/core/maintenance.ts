@@ -193,7 +193,7 @@ export async function applyDelete(
     '.clonk/manifest.json',
     '.clonk/config.json',
   ];
-  const backup = await createBackup(projectRoot, touched, { label: 'delete', clonkVersion });
+  const backup = await createBackup(projectRoot, touched, { label: 'remove all', clonkVersion });
   try {
     for (const path of plan.remove) {
       await rm(await resolveInsideReal(projectRoot, path), { force: true });

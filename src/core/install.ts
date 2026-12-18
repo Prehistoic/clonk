@@ -250,6 +250,10 @@ export interface ApplyOptions {
   config: ProjectConfig;
   /** Conflicting paths the user agreed to overwrite. Every other conflict is left alone. */
   overwrite?: ReadonlySet<string>;
+  /** The manifest to extend, as `clonk add` does. By default a new one is written from the plan. */
+  manifest?: Manifest;
+  /** Names the backup; defaults to `init`. */
+  label?: string;
 }
 
 export interface ApplyResult {
@@ -288,7 +292,7 @@ export async function applyInstall(
     '.clonk/config.json',
   ];
   const backup = await createBackup(projectRoot, touched, {
-    label: 'init',
+    label: options.label ?? 'init',
     clonkVersion: options.clonkVersion,
   });
 
@@ -298,7 +302,7 @@ export async function applyInstall(
       await atomicWrite(target, change.newContent, change.mode);
     }
 
-    const manifest: Manifest = emptyManifest(options.clonkVersion);
+    const manifest: Manifest = options.manifest ?? emptyManifest(options.clonkVersion);
     for (const change of tracked) {
       const target = await resolveInsideReal(projectRoot, `.clonk/base/${change.path}`);
       await mkdir(dirname(target), { recursive: true });

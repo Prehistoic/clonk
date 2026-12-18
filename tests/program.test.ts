@@ -17,17 +17,14 @@ describe('program', () => {
         .map((l) => l.trim().split(/\s+/)[0]);
     expect(names('Your project:', 'Backups and repair:')).toEqual([
       'init',
+      'add',
+      'remove',
       'doctor',
       'info',
       'upgrade',
       'report',
     ]);
-    expect(names('Backups and repair:', 'This machine:')).toEqual([
-      'backup',
-      'restore',
-      'repair',
-      'delete',
-    ]);
+    expect(names('Backups and repair:', 'This machine:')).toEqual(['backup', 'restore', 'repair']);
     expect(names('This machine:', '')).toEqual(['user', 'update', 'completion']);
   });
 
@@ -37,7 +34,7 @@ describe('program', () => {
 
   it('no longer has the removed commands', () => {
     const top = buildProgram().commands.map((c) => c.name());
-    for (const name of ['profile', 'diff']) expect(top).not.toContain(name);
+    for (const name of ['profile', 'diff', 'delete']) expect(top).not.toContain(name);
     const user = buildProgram().commands.find((c) => c.name() === 'user');
     expect(user?.commands.map((c) => c.name())).not.toContain('diff');
   });
