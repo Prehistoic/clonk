@@ -34,4 +34,30 @@ echo "project:           $project"
 echo "user-level config: $CLAUDE_CONFIG_DIR"
 echo "Type 'exit' to leave. Nothing is installed globally."
 cd "$project"
-exec "${SHELL:-bash}"
+
+# Shell startup files often put ~/.local/bin (and so an installed clonk) back in front of the PATH,
+# so the build is put first again after they have run.
+shell="${SHELL:-bash}"
+case "$(basename "$shell")" in
+  zsh)
+    mkdir -p "$try/zsh"
+    cat >"$try/zsh/.zshrc" <<RC
+ZDOTDIR="$HOME"
+[ -f "\$HOME/.zshrc" ] && source "\$HOME/.zshrc"
+ZDOTDIR="$try/zsh"
+path=("$try/bin" \$path)
+RC
+    exec env ZDOTDIR="$try/zsh" "$shell" -i
+    ;;
+  bash)
+    cat >"$try/bashrc" <<RC
+[ -f "\$HOME/.bashrc" ] && . "\$HOME/.bashrc"
+PATH="$try/bin:\$PATH"
+RC
+    exec "$shell" --rcfile "$try/bashrc" -i
+    ;;
+  *)
+    echo "Unknown shell '$shell': check that \`command -v clonk\` is $try/bin/clonk."
+    exec "$shell"
+    ;;
+esac
