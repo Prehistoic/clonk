@@ -576,8 +576,11 @@ describe('failure', () => {
       const { ran, exec } = recorder();
       expect(await run(new FakePrompter(answers(true)), exec)).toBe(0);
       expect(ran[0]).toBe('uv venv --allow-existing');
-      expect(ran).toContain('uv pip install ruff');
+      expect(ran).toContain('uv pip install -r requirements-dev.txt');
       expect(ran.some((l) => l.startsWith('uv add'))).toBe(false);
+      const declared = read('requirements-dev.txt');
+      expect(declared).toContain('ruff>=0.6.0');
+      expect(declared).toContain('pytest>=8.0.0');
     });
 
     it('does not log a line once a tool is installed', async () => {

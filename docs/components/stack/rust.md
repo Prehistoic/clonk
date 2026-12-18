@@ -17,7 +17,7 @@ Declares the tools Claude and your CI use for Rust projects and wires them in:
 
 Adds `.claude/toolchain/rust.tsv` (read by `.claude/hooks/run-tool.sh`), a short Commands section in CLAUDE.md, permission rules that allow exactly these commands. Installing it also installs the `hook/run-tool` wrapper. It also adds `.claude/rules/rust.md`, a short always-loaded rule file with Rust conventions.
 
-It adds a starting configuration for the tools: `clippy.toml`, `rustfmt.toml`. A file you already have is never replaced unless you say so.
+It adds a starting configuration for the tools: `clippy.toml`, `rust-toolchain.toml`, `rustfmt.toml`. A file you already have is never replaced unless you say so.
 
 ## When to use it
 
@@ -51,4 +51,5 @@ At the end of `clonk init` it offers to install the missing tools that have an i
 - .claude/toolchain/rust.tsv (created)
 - CLAUDE.md (a clonk-managed section is added or updated; the rest is untouched)
 - clippy.toml (created)
+- rust-toolchain.toml (created)
 - rustfmt.toml (created)

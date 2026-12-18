@@ -60,7 +60,7 @@ describe('stack config files', () => {
     typescript: ['eslint.config.js', '.prettierrc.json', '.prettierignore', 'tsconfig.json'],
     python: ['ruff.toml', 'mypy.ini'],
     go: ['.golangci.yml'],
-    rust: ['rustfmt.toml', 'clippy.toml'],
+    rust: ['rustfmt.toml', 'clippy.toml', 'rust-toolchain.toml'],
   };
 
   it.each(STACKS)('%s ships its starting configuration with the component', async (stack) => {

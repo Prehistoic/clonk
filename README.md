@@ -92,6 +92,22 @@ run the install commands for the missing tools that have one (for example `uv ad
 `go install …`). `betterleaks` is downloaded from its pinned release into `~/.local/bin` after its
 SHA-256 checksum is verified; other system tools, such as `go` or `cargo`, are never installed for you.
 
+### Sharing the tools with your team
+
+The tools `init` installs are recorded in the project's own dependency files, so a teammate who
+clones the repository gets them with the usual install step:
+
+| Stack      | Recorded in                                                | A teammate runs                                          |
+| ---------- | ---------------------------------------------------------- | -------------------------------------------------------- |
+| TypeScript | `devDependencies` in `package.json`                        | `npm install`                                            |
+| Python     | `pyproject.toml` (uv project), else `requirements-dev.txt` | `uv sync`, else `uv pip install -r requirements-dev.txt` |
+| Go         | `tool` directives in `go.mod` (Go 1.24 or newer)           | `go install tool`                                        |
+| Rust       | `rust-toolchain.toml` lists clippy and rustfmt             | nothing, `rustup` installs them                          |
+
+`cargo-audit` and `betterleaks` are not recorded anywhere, so each person installs them
+(`clonk doctor` shows how), and CI installs them in its own workflow. `go get -tool` adds the tools'
+own dependencies to `go.mod` as indirect requirements, which is how Go tracks tool versions.
+
 ## Backups, repair and removal
 
 ```sh

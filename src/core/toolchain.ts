@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter } from 'node:path';
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { STACKS } from './detect.js';
@@ -39,10 +39,13 @@ export interface Tool {
   /** A pinned release archive clonk can download, verify and put on the PATH, when there is one. */
   installDownload: Download | null;
   /**
-   * What to run instead of `installRun` in a project that is not a uv project (no `[project]`
-   * table in pyproject.toml): `prepare` once, then `run`.
+   * What to do instead of `installRun` in a project that is not a uv project (no `[project]`
+   * table in pyproject.toml): add `line` to `file`, so the tool is declared for everyone who
+   * clones the project, then `prepare` once and `run` once.
    */
-  installFallback: { prepare: string[]; run: string[] } | null;
+  installFallback: { file: string; line: string; prepare: string[]; run: string[] } | null;
+  /** Run once after the `installRun` commands of every tool being installed (for example Go's). */
+  installAfter: string[] | null;
 }
 
 /** A tool distributed as a `.tar.gz` that holds one binary, with a checksum per CPU architecture. */
@@ -136,13 +139,25 @@ function parseTools(source: string, raw: unknown, issues: string[]): Tool[] {
     const fallbackRaw = entry['installFallback'];
     let installFallback: Tool['installFallback'] = null;
     if (fallbackRaw !== undefined) {
+      const file = isRecord(fallbackRaw) ? fallbackRaw['file'] : undefined;
+      const line = isRecord(fallbackRaw) ? fallbackRaw['line'] : undefined;
       const prepare = isRecord(fallbackRaw) ? strings(fallbackRaw['prepare']) : null;
       const fallbackRun = isRecord(fallbackRaw) ? strings(fallbackRaw['run']) : null;
-      if (prepare === null || fallbackRun === null) {
-        issues.push(`${label}: 'installFallback' needs 'prepare' and 'run' lists of strings`);
+      if (
+        typeof file !== 'string' ||
+        typeof line !== 'string' ||
+        prepare === null ||
+        fallbackRun === null
+      ) {
+        issues.push(`${label}: 'installFallback' needs 'file', 'line', 'prepare' and 'run'`);
       } else {
-        installFallback = { prepare, run: fallbackRun };
+        installFallback = { file, line, prepare, run: fallbackRun };
       }
+    }
+    const installAfter =
+      entry['installAfter'] === undefined ? null : strings(entry['installAfter']);
+    if (entry['installAfter'] !== undefined && installAfter === null) {
+      issues.push(`${label}: 'installAfter' must be a non-empty list of strings`);
     }
     const installDownload = parseDownload(label, entry['installDownload'], issues);
     const min = entry['minVersion'];
@@ -165,6 +180,7 @@ function parseTools(source: string, raw: unknown, issues: string[]): Tool[] {
       installRun,
       installDownload,
       installFallback,
+      installAfter,
     });
   });
   return tools;
@@ -361,6 +377,8 @@ export async function findMissing(
   missing: Tool[];
   commands: { command: string[]; tools: string[] }[];
   downloads: Tool[];
+  /** Lines to add to dependency files so the tools are declared for everyone, by file. */
+  declarations: Map<string, string[]>;
 }> {
   const missing: Tool[] = [];
   for (const tool of toolchain.tools) {
@@ -375,18 +393,26 @@ export async function findMissing(
     if (tool !== undefined) entry.tools.push(tool);
     byCommand.set(key, entry);
   };
+  const declarations = new Map<string, string[]>();
+  const after = new Map<string, string[]>();
   for (const tool of missing) {
     if (tool.installFallback !== null && !uvProject) {
-      add(tool.installFallback.prepare);
-      add(tool.installFallback.run, tool.id);
+      const { file, line, prepare, run } = tool.installFallback;
+      const lines = declarations.get(file) ?? [];
+      if (!lines.includes(line)) declarations.set(file, [...lines, line]);
+      add(prepare);
+      add(run, tool.id);
     } else if (tool.installRun !== null) {
       add(tool.installRun, tool.id);
+      if (tool.installAfter !== null) after.set(tool.installAfter.join('\0'), tool.installAfter);
     }
   }
+  for (const command of after.values()) add(command);
   return {
     missing,
     commands: [...byCommand.values()],
     downloads: missing.filter((tool) => tool.installDownload !== null),
+    declarations,
   };
 }
 
@@ -411,4 +437,33 @@ export async function runInstall(
     detail:
       result.code === 0 ? '' : result.code === 127 ? `${command[0] ?? ''} was not found` : last,
   };
+}
+
+/** The package name at the start of a requirements line (`ruff>=0.6` -> `ruff`). */
+function requirementName(line: string): string {
+  return /^[A-Za-z0-9._-]+/.exec(line.trim())?.[0].toLowerCase() ?? line.trim();
+}
+
+/**
+ * Adds the lines that are not there yet to a dependency file, creating it when needed. A package
+ * that is already listed, at any version, is left as the project has it.
+ */
+export async function declareLines(
+  cwd: string,
+  file: string,
+  lines: readonly string[],
+): Promise<void> {
+  const path = join(cwd, file);
+  let current = '';
+  try {
+    current = await readFile(path, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+  const have = new Set(current.split('\n').map(requirementName));
+  const missing = lines.filter((line) => !have.has(requirementName(line)));
+  if (missing.length === 0) return;
+  const header = current === '' ? '# Development tools, declared by clonk.\n' : '';
+  const sep = current === '' || current.endsWith('\n') ? '' : '\n';
+  await writeFile(path, `${current}${sep}${header}${missing.join('\n')}\n`);
 }

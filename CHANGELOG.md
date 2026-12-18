@@ -56,7 +56,10 @@ This release removes several commands and the profile concept. That is a breakin
   file you changed.
 - `clonk init` ends by offering to install the stack's missing tools that have an install command
   (default yes). It also downloads `betterleaks` from its pinned release into `~/.local/bin` after
-  checking its SHA-256. In a Python project that is not a uv project (no `[project]` table in
+  checking its SHA-256. The tools are recorded in the project's own dependency files so a teammate gets them with the
+  usual install step: `package.json` for TypeScript, `pyproject.toml` or `requirements-dev.txt` for
+  Python, `tool` directives in `go.mod` for Go, and a `rust-toolchain.toml` for clippy and rustfmt.
+  In a Python project that is not a uv project (no `[project]` table in
   `pyproject.toml`), tools go into a `.venv` with `uv pip install` instead of `uv add --dev`. A failed install never undoes the setup. Tools in the project's `.venv`,
   Go's and Cargo's bin directories and `~/.local/bin` are found by `clonk doctor` and the
   `run-tool` hook even when they are not on the PATH.
