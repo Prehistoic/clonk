@@ -10,8 +10,10 @@ tools:
     install: uv add --dev ruff
     installRun: [uv, add, --dev, ruff]
     installFallback:
+      file: requirements-dev.txt
+      line: 'ruff>=0.6.0'
       prepare: [uv, venv, --allow-existing]
-      run: [uv, pip, install, ruff]
+      run: [uv, pip, install, -r, requirements-dev.txt]
   - id: ruff-format
     role: format
     summary: Formats code with ruff.
@@ -23,8 +25,10 @@ tools:
     install: uv add --dev ruff
     installRun: [uv, add, --dev, ruff]
     installFallback:
+      file: requirements-dev.txt
+      line: 'ruff>=0.6.0'
       prepare: [uv, venv, --allow-existing]
-      run: [uv, pip, install, ruff]
+      run: [uv, pip, install, -r, requirements-dev.txt]
   - id: mypy
     role: typecheck
     summary: Static type checker.
@@ -36,8 +40,10 @@ tools:
     install: uv add --dev mypy
     installRun: [uv, add, --dev, mypy]
     installFallback:
+      file: requirements-dev.txt
+      line: 'mypy>=1.10.0'
       prepare: [uv, venv, --allow-existing]
-      run: [uv, pip, install, mypy]
+      run: [uv, pip, install, -r, requirements-dev.txt]
   - id: pytest
     role: test
     summary: Test runner.
@@ -49,8 +55,10 @@ tools:
     install: uv add --dev pytest
     installRun: [uv, add, --dev, pytest]
     installFallback:
+      file: requirements-dev.txt
+      line: 'pytest>=8.0.0'
       prepare: [uv, venv, --allow-existing]
-      run: [uv, pip, install, pytest]
+      run: [uv, pip, install, -r, requirements-dev.txt]
   - id: bandit
     role: sast
     summary: Finds common security problems in Python code.
@@ -62,8 +70,10 @@ tools:
     install: uv add --dev bandit
     installRun: [uv, add, --dev, bandit]
     installFallback:
+      file: requirements-dev.txt
+      line: 'bandit>=1.7.9'
       prepare: [uv, venv, --allow-existing]
-      run: [uv, pip, install, bandit]
+      run: [uv, pip, install, -r, requirements-dev.txt]
   - id: pip-audit
     role: deps-audit
     summary: Checks installed dependencies against known vulnerabilities.
@@ -75,5 +85,7 @@ tools:
     install: uv add --dev pip-audit
     installRun: [uv, add, --dev, pip-audit]
     installFallback:
+      file: requirements-dev.txt
+      line: 'pip-audit>=2.7.0'
       prepare: [uv, venv, --allow-existing]
-      run: [uv, pip, install, pip-audit]
+      run: [uv, pip, install, -r, requirements-dev.txt]

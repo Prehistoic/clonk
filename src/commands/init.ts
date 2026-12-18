@@ -19,6 +19,7 @@ import { applyInstall, InstallError, isInitialised, planInstall } from '../core/
 import { CANCEL, type Choice, type Prompter } from '../ui/prompter.js';
 import { installDownload, type DownloadDeps } from '../core/download.js';
 import {
+  declareLines,
   findMissing,
   loadToolchain,
   runInstall,
@@ -347,7 +348,7 @@ async function offerToolInstall(
   download: DownloadDeps | undefined,
 ): Promise<void> {
   if (!isKnownStack(stack)) return;
-  const { missing, commands, downloads } = await findMissing(
+  const { missing, commands, downloads, declarations } = await findMissing(
     await loadToolchain(stack),
     root,
     exec,
@@ -359,6 +360,7 @@ async function offerToolInstall(
   let leftOver = false;
   if (commands.length > 0 || downloads.length > 0) {
     const lines = [
+      ...[...declarations.keys()].map((file) => `  add the tools to ${file}`),
       ...commands.map((c) => `  ${c.command.join(' ')}`),
       ...downloads.map((t) => `  download ${t.id} (SHA-256 checked) into ~/.local/bin`),
     ];
@@ -368,6 +370,10 @@ async function offerToolInstall(
     });
     leftOver = install !== true;
     if (install === true) {
+      for (const [file, lines] of declarations) {
+        prompter.info(`Adding ${lines.length === 1 ? 'a tool' : 'tools'} to ${file}`);
+        await declareLines(root, file, lines);
+      }
       for (const { command, tools } of commands) {
         prompter.info(
           tools.length === 0

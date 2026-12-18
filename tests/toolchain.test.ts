@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -10,6 +10,8 @@ import {
   ROLES,
   ToolchainError,
   checkTool,
+  declareLines,
+  findMissing,
   compareVersions,
   extractVersion,
   loadToolchain,
@@ -105,6 +107,7 @@ describe('checkTool', () => {
     installRun: null,
     installDownload: null,
     installFallback: null,
+    installAfter: null,
   };
   const exec =
     (code: number, output: string): Exec =>
@@ -253,5 +256,56 @@ describe('toolPath', () => {
       rmSync(home, { recursive: true, force: true });
       rmSync(project, { recursive: true, force: true });
     }
+  });
+});
+
+describe('declaring tools for the whole team', () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'clonk-declare-'));
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  it('creates the file with a header and adds only the packages that are missing', async () => {
+    await declareLines(dir, 'requirements-dev.txt', ['ruff>=0.6.0', 'pytest>=8.0.0']);
+    writeFileSync(
+      join(dir, 'requirements-dev.txt'),
+      readFileSync(join(dir, 'requirements-dev.txt'), 'utf8').replace('ruff>=0.6.0', 'Ruff==0.9.0'),
+    );
+    await declareLines(dir, 'requirements-dev.txt', ['ruff>=0.6.0', 'mypy>=1.10.0']);
+    const text = readFileSync(join(dir, 'requirements-dev.txt'), 'utf8');
+    expect(text.startsWith('# Development tools, declared by clonk.')).toBe(true);
+    expect(text).toContain('Ruff==0.9.0');
+    expect(text).not.toContain('ruff>=0.6.0');
+    expect(text).toContain('mypy>=1.10.0');
+    expect(text.match(/pytest/g)).toHaveLength(1);
+  });
+
+  it('keeps an existing file without a trailing newline intact', async () => {
+    writeFileSync(join(dir, 'requirements-dev.txt'), 'black');
+    await declareLines(dir, 'requirements-dev.txt', ['ruff>=0.6.0']);
+    expect(readFileSync(join(dir, 'requirements-dev.txt'), 'utf8')).toBe('black\nruff>=0.6.0\n');
+  });
+
+  it('plans go get -tool for each Go tool and one go install tool at the end', async () => {
+    const { commands } = await findMissing(await loadToolchain('go'), dir, () =>
+      Promise.resolve({ code: 127, output: '' }),
+    );
+    const lines = commands.map((c) => c.command.join(' '));
+    expect(lines.filter((l) => l.startsWith('go get -tool'))).toHaveLength(3);
+    expect(lines.filter((l) => l === 'go install tool')).toHaveLength(1);
+    expect(lines.at(-1)).toBe('go install tool');
+  });
+
+  it('declares Python tools in requirements-dev.txt only outside uv projects', async () => {
+    const missing = () => Promise.resolve({ code: 127, output: '' });
+    const plain = await findMissing(await loadToolchain('python'), dir, missing);
+    expect([...plain.declarations.keys()]).toEqual(['requirements-dev.txt']);
+    const lines = plain.declarations.get('requirements-dev.txt') ?? [];
+    expect(lines.filter((l) => l === 'ruff>=0.6.0')).toHaveLength(1);
+    writeFileSync(join(dir, 'pyproject.toml'), '[project]\nname = "x"\n');
+    const uv = await findMissing(await loadToolchain('python'), dir, missing);
+    expect(uv.declarations.size).toBe(0);
+    expect(uv.commands.map((c) => c.command.join(' '))).toContain('uv add --dev ruff');
   });
 });

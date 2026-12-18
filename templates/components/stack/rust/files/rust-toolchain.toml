@@ -1,0 +1,5 @@
+# Installed by clonk. Declares the components the toolchain needs, so everyone who clones the
+# project (and CI) gets them: rustup installs them the first time cargo runs here.
+[toolchain]
+channel = "stable"
+components = ["clippy", "rustfmt"]
