@@ -2,6 +2,8 @@
 
 > Safe permission defaults for .claude/settings.json
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds permission rules to the shared `.claude/settings.json`, creating it if needed. It allows a

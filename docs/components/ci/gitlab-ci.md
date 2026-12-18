@@ -2,6 +2,8 @@
 
 > GitLab CI: lint, types, tests, static analysis, dependency audit and secrets scan
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds .gitlab-ci.yml with one job per language it finds (Python, Node.js, Go or Rust, chosen by

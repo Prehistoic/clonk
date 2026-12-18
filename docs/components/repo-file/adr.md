@@ -2,6 +2,8 @@
 
 > Architecture decision records in the Nygard format
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds docs/adr/ with an ADR template and a first record that adopts the practice. A CLAUDE.md

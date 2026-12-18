@@ -2,6 +2,8 @@
 
 > A short CONTRIBUTING.md describing the workflow
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds CONTRIBUTING.md with the branch, commit, check and changelog conventions this setup assumes,

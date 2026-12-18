@@ -2,6 +2,8 @@
 
 > GitHub Actions: a Claude review comment on every pull request
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds .github/workflows/claude-review.yml, which runs Claude Code on each pull request from the

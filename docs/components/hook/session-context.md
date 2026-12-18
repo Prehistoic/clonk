@@ -2,6 +2,8 @@
 
 > Starts every session with the branch, uncommitted work and recent commits in context
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds a SessionStart hook, `.claude/hooks/session-context.sh`, that runs when a session starts,

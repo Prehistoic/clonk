@@ -2,6 +2,8 @@
 
 > Suggests simplifications for recently changed code
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 A read-only subagent that looks at a diff and points out needless complexity: dead code,

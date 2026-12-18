@@ -2,6 +2,8 @@
 
 > Restructure code in small, behaviour-preserving steps with tests green
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 A procedure for restructuring code without changing what it does: pin the current behaviour with

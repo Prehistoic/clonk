@@ -2,6 +2,8 @@
 
 > Begin a session: read the project state and agree on the goal
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Reads CLAUDE.md, recent commits, the working tree and any saved lessons, then summarises where the

@@ -2,6 +2,8 @@
 
 > Feature, release and main branches with versioned releases
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Describes the branch model feature/* to release/x.y.z to main: features branch from the next
@@ -23,6 +25,10 @@ Claude: enforce the model with branch protection and a CI check on your host.
 ## Requires
 
 Nothing beyond Claude Code itself.
+
+## Git flow
+
+Specific to the feature to release to main git flow: `clonk init` only installs or offers it for that choice.
 
 ## Included in presets
 

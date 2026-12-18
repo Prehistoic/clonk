@@ -2,6 +2,8 @@
 
 > Voice dictation on, in tap mode
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Sets voice.enabled to true and voice.mode to "tap" in ~/.claude/settings.json: press the dictation

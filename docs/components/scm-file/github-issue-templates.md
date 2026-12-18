@@ -2,6 +2,8 @@
 
 > Bug report and feature request issue forms
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds .github/ISSUE_TEMPLATE/ with a bug report form, a feature request form and a config that

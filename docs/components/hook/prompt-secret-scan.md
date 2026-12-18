@@ -2,6 +2,8 @@
 
 > Blocks a prompt that contains an API key, token or private key
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds a UserPromptSubmit hook, `.claude/hooks/prompt-secret-scan.sh`, that reads each prompt

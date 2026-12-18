@@ -2,6 +2,8 @@
 
 > Fix an issue from your Git host: read it, plan, change, test
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Reads an issue with the host CLI (`gh` for GitHub, `glab` for GitLab), reproduces or locates the

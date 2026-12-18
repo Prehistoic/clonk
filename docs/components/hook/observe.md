@@ -2,6 +2,8 @@
 
 > Logs which tools Claude uses, locally, for `clonk report`
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds a PostToolUse hook, `.claude/hooks/observe.sh`, that appends one line per tool call to

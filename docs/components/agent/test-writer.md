@@ -2,6 +2,8 @@
 
 > Writes tests that match the existing style
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 A subagent that writes tests for given code in the project's existing framework and style, runs

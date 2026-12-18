@@ -2,6 +2,8 @@
 
 > A CHANGELOG.md in Keep a Changelog format
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds CHANGELOG.md with an Unreleased section. The repo-hygiene rule and the pull request template

@@ -2,6 +2,8 @@
 
 > Prepare a release: version bump, changelog, release commit and pull request
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 A procedure for preparing a release that follows the repository's git flow. It bumps the version

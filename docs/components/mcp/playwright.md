@@ -2,6 +2,8 @@
 
 > Browser automation for Claude (Playwright)
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds an entry to .mcp.json that starts the Playwright MCP server (@playwright/mcp, pinned to an

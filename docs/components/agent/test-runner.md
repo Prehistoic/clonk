@@ -2,6 +2,8 @@
 
 > Runs the tests and explains failures
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 A subagent that runs the test suite (or a focused subset), and for each failing test explains what

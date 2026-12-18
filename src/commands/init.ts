@@ -30,7 +30,7 @@ export interface InitOptions {
 }
 
 const PRESET_BLURBS: Record<Preset, string> = {
-  minimal: 'CLAUDE.md, permissions and gitignore only',
+  minimal: 'CLAUDE.md, permissions, gitignore and the /review command only',
   default: 'the essentials plus everyday commands and rules',
   custom: 'start from the default set and pick any component',
 };

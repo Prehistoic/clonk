@@ -2,6 +2,8 @@
 
 > A merge request template with a checklist for tests, scans and changelog
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds .gitlab/merge_request_templates/Default.md, which pre-fills every new merge request with

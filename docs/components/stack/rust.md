@@ -2,6 +2,8 @@
 
 > Rust toolchain: lint, format, type check, tests and security scanners
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Declares the tools Claude and your CI use for Rust projects and wires them in:

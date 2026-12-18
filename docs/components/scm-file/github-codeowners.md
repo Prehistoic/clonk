@@ -2,6 +2,8 @@
 
 > A CODEOWNERS file, ready to fill in
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds .github/CODEOWNERS with commented examples. Code owners are requested for review

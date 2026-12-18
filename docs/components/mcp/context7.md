@@ -2,6 +2,8 @@
 
 > Up-to-date library documentation for Claude (Context7)
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds an entry to .mcp.json that starts the Context7 MCP server (@upstash/context7-mcp, pinned to
