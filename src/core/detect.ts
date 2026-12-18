@@ -17,6 +17,11 @@ export interface Detection {
   hasClaudeMd: boolean;
 }
 
+/** True when `.git` exists, as a directory or, in a worktree or submodule, as a file. */
+export function isGitRepository(root: string): Promise<boolean> {
+  return exists(join(root, '.git'));
+}
+
 async function exists(path: string): Promise<boolean> {
   try {
     await access(path);
@@ -70,7 +75,7 @@ export async function detectProject(root: string): Promise<Detection> {
   }
 
   const gitDir = join(root, '.git');
-  const isGitRepo = await exists(gitDir);
+  const isGitRepo = await isGitRepository(root);
   let scm: Detection['scm'] = null;
   let branch: string | null = null;
   if (isGitRepo) {
