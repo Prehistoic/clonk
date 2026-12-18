@@ -89,7 +89,8 @@ Each supported stack (Python, TypeScript, Go, Rust) declares the tools its hooks
 a dependency audit, and `betterleaks` for secrets. `clonk doctor` checks which are installed
 (and recent enough) and shows how to install the rest. At the end of `clonk init`, clonk offers to
 run the install commands for the missing tools that have one (for example `uv add --dev ruff` or
-`go install …`); system tools such as `betterleaks` are never installed for you.
+`go install …`). `betterleaks` is downloaded from its pinned release into `~/.local/bin` after its
+SHA-256 checksum is verified; other system tools, such as `go` or `cargo`, are never installed for you.
 
 ## Backups, repair and removal
 

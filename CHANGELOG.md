@@ -49,8 +49,10 @@ This release removes several commands and the profile concept. That is a breakin
 - `clonk repair` also restores tracked files that were deleted, after a backup. It never overwrites a
   file you changed.
 - `clonk init` ends by offering to install the stack's missing tools that have an install command
-  (default yes). A failed install never undoes the setup, and system tools such as `betterleaks` are
-  still left to you.
+  (default yes). It also downloads `betterleaks` from its pinned release into `~/.local/bin` after
+  checking its SHA-256. A failed install never undoes the setup. Tools in the project's `.venv`,
+  Go's and Cargo's bin directories and `~/.local/bin` are found by `clonk doctor` and the
+  `run-tool` hook even when they are not on the PATH.
 - `clonk init`: a detected stack and host are used silently; with no stack detected it asks, with
   Skip as the last option (Skip drops the toolchain). The host question offers GitHub (the default),
   GitLab and Skip.

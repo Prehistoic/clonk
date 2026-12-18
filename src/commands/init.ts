@@ -17,6 +17,7 @@ import {
 import { type Detection, detectProject } from '../core/detect.js';
 import { applyInstall, InstallError, isInitialised, planInstall } from '../core/install.js';
 import { CANCEL, type Choice, type Prompter } from '../ui/prompter.js';
+import { installDownload, type DownloadDeps } from '../core/download.js';
 import {
   findMissing,
   loadToolchain,
@@ -36,6 +37,8 @@ export interface InitOptions {
   width?: number;
   /** Runs the toolchain checks and installs; tests replace it. */
   exec?: Exec;
+  /** Replaces the network and the install directory for downloaded tools; tests use it. */
+  download?: DownloadDeps;
 }
 
 const PRESET_BLURBS: Record<Preset, string> = {
@@ -311,7 +314,8 @@ export async function runInit(options: InitOptions): Promise<number> {
     if (result.skipped.length > 0) {
       prompter.warn(`Left untouched: ${result.skipped.join(', ')}`);
     }
-    if (stack !== null) await offerToolInstall(prompter, projectRoot, stack, options.exec);
+    if (stack !== null)
+      await offerToolInstall(prompter, projectRoot, stack, options.exec, options.download);
     prompter.note(
       [
         'Start Claude Code in this directory:  claude',
@@ -340,17 +344,26 @@ async function offerToolInstall(
   root: string,
   stack: string,
   exec: Exec | undefined,
+  download: DownloadDeps | undefined,
 ): Promise<void> {
   if (!isKnownStack(stack)) return;
-  const { missing, commands } = await findMissing(await loadToolchain(stack), root, exec);
+  const { missing, commands, downloads } = await findMissing(
+    await loadToolchain(stack),
+    root,
+    exec,
+  );
   if (missing.length === 0) return;
-  const manual = missing.filter((tool) => tool.installRun === null);
+  const manual = missing.filter(
+    (tool) => tool.installRun === null && tool.installDownload === null,
+  );
   let leftOver = false;
-  if (commands.length > 0) {
+  if (commands.length > 0 || downloads.length > 0) {
+    const lines = [
+      ...commands.map((c) => `  ${c.command.join(' ')}`),
+      ...downloads.map((t) => `  download ${t.id} (SHA-256 checked) into ~/.local/bin`),
+    ];
     const install = await prompter.confirm({
-      message: `Install the ${String(commands.length)} missing tool command(s) now?\n${commands
-        .map((c) => `  ${c.command.join(' ')}`)
-        .join('\n')}`,
+      message: `Install the missing tools now?\n${lines.join('\n')}`,
       initial: true,
     });
     leftOver = install !== true;
@@ -362,6 +375,19 @@ async function offerToolInstall(
         else {
           leftOver = true;
           prompter.warn(`${command.join(' ')} failed: ${result.detail}`);
+        }
+      }
+      for (const tool of downloads) {
+        if (tool.installDownload === null) continue;
+        prompter.info(`Downloading ${tool.id}`);
+        const result = await installDownload(tool.installDownload, {
+          ...(exec === undefined ? {} : { exec }),
+          ...download,
+        });
+        if (result.ok) prompter.info(`Installed ${tool.id} in ${result.path}`);
+        else {
+          leftOver = true;
+          prompter.warn(`${tool.id} was not installed: ${result.detail}`);
         }
       }
     }

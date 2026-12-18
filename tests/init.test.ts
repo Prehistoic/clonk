@@ -16,6 +16,7 @@ import type { Catalog, Kind } from '../src/core/catalog.js';
 import { loadCatalog } from '../src/core/catalog.js';
 import { loadProjectConfig } from '../src/core/config.js';
 import { loadManifest } from '../src/core/manifest.js';
+import type { DownloadDeps } from '../src/core/download.js';
 import type { Exec } from '../src/core/toolchain.js';
 import { acceptInitial, CANCEL, FakePrompter } from './helpers/fake-prompter.js';
 
@@ -47,8 +48,22 @@ const gitRepo = (remote: string) => {
 };
 /** Every tool is installed, so init has nothing to offer to install. */
 const everythingInstalled: Exec = () => Promise.resolve({ code: 0, output: 'x 99.0.0' });
-const run = (prompter: FakePrompter, exec: Exec = everythingInstalled) =>
-  runInit({ projectRoot: root, prompter, clonkVersion: '0.3.0', width: 100, exec });
+const run = (
+  prompter: FakePrompter,
+  exec: Exec = everythingInstalled,
+  download: DownloadDeps = {
+    fetch: () => Promise.reject(new Error('offline')),
+    binDir: join(root, 'fake-bin'),
+  },
+) =>
+  runInit({
+    projectRoot: root,
+    prompter,
+    clonkVersion: '0.3.0',
+    width: 100,
+    exec,
+    download,
+  });
 
 const SKIP = 'skip';
 /** The preset and the default git flow: minimal and default ask no component questions. */
@@ -551,14 +566,37 @@ describe('failure', () => {
       expect(await run(prompter, exec)).toBe(0);
       expect(ran).toContain('uv add --dev ruff');
       expect(ran.filter((l) => l === 'uv add --dev ruff')).toHaveLength(1);
-      expect(prompter.asked.some((q) => q.includes('Install the'))).toBe(true);
+      expect(prompter.asked.some((q) => q.includes('Install the missing tools'))).toBe(true);
+    });
+
+    it('downloads betterleaks, discarding a download that fails its checksum', async () => {
+      gitRepo('git@github.com:acme/app.git');
+      writeFileSync(join(root, 'pyproject.toml'), '');
+      const { exec } = recorder();
+      const urls: string[] = [];
+      const fetcher: typeof fetch = (url) => {
+        urls.push(String(url));
+        return Promise.resolve(new Response('not the real archive'));
+      };
+      const binDir = join(root, 'fake-bin');
+      const prompter = new FakePrompter(answers(true));
+      const download: DownloadDeps = { fetch: fetcher, binDir, arch: 'x64' };
+      expect(await run(prompter, exec, download)).toBe(0);
+      expect(urls).toHaveLength(1);
+      expect(urls[0]).toContain('betterleaks_2.0.3_linux_x64.tar.gz');
+      expect(existsSync(join(binDir, 'betterleaks'))).toBe(false);
+      expect(
+        prompter.events.some((e) => e.kind === 'warn' && e.text.includes('checksum mismatch')),
+      ).toBe(true);
     });
 
     it('installs nothing when the user declines', async () => {
       gitRepo('git@github.com:acme/app.git');
       writeFileSync(join(root, 'pyproject.toml'), '');
       const { ran, exec } = recorder();
-      expect(await run(new FakePrompter(answers(false)), exec)).toBe(0);
+      const fetcher: typeof fetch = () => Promise.reject(new Error('must not download'));
+      const download: DownloadDeps = { fetch: fetcher, binDir: join(root, 'fake-bin') };
+      expect(await run(new FakePrompter(answers(false)), exec, download)).toBe(0);
       expect(ran).toEqual([]);
     });
 
@@ -579,7 +617,7 @@ describe('failure', () => {
       writeFileSync(join(root, 'pyproject.toml'), '');
       const prompter = new FakePrompter([...happy(), acceptInitial, true]);
       expect(await run(prompter)).toBe(0);
-      expect(prompter.asked.some((q) => q.includes('Install the'))).toBe(false);
+      expect(prompter.asked.some((q) => q.includes('Install the missing tools'))).toBe(false);
     });
   });
 });

@@ -103,6 +103,7 @@ describe('checkTool', () => {
     required: true,
     install: 'get t',
     installRun: null,
+    installDownload: null,
   };
   const exec =
     (code: number, output: string): Exec =>
