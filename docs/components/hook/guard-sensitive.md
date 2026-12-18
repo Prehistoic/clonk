@@ -2,6 +2,8 @@
 
 > Blocks Claude from reading, editing or shell-accessing secret files
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds a PreToolUse hook, `.claude/hooks/guard-sensitive.sh`, that runs before Bash, Read, Edit,

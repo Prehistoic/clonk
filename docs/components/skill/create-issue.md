@@ -2,6 +2,8 @@
 
 > Draft and file an issue on your Git host after checking templates and duplicates
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 The opposite of the fix-issue command. Looks for the host's issue templates, searches for

@@ -2,6 +2,8 @@
 
 > GitHub Actions: lint, types, tests, static analysis, dependency audit and secrets scan
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds .github/workflows/ci.yml, which runs on every pull request and on pushes to main and

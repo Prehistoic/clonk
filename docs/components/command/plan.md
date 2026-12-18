@@ -2,6 +2,8 @@
 
 > Plan a change before making it
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Explores the relevant code and produces a short, ordered plan with the files to change, the tests

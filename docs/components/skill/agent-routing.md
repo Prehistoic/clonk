@@ -2,6 +2,8 @@
 
 > Which subagent or command to use for which kind of task
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 A short routing table that tells Claude when to delegate to a subagent (plan-reviewer, code-

@@ -2,6 +2,8 @@
 
 > Turn off telemetry, error reporting and other non-essential traffic
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Sets three environment variables in the env block of ~/.claude/settings.json:

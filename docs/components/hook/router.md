@@ -2,6 +2,8 @@
 
 > Suggests the right command or agent from your prompt
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds a UserPromptSubmit hook, `.claude/hooks/router.sh`, that looks for keywords in your prompt

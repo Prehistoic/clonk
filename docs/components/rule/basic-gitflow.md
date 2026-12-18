@@ -2,6 +2,8 @@
 
 > Feature branches merged straight into main
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Describes the simplest branch model, feature/* to main: every change is made on a short-lived
@@ -23,6 +25,10 @@ guides Claude: enforce the model with branch protection on your host.
 ## Requires
 
 Nothing beyond Claude Code itself.
+
+## Git flow
+
+Specific to the feature to main git flow: `clonk init` only installs or offers it for that choice.
 
 ## Included in presets
 

@@ -2,6 +2,8 @@
 
 > Save a lesson learned in this project
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Writes a short lesson (what happened, what to do next time) into the git-ignored

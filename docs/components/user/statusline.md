@@ -2,6 +2,8 @@
 
 > The clonk status line in every project
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds ~/.claude/statusline.sh and points your user-level statusLine setting at it. It prints one

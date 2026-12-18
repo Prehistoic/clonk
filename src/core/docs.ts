@@ -1,4 +1,5 @@
 import { createFormatter, type Formatter } from '../ui/format.js';
+import { FLOW_RENOVATE, FLOW_RULES, type GitFlow } from './config.js';
 import { PRESETS, KINDS, type Catalog, type Component, type Kind } from './catalog.js';
 
 const KIND_TITLES: Record<Kind, string> = {
@@ -15,6 +16,24 @@ const KIND_TITLES: Record<Kind, string> = {
   'scm-file': 'Collaboration files',
   user: 'User-level setup (~/.claude)',
 };
+
+const FLOW_LABELS: Record<GitFlow, string> = {
+  main: 'feature to main',
+  release: 'feature to release to main',
+};
+
+/** Components init offers only for one git flow, mapped to that flow. */
+const FLOW_SPECIFIC = new Map<string, GitFlow>([
+  ...(Object.entries(FLOW_RULES) as [GitFlow, string][]).map(([flow, id]) => [id, flow] as const),
+  ...(Object.entries(FLOW_RENOVATE) as [GitFlow, string][]).map(
+    ([flow, id]) => [id, flow] as const,
+  ),
+  ['ci/github-branch-policy', 'release'],
+]);
+
+function flowOf(component: Component): GitFlow | undefined {
+  return FLOW_SPECIFIC.get(component.id);
+}
 
 function bullets(items: readonly string[], empty: string): string {
   return items.length === 0 ? empty : items.map((item) => `- \`${item}\``).join('\n');
@@ -37,10 +56,13 @@ export function renderComponentMarkdown(component: Component): string {
     (preset) => `- ${preset}: ${component.presets.includes(preset) ? 'included' : 'not included'}`,
   );
   const changes = describeChanges(component).map((c) => `- ${c}`);
+  const flow = flowOf(component);
   return [
     `# ${component.id}`,
     '',
     `> ${component.summary}`,
+    '',
+    '[Back to the component catalog](../README.md)',
     '',
     '## What it does',
     '',
@@ -68,6 +90,14 @@ export function renderComponentMarkdown(component: Component): string {
           ...component.requiredCommands.map((c) => `- \`${c}\``),
           '',
         ]),
+    ...(flow === undefined
+      ? []
+      : [
+          '## Git flow',
+          '',
+          `Specific to the ${FLOW_LABELS[flow]} git flow: \`clonk init\` only installs or offers it for that choice.`,
+          '',
+        ]),
     '## Included in presets',
     '',
     ...presets,
@@ -79,29 +109,63 @@ export function renderComponentMarkdown(component: Component): string {
   ].join('\n');
 }
 
+function anchor(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9 -]/g, '')
+    .trim()
+    .replace(/ /g, '-');
+}
+
+function notes(component: Component): string {
+  const parts: string[] = [];
+  if (component.requiredCommands.length > 0) {
+    parts.push(`needs ${component.requiredCommands.map((c) => `\`${c}\``).join(', ')}`);
+  }
+  const flow = flowOf(component);
+  if (flow !== undefined) parts.push(`git flow: ${FLOW_LABELS[flow]}`);
+  return parts.join('; ');
+}
+
 /** The index page listing every component by kind. */
 export function renderIndexMarkdown(catalog: Catalog): string {
+  const kinds = KINDS.filter((kind) => catalog.byKind(kind).length > 0);
   const lines = [
     '# Component catalog',
     '',
-    'Everything clonk can install, with what it does and what it costs. Run `clonk info <component>`',
-    'for the same information in your terminal.',
+    'Everything clonk can install, with what it does and what it costs. Each name links to a page',
+    'with the details; `clonk info <component>` shows the same page in your terminal.',
+    '',
+    '**How to read the tables**',
+    '',
+    '- `minimal`, `default` and `custom` are the presets `clonk init` offers; ✓ means the preset',
+    '  includes the component and a dash means it does not. `custom` starts from the default set and',
+    '  asks which agents, commands, skills, hooks, rules, MCP servers, CI workflows and repository',
+    '  files to keep.',
+    '- Notes: "needs" lists commands you must install yourself (clonk never installs them, and',
+    '  `clonk doctor` checks them). "git flow" marks components that `clonk init` installs or offers',
+    '  only for that git flow.',
     '',
     'This directory is generated from the templates. Do not edit it by hand: run `npm run docs`.',
     '',
+    '## Contents',
+    '',
+    ...kinds.map(
+      (kind) =>
+        `- [${KIND_TITLES[kind]}](#${anchor(KIND_TITLES[kind])}) (${catalog.byKind(kind).length})`,
+    ),
+    '',
   ];
-  for (const kind of KINDS) {
-    const components = catalog.byKind(kind);
-    if (components.length === 0) continue;
+  for (const kind of kinds) {
     lines.push(
       `## ${KIND_TITLES[kind]}`,
       '',
-      '| Component | Summary | minimal | default | custom |',
-      '|---|---|---|---|---|',
+      '| Component | Summary | minimal | default | custom | Notes |',
+      '|---|---|:---:|:---:|:---:|---|',
     );
-    for (const c of components) {
-      const marks = PRESETS.map((p) => (c.presets.includes(p) ? 'yes' : '-'));
-      lines.push(`| [${c.id}](${c.id}.md) | ${c.summary} | ${marks.join(' | ')} |`);
+    for (const c of catalog.byKind(kind)) {
+      const marks = PRESETS.map((p) => (c.presets.includes(p) ? '✓' : '–'));
+      lines.push(`| [${c.id}](${c.id}.md) | ${c.summary} | ${marks.join(' | ')} | ${notes(c)} |`);
     }
     lines.push('');
   }

@@ -2,6 +2,8 @@
 
 > Renovate dependency updates, targeting release branches only
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds renovate.json, a host-neutral Renovate configuration for the feature to release to main git
@@ -29,6 +31,10 @@ renovate.json or any other file.
 
 - `A Renovate installation (GitHub app or a self-hosted runner)`
 - `git flow feature to release to main (rule/gitflow)`
+
+## Git flow
+
+Specific to the feature to release to main git flow: `clonk init` only installs or offers it for that choice.
 
 ## Included in presets
 

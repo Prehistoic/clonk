@@ -2,6 +2,8 @@
 
 > Step-by-step reasoning tool for complex problems (Sequential Thinking)
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds an entry to .mcp.json that starts the Sequential Thinking MCP server

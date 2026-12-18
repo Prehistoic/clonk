@@ -2,6 +2,8 @@
 
 > One wrapper that runs the stack's lint, format, test and security tools safely
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds `.claude/hooks/run-tool.sh <role>`, which runs the tools your stack declares for a role

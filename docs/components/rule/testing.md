@@ -2,6 +2,8 @@
 
 > Testing rules loaded in every session
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Short testing rules Claude follows in every session: a behaviour change comes with a test, a bug

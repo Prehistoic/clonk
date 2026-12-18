@@ -2,6 +2,8 @@
 
 > Implement behaviour test-first: failing test, minimal change, refactor
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 A procedure for building new behaviour and fixing bugs test-first: write a failing test, make the

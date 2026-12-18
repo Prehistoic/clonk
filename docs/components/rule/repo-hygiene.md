@@ -2,6 +2,8 @@
 
 > A few always-true repository invariants
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Short rules loaded in every session: keep the changelog current and use Conventional Commits. It

@@ -2,6 +2,8 @@
 
 > Scans for secrets before Claude commits
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds a PreToolUse hook, `.claude/hooks/commit-gate.sh`, that notices when Claude is about to run

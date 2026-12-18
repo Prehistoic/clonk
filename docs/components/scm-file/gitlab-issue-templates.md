@@ -2,6 +2,8 @@
 
 > Bug and feature issue templates
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds .gitlab/issue_templates/Bug.md and Feature.md, selectable from the description box when

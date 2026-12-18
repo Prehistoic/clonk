@@ -2,6 +2,8 @@
 
 > Review changes for security problems and run the stack scanners
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 A procedure for reviewing a change for security issues and running the project's static analysis,

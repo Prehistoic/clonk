@@ -2,6 +2,8 @@
 
 > Renovate dependency updates, targeting the default branch
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds renovate.json, a host-neutral Renovate configuration for the feature to main git flow.
@@ -28,6 +30,10 @@ review; lower prConcurrentLimit or widen the schedule if that is too much.
 ## Requires
 
 - `A Renovate installation (GitHub app or a self-hosted runner)`
+
+## Git flow
+
+Specific to the feature to main git flow: `clonk init` only installs or offers it for that choice.
 
 ## Included in presets
 

@@ -2,6 +2,8 @@
 
 > Blocks destructive shell commands and commits or pushes to protected branches
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds a PreToolUse hook, `.claude/hooks/guard-bash.sh`, that runs before every Bash call and blocks

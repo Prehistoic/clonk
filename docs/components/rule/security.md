@@ -2,6 +2,8 @@
 
 > Security rules loaded in every session
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Short security rules Claude follows in every session: secrets only from environment variables,

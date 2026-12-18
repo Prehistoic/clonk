@@ -10,6 +10,7 @@ import {
   renderCatalogListing,
   renderComponentMarkdown,
   renderComponentText,
+  renderIndexMarkdown,
 } from '../src/core/docs.js';
 
 const docsRoot = resolve(import.meta.dirname, '..', 'docs', 'components');
@@ -45,6 +46,32 @@ describe('rendering', () => {
     expect(text).toContain('Presets');
     expect(text).toContain('[ok] minimal');
     expect(text).toContain('.claude/commands/review.md (created)');
+  });
+
+  it('builds an index with a table of contents, marks and notes', async () => {
+    const catalog = await loadCatalog();
+    const index = renderIndexMarkdown(catalog);
+    expect(index).toContain('## Contents');
+    expect(index).toContain('- [Slash commands](#slash-commands)');
+    expect(index).toContain('| Component | Summary | minimal | default | custom | Notes |');
+    expect(index).toContain('| [command/review](command/review.md) |');
+    const row = (id: string) => index.split('\n').find((l) => l.startsWith(`| [${id}]`)) ?? '';
+    expect(row('command/review')).toMatch(/\| ✓ \| ✓ \| ✓ \|/);
+    expect(row('rule/security')).toMatch(/\| – \| ✓ \| ✓ \|/);
+    expect(row('rule/gitflow')).toContain('git flow: feature to release to main');
+    expect(row('rule/basic-gitflow')).toContain('git flow: feature to main');
+    const needing = catalog.components.find((c) => c.requiredCommands.length > 0);
+    if (needing === undefined) throw new Error('no component declares requiredCommands');
+    expect(row(needing.id)).toContain(`needs \`${needing.requiredCommands[0]}\``);
+    for (const c of catalog.components) expect(index).toContain(`](${c.id}.md)`);
+  });
+
+  it('links each component page back to the catalog', async () => {
+    const component = (await loadCatalog()).get('rule/gitflow');
+    if (component === undefined) throw new Error('rule/gitflow is missing from the catalog');
+    const markdown = renderComponentMarkdown(component);
+    expect(markdown).toContain('(../README.md)');
+    expect(markdown).toContain('## Git flow');
   });
 
   it('is deterministic', async () => {

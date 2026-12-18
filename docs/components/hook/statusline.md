@@ -2,6 +2,8 @@
 
 > A status line showing repo, branch, model, context bar, cost, lines changed and usage
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds `.claude/statusline.sh` and points Claude Code's `statusLine` setting at it. It prints one

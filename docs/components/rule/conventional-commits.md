@@ -2,6 +2,8 @@
 
 > Conventional Commits and one-concern-per-commit conventions
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds a rule that Claude follows whenever it writes a commit message or prepares a commit. Messages

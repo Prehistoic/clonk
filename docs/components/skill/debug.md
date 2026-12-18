@@ -2,6 +2,8 @@
 
 > Find a root cause before fixing: reproduce, isolate, hypothesise, verify
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 A procedure for investigating failing tests and unexpected behaviour: reproduce it, narrow it

@@ -2,6 +2,8 @@
 
 > Read-only security audit of the repository or a branch
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 A read-only subagent that audits the whole repository, or the changes on a branch, for security

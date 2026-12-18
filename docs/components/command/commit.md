@@ -2,6 +2,8 @@
 
 > Commit the current changes with a Conventional Commits message
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Looks at the staged and unstaged changes, groups them into focused commits, and writes each

@@ -2,6 +2,8 @@
 
 > Write or update README, docs and docstrings from the code
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 A procedure for writing or updating a README, documentation pages and docstrings by reading the

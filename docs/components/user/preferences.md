@@ -2,6 +2,8 @@
 
 > Your working preferences in ~/.claude/CLAUDE.md, applied to every project
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds a clonk-managed section to ~/.claude/CLAUDE.md with engineering, security, safety and commit

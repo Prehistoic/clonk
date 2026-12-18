@@ -2,6 +2,8 @@
 
 > A pre-commit configuration that runs the secrets scan and linter
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds .pre-commit-config.yaml with local hooks that call .claude/hooks/run-tool.sh for the secrets

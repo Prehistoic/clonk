@@ -2,6 +2,8 @@
 
 > Run Bash commands through rtk, which shortens their output
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds a PreToolUse hook for the Bash tool to ~/.claude/settings.json that runs `rtk hook claude`.

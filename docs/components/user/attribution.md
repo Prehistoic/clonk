@@ -2,6 +2,8 @@
 
 > No Claude attribution in commits and pull requests
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Sets attribution.commit and attribution.pr to empty strings in ~/.claude/settings.json, so Claude

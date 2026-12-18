@@ -2,6 +2,8 @@
 
 > GitHub Actions: pull requests into main must come from release/<version>
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds .github/workflows/branch-policy.yml and .github/scripts/check-branch-policy.sh, which fail a
@@ -27,6 +29,10 @@ one.
 
 - `GitHub Actions`
 - `git flow feature to release to main (rule/gitflow)`
+
+## Git flow
+
+Specific to the feature to release to main git flow: `clonk init` only installs or offers it for that choice.
 
 ## Included in presets
 

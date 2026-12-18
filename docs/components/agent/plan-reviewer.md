@@ -2,6 +2,8 @@
 
 > Reviews an implementation plan for gaps and risks before work starts
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 A read-only subagent that critiques a plan: missing steps, unstated assumptions, risky ordering,
