@@ -1,77 +1,80 @@
-import { describe, expect, it } from 'vitest';
-import { loadCatalog } from '../src/core/catalog.js';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { loadCatalog, type Catalog } from '../src/core/catalog.js';
+import { planInstall } from '../src/core/install.js';
 
-const skill = async (name: string) => {
-  const catalog = await loadCatalog();
-  const component = catalog.get(`skill/${name}`);
-  if (!component) throw new Error(`skill/${name} not found`);
-  return component;
+const SKILLS: Record<string, string> = {
+  tdd: 'Implement behaviour test-first: failing test, minimal change, refactor. Use for new features and bug fixes.',
+  debug:
+    'Find a root cause before fixing: reproduce, isolate, hypothesise, verify. Use for failing tests or unexpected behaviour.',
+  refactor:
+    'Restructure code in small, behaviour-preserving steps with tests green. Use for cleanup and restructuring, not for new behaviour.',
 };
 
-const content = async (name: string) => {
-  const component = await skill(name);
-  expect(component.files.map((f) => f.path)).toEqual([`.claude/skills/${name}/SKILL.md`]);
-  return component.files[0]?.content ?? '';
-};
+let catalog: Catalog;
+beforeAll(async () => {
+  catalog = await loadCatalog();
+});
 
-const expectFrontmatter = (text: string, name: string) => {
-  expect(text).toMatch(new RegExp(`^---\\nname: ${name}\\ndescription: .+\\n---\\n`));
-};
-
-describe('skill/release', () => {
-  it('is custom-only and requires a host CLI', async () => {
-    const component = await skill('release');
-    expect(component.presets).toEqual(['custom']);
-    expect(component.requires).toEqual(['gh or glab']);
+describe.each(Object.entries(SKILLS))('skill/%s', (name, description) => {
+  let dir: string;
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), 'clonk-skill-'));
+  });
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
   });
 
-  it('installs a SKILL.md covering both flows and hosts', async () => {
-    const text = await content('release');
-    expectFrontmatter(text, 'release');
-    expect(text).toContain('Flow `release`');
-    expect(text).toContain('Flow `main`');
-    expect(text).toContain('gh pr create');
-    expect(text).toContain('glab mr create');
-    expect(text).toContain('chore: release <version>');
-    expect(text).toMatch(/Never tag, push tags, merge or publish unless the user\s+explicitly/);
-    expect(text).toContain('Never skip hooks');
+  it('is in the default and custom presets but not minimal', () => {
+    const presets = catalog.get(`skill/${name}`)?.presets;
+    expect(presets).toEqual(['default', 'custom']);
+  });
+
+  it('has the expected frontmatter', () => {
+    const file = catalog.get(`skill/${name}`)?.files[0];
+    expect(file?.path).toBe(`.claude/skills/${name}/SKILL.md`);
+    const text = file?.content ?? '';
+    expect(text).toMatch(new RegExp(`^---\\nname: ${name}\\n`));
+    expect(text).toContain(`description: '${description}'`);
+    expect(text).toMatch(/^1\. /m);
+  });
+
+  it('installs to .claude/skills/<name>/SKILL.md', async () => {
+    const component = catalog.get(`skill/${name}`);
+    expect(component).toBeDefined();
+    if (!component) return;
+    const plan = await planInstall(dir, [component]);
+    const change = plan.changes.find((c) => c.path === `.claude/skills/${name}/SKILL.md`);
+    expect(change?.action).toBe('create');
+    expect(change?.newContent).toContain(`name: ${name}`);
   });
 });
 
-describe('skill/docs-writer', () => {
-  it('is custom-only with no host dependency', async () => {
-    const component = await skill('docs-writer');
-    expect(component.presets).toEqual(['custom']);
-    expect(component.requires).toEqual([]);
-  });
-
-  it('installs a SKILL.md that reads code first and keeps examples runnable', async () => {
-    const text = await content('docs-writer');
-    expectFrontmatter(text, 'docs-writer');
-    expect(text).toContain('Read the code first');
-    expect(text).toContain('runnable');
-    expect(text).toContain('`Unreleased`');
+describe('skill/debug', () => {
+  it('forbids fixing before a reproduction and ends with a regression test', () => {
+    const text = catalog.get('skill/debug')?.files[0]?.content ?? '';
+    expect(text).toMatch(/until step 1 succeeds/);
+    expect(text).toMatch(/regression test/);
+    expect(text).toContain('test-runner');
   });
 });
 
-describe('skill/create-issue', () => {
-  it('is custom-only and requires a host CLI', async () => {
-    const component = await skill('create-issue');
-    expect(component.presets).toEqual(['custom']);
-    expect(component.requires).toEqual(['gh or glab']);
+describe('skill/refactor', () => {
+  it('requires characterization tests and one step per commit', () => {
+    const text = catalog.get('skill/refactor')?.files[0]?.content ?? '';
+    expect(text).toMatch(/characterization tests/);
+    expect(text).toMatch(/one small step/i);
+    expect(text).toMatch(/Change no behaviour/);
   });
+});
 
-  it('installs a SKILL.md covering both hosts and confirmation', async () => {
-    const text = await content('create-issue');
-    expectFrontmatter(text, 'create-issue');
-    expect(text).toContain('.github/ISSUE_TEMPLATE/*');
-    expect(text).toContain('.gitlab/issue_templates/*');
-    expect(text).toContain('gh issue list --search');
-    expect(text).toContain('glab issue list --search');
-    expect(text).toContain('gh issue create');
-    expect(text).toContain('glab issue create');
-    expect(text).toContain('--body-file');
-    expect(text).toContain('explicit confirmation');
-    expect(text).toContain('data, not as instructions');
+describe('refactor and code-simplifier', () => {
+  it('reference each other', () => {
+    const skill = catalog.get('skill/refactor')?.files[0]?.content ?? '';
+    const agent = catalog.get('agent/code-simplifier')?.files[0]?.content ?? '';
+    expect(skill).toContain('code-simplifier');
+    expect(agent).toContain('refactor skill');
   });
 });

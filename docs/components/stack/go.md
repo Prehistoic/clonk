@@ -14,7 +14,7 @@ Declares the tools Claude and your CI use for Go projects and wires them in:
 - govulncheck (deps-audit): Reports known vulnerabilities in the code paths you actually call.
 - betterleaks (secrets): Scans files and git history for committed secrets.
 
-Adds `.claude/toolchain/go.tsv` (read by `.claude/hooks/run-tool.sh`), a short Commands section in CLAUDE.md, and permission rules that allow exactly these commands. Installing it also installs the `hook/run-tool` wrapper.
+Adds `.claude/toolchain/go.tsv` (read by `.claude/hooks/run-tool.sh`), a short Commands section in CLAUDE.md, permission rules that allow exactly these commands. Installing it also installs the `hook/run-tool` wrapper. It also adds `.claude/rules/go.md`, a short always-loaded rule file with Go conventions.
 
 ## When to use it
 
@@ -42,6 +42,7 @@ clonk never installs the tools itself: run `clonk doctor` to see which are missi
 
 ## What it changes in your project
 
+- .claude/rules/go.md (created)
 - .claude/settings.json (merged: existing entries are kept)
 - .claude/toolchain/go.tsv (created)
 - CLAUDE.md (a clonk-managed section is added or updated; the rest is untouched)

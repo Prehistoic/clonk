@@ -1,0 +1,13 @@
+summary: 'Testing rules loaded in every session'
+description: |
+  Short testing rules Claude follows in every session: a behaviour change comes with a test, a bug
+  fix starts with a failing regression test, tests are deterministic and isolated, and failures are
+  reported honestly instead of being papered over.
+whenToUse: |
+  In any repository with automated tests, or one that should get them.
+tradeoffs: |
+  Claude will write tests first for bug fixes, which is slower for quick patches. Rules load into
+  every session, so this one is kept short.
+presets:
+  - default
+  - custom

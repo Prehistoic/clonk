@@ -58,6 +58,16 @@ export function renderComponentMarkdown(component: Component): string {
     '',
     bullets(component.requires, 'Nothing beyond Claude Code itself.'),
     '',
+    ...(component.requiredCommands.length === 0
+      ? []
+      : [
+          '## Required commands',
+          '',
+          'Install these yourself; clonk never installs them. `clonk doctor` checks they are on your PATH.',
+          '',
+          ...component.requiredCommands.map((c) => `- \`${c}\``),
+          '',
+        ]),
     '## Included in presets',
     '',
     ...presets,
@@ -140,6 +150,14 @@ export function renderComponentText(
         ? indent('Nothing beyond Claude Code itself.')
         : indent(component.requires.join('\n')),
     ),
+    ...(component.requiredCommands.length === 0
+      ? []
+      : section(
+          'Required commands',
+          indent(
+            `Install these yourself; clonk never installs them.\n${component.requiredCommands.join('\n')}`,
+          ),
+        )),
     ...section('Presets', indent(presets)),
     ...section('Changes', indent(changes.join('\n'))),
   ]

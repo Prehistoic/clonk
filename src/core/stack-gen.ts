@@ -80,7 +80,10 @@ function renderMeta(toolchain: Toolchain): string {
       `Declares the tools Claude and your CI use for ${title} projects and wires them in:\n\n${list}\n\n` +
       'Adds `.claude/toolchain/' +
       `${toolchain.stack}.tsv` +
-      '` (read by `.claude/hooks/run-tool.sh`), a short Commands section in CLAUDE.md, and permission rules that allow exactly these commands. Installing it also installs the `hook/run-tool` wrapper.\n',
+      '` (read by `.claude/hooks/run-tool.sh`), a short Commands section in CLAUDE.md, permission rules that allow exactly these commands. Installing it also installs the `hook/run-tool` wrapper.' +
+      (toolchain.rule === null
+        ? '\n'
+        : ` It also adds \`.claude/rules/${toolchain.stack}.md\`, a short always-loaded rule file with ${title} conventions.\n`),
     whenToUse: `In a ${title} project. Without it Claude guesses which linter or test runner to use, and nothing checks for vulnerable dependencies or committed secrets.\n`,
     tradeoffs:
       'clonk never installs the tools itself: run `clonk doctor` to see which are missing and how to install them. The permission rules allow only the exact commands listed here, so a tool you swap in needs its own rule.\n',
@@ -93,9 +96,12 @@ function renderMeta(toolchain: Toolchain): string {
 
 /** Everything a generated stack component consists of, keyed by path inside the component. */
 export function renderStackComponent(toolchain: Toolchain): Map<string, string> {
-  return new Map([
+  const files = new Map([
     ['component.yaml', renderMeta(toolchain)],
     ['claude-md.md', renderClaudeMd(toolchain)],
     [`files/${TABLE_DIR}/${toolchain.stack}.tsv`, renderTable(toolchain)],
   ]);
+  if (toolchain.rule !== null)
+    files.set(`files/.claude/rules/${toolchain.stack}.md`, toolchain.rule);
+  return files;
 }

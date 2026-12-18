@@ -20,7 +20,9 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 | [agent/build-validator](agent/build-validator.md) | Runs the project build and checks, and reports failures precisely | - | yes | yes |
 | [agent/code-simplifier](agent/code-simplifier.md) | Suggests simplifications for recently changed code | - | yes | yes |
 | [agent/plan-reviewer](agent/plan-reviewer.md) | Reviews an implementation plan for gaps and risks before work starts | - | yes | yes |
+| [agent/security-auditor](agent/security-auditor.md) | Read-only security audit of the repository or a branch | - | - | yes |
 | [agent/test-runner](agent/test-runner.md) | Runs the tests and explains failures | - | yes | yes |
+| [agent/test-writer](agent/test-writer.md) | Writes tests that match the existing style | - | - | yes |
 
 ## Slash commands
 
@@ -41,10 +43,13 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 |---|---|---|---|---|
 | [skill/agent-routing](skill/agent-routing.md) | Which subagent or command to use for which kind of task | - | - | yes |
 | [skill/create-issue](skill/create-issue.md) | Draft and file an issue on your Git host after checking templates and duplicates | - | - | yes |
+| [skill/debug](skill/debug.md) | Find a root cause before fixing: reproduce, isolate, hypothesise, verify | - | yes | yes |
 | [skill/docs-writer](skill/docs-writer.md) | Write or update README, docs and docstrings from the code | - | - | yes |
+| [skill/refactor](skill/refactor.md) | Restructure code in small, behaviour-preserving steps with tests green | - | yes | yes |
 | [skill/release](skill/release.md) | Prepare a release: version bump, changelog, release commit and pull request | - | - | yes |
 | [skill/repo-scaffolding](skill/repo-scaffolding.md) | How to set up or restructure a repository: layout, docs, tests, CI and security | - | - | yes |
 | [skill/security-review](skill/security-review.md) | Review changes for security problems and run the stack scanners | - | - | yes |
+| [skill/tdd](skill/tdd.md) | Implement behaviour test-first: failing test, minimal change, refactor | - | yes | yes |
 
 ## Hooks
 
@@ -76,12 +81,16 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 | [rule/conventional-commits](rule/conventional-commits.md) | Conventional Commits and one-concern-per-commit conventions | - | yes | yes |
 | [rule/gitflow](rule/gitflow.md) | Feature, release and main branches with versioned releases | - | - | yes |
 | [rule/repo-hygiene](rule/repo-hygiene.md) | A few always-true repository invariants | - | - | yes |
+| [rule/security](rule/security.md) | Security rules loaded in every session | - | yes | yes |
+| [rule/testing](rule/testing.md) | Testing rules loaded in every session | - | yes | yes |
 
 ## MCP servers
 
 | Component | Summary | minimal | default | custom |
 |---|---|---|---|---|
 | [mcp/context7](mcp/context7.md) | Up-to-date library documentation for Claude (Context7) | - | - | - |
+| [mcp/playwright](mcp/playwright.md) | Browser automation for Claude (Playwright) | - | - | - |
+| [mcp/sequential-thinking](mcp/sequential-thinking.md) | Step-by-step reasoning tool for complex problems (Sequential Thinking) | - | - | - |
 
 ## CI workflows
 
@@ -96,6 +105,7 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 
 | Component | Summary | minimal | default | custom |
 |---|---|---|---|---|
+| [repo-file/adr](repo-file/adr.md) | Architecture decision records in the Nygard format | - | - | yes |
 | [repo-file/changelog](repo-file/changelog.md) | A CHANGELOG.md in Keep a Changelog format | - | - | yes |
 | [repo-file/contributing](repo-file/contributing.md) | A short CONTRIBUTING.md describing the workflow | - | - | yes |
 | [repo-file/pre-commit](repo-file/pre-commit.md) | A pre-commit configuration that runs the secrets scan and linter | - | - | yes |
@@ -114,6 +124,10 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 
 | Component | Summary | minimal | default | custom |
 |---|---|---|---|---|
+| [user/attribution](user/attribution.md) | No Claude attribution in commits and pull requests | - | - | - |
 | [user/permissions](user/permissions.md) | Safe permission defaults for every project, in ~/.claude/settings.json | - | - | - |
 | [user/preferences](user/preferences.md) | Your working preferences in ~/.claude/CLAUDE.md, applied to every project | - | - | - |
+| [user/privacy](user/privacy.md) | Turn off telemetry, error reporting and other non-essential traffic | - | - | - |
+| [user/rtk](user/rtk.md) | Run Bash commands through rtk, which shortens their output | - | - | - |
 | [user/statusline](user/statusline.md) | The clonk status line in every project | - | - | - |
+| [user/voice](user/voice.md) | Voice dictation on, in tap mode | - | - | - |

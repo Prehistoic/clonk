@@ -10,7 +10,7 @@ description: |
   - govulncheck (deps-audit): Reports known vulnerabilities in the code paths you actually call.
   - betterleaks (secrets): Scans files and git history for committed secrets.
 
-  Adds `.claude/toolchain/go.tsv` (read by `.claude/hooks/run-tool.sh`), a short Commands section in CLAUDE.md, and permission rules that allow exactly these commands. Installing it also installs the `hook/run-tool` wrapper.
+  Adds `.claude/toolchain/go.tsv` (read by `.claude/hooks/run-tool.sh`), a short Commands section in CLAUDE.md, permission rules that allow exactly these commands. Installing it also installs the `hook/run-tool` wrapper. It also adds `.claude/rules/go.md`, a short always-loaded rule file with Go conventions.
 whenToUse: |
   In a Go project. Without it Claude guesses which linter or test runner to use, and nothing checks for vulnerable dependencies or committed secrets.
 tradeoffs: |
