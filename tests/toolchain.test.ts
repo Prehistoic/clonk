@@ -11,6 +11,7 @@ import {
   ToolchainError,
   checkTool,
   declareLines,
+  fileDeclarations,
   findMissing,
   compareVersions,
   extractVersion,
@@ -108,6 +109,7 @@ describe('checkTool', () => {
     installDownload: null,
     installFallback: null,
     installAfter: null,
+    declaredIn: null,
   };
   const exec =
     (code: number, output: string): Exec =>
@@ -297,15 +299,47 @@ describe('declaring tools for the whole team', () => {
     expect(lines.at(-1)).toBe('go install tool');
   });
 
-  it('declares Python tools in requirements-dev.txt only outside uv projects', async () => {
-    const missing = () => Promise.resolve({ code: 127, output: '' });
-    const plain = await findMissing(await loadToolchain('python'), dir, missing);
-    expect([...plain.declarations.keys()]).toEqual(['requirements-dev.txt']);
-    const lines = plain.declarations.get('requirements-dev.txt') ?? [];
+  it('lists every Python tool in requirements-dev.txt outside uv projects, installed or not', async () => {
+    const declared = await fileDeclarations(await loadToolchain('python'), dir);
+    const lines = declared.get('requirements-dev.txt') ?? [];
     expect(lines.filter((l) => l === 'ruff>=0.6.0')).toHaveLength(1);
+    expect(lines).toContain('pytest>=8.0.0');
     writeFileSync(join(dir, 'pyproject.toml'), '[project]\nname = "x"\n');
-    const uv = await findMissing(await loadToolchain('python'), dir, missing);
-    expect(uv.declarations.size).toBe(0);
-    expect(uv.commands.map((c) => c.command.join(' '))).toContain('uv add --dev ruff');
+    expect((await fileDeclarations(await loadToolchain('python'), dir)).size).toBe(0);
+  });
+
+  it('still plans a command for a tool that is installed but not declared', async () => {
+    const present = () => Promise.resolve({ code: 0, output: 'x 99.0.0' });
+    writeFileSync(join(dir, 'pyproject.toml'), '[project]\nname = "x"\n');
+    const first = await findMissing(await loadToolchain('python'), dir, present);
+    expect(first.missing).toEqual([]);
+    expect(first.commands.map((c) => c.command.join(' '))).toContain('uv add --dev ruff');
+    writeFileSync(
+      join(dir, 'pyproject.toml'),
+      '[project]\nname = "x"\n[dependency-groups]\ndev = ["ruff>=0.6", "mypy", "pytest", "bandit", "pip-audit"]\n',
+    );
+    expect((await findMissing(await loadToolchain('python'), dir, present)).commands).toEqual([]);
+  });
+
+  it('plans nothing for a declared, installed non-uv Python project, and only the install if missing', async () => {
+    const tc = await loadToolchain('python');
+    for (const [file, lines] of await fileDeclarations(tc, dir))
+      await declareLines(dir, file, lines);
+    const present = () => Promise.resolve({ code: 0, output: 'x 99.0.0' });
+    expect((await findMissing(tc, dir, present)).commands).toEqual([]);
+    const absent = () => Promise.resolve({ code: 127, output: '' });
+    const lines = (await findMissing(tc, dir, absent)).commands.map((c) => c.command.join(' '));
+    expect(lines).toEqual(['uv venv --allow-existing', 'uv pip install -r requirements-dev.txt']);
+  });
+
+  it('knows a Go tool is declared when go.mod has its tool directive', async () => {
+    const present = () => Promise.resolve({ code: 0, output: 'x 99.0.0' });
+    const tc = await loadToolchain('go');
+    expect((await findMissing(tc, dir, present)).commands.length).toBeGreaterThan(0);
+    writeFileSync(
+      join(dir, 'go.mod'),
+      'module x\n\ntool (\n\tgithub.com/golangci/golangci-lint/cmd/golangci-lint\n\tgithub.com/securego/gosec/v2/cmd/gosec\n\tgolang.org/x/vuln/cmd/govulncheck\n)\n',
+    );
+    expect((await findMissing(tc, dir, present)).commands).toEqual([]);
   });
 });

@@ -94,8 +94,9 @@ SHA-256 checksum is verified; other system tools, such as `go` or `cargo`, are n
 
 ### Sharing the tools with your team
 
-The tools `init` installs are recorded in the project's own dependency files, so a teammate who
-clones the repository gets them with the usual install step:
+`init` records every tool of the stack in the project's own dependency files, whether or not it is
+installed on your machine, so a teammate who clones the repository gets them with the usual install
+step:
 
 | Stack      | Recorded in                                                | A teammate runs                                          |
 | ---------- | ---------------------------------------------------------- | -------------------------------------------------------- |

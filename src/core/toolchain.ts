@@ -44,6 +44,8 @@ export interface Tool {
    * clones the project, then `prepare` once and `run` once.
    */
   installFallback: { file: string; line: string; prepare: string[]; run: string[] } | null;
+  /** Where the tool is recorded once installed, so clonk can tell it is declared for the team. */
+  declaredIn: { file: string; contains: string } | null;
   /** Run once after the `installRun` commands of every tool being installed (for example Go's). */
   installAfter: string[] | null;
 }
@@ -154,6 +156,17 @@ function parseTools(source: string, raw: unknown, issues: string[]): Tool[] {
         installFallback = { file, line, prepare, run: fallbackRun };
       }
     }
+    const declaredRaw = entry['declaredIn'];
+    let declaredIn: Tool['declaredIn'] = null;
+    if (declaredRaw !== undefined) {
+      const file = isRecord(declaredRaw) ? declaredRaw['file'] : undefined;
+      const contains = isRecord(declaredRaw) ? declaredRaw['contains'] : undefined;
+      if (typeof file !== 'string' || typeof contains !== 'string' || contains === '') {
+        issues.push(`${label}: 'declaredIn' needs 'file' and 'contains'`);
+      } else {
+        declaredIn = { file, contains };
+      }
+    }
     const installAfter =
       entry['installAfter'] === undefined ? null : strings(entry['installAfter']);
     if (entry['installAfter'] !== undefined && installAfter === null) {
@@ -181,6 +194,7 @@ function parseTools(source: string, raw: unknown, issues: string[]): Tool[] {
       installDownload,
       installFallback,
       installAfter,
+      declaredIn,
     });
   });
   return tools;
@@ -368,7 +382,50 @@ async function isUvProject(cwd: string): Promise<boolean> {
   }
 }
 
-/** The tools that are missing or outdated, with the commands that would install them. */
+async function readIfExists(path: string): Promise<string | null> {
+  try {
+    return await readFile(path, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+/** True when the project's own dependency files already list the tool. */
+async function isDeclared(tool: Tool, cwd: string, uvProject: boolean): Promise<boolean> {
+  if (tool.installFallback !== null && !uvProject) {
+    const { file, line } = tool.installFallback;
+    const names = ((await readIfExists(join(cwd, file))) ?? '').split('\n').map(requirementName);
+    return names.includes(requirementName(line));
+  }
+  if (tool.declaredIn === null) return true;
+  const text = await readIfExists(join(cwd, tool.declaredIn.file));
+  return text?.includes(tool.declaredIn.contains) ?? false;
+}
+
+/**
+ * Lines that go into dependency files `clonk` can write itself (Python outside a uv project), for
+ * every tool of the stack whether or not it is installed here, so the whole team gets them.
+ */
+export async function fileDeclarations(
+  toolchain: Toolchain,
+  cwd: string,
+): Promise<Map<string, string[]>> {
+  const declarations = new Map<string, string[]>();
+  if (await isUvProject(cwd)) return declarations;
+  for (const tool of toolchain.tools) {
+    if (tool.installFallback === null) continue;
+    const { file, line } = tool.installFallback;
+    const lines = declarations.get(file) ?? [];
+    if (!lines.includes(line)) declarations.set(file, [...lines, line]);
+  }
+  return declarations;
+}
+
+/**
+ * What is left to do after the files are written: the tools that are missing here or not yet
+ * recorded in the project's dependency files, and the commands that fix both.
+ */
 export async function findMissing(
   toolchain: Toolchain,
   cwd: string,
@@ -377,31 +434,29 @@ export async function findMissing(
   missing: Tool[];
   commands: { command: string[]; tools: string[] }[];
   downloads: Tool[];
-  /** Lines to add to dependency files so the tools are declared for everyone, by file. */
-  declarations: Map<string, string[]>;
 }> {
+  const uvProject = await isUvProject(cwd);
   const missing: Tool[] = [];
+  const needed: Tool[] = [];
   for (const tool of toolchain.tools) {
-    if ((await checkTool(tool, cwd, exec)).state !== 'ok') missing.push(tool);
+    const absent = (await checkTool(tool, cwd, exec)).state !== 'ok';
+    if (absent) missing.push(tool);
+    if (absent || !(await isDeclared(tool, cwd, uvProject))) needed.push(tool);
   }
   // Tools that share a command (ruff and ruff-format) are installed once.
-  const uvProject = await isUvProject(cwd);
   const byCommand = new Map<string, { command: string[]; tools: string[] }>();
   const add = (command: string[], tool?: string) => {
     const key = command.join('\0');
     const entry = byCommand.get(key) ?? { command, tools: [] };
-    if (tool !== undefined) entry.tools.push(tool);
+    if (tool !== undefined && !entry.tools.includes(tool)) entry.tools.push(tool);
     byCommand.set(key, entry);
   };
-  const declarations = new Map<string, string[]>();
   const after = new Map<string, string[]>();
-  for (const tool of missing) {
+  for (const tool of needed) {
     if (tool.installFallback !== null && !uvProject) {
-      const { file, line, prepare, run } = tool.installFallback;
-      const lines = declarations.get(file) ?? [];
-      if (!lines.includes(line)) declarations.set(file, [...lines, line]);
-      add(prepare);
-      add(run, tool.id);
+      // The file already lists it; only the virtualenv install is left.
+      add(tool.installFallback.prepare);
+      add(tool.installFallback.run, tool.id);
     } else if (tool.installRun !== null) {
       add(tool.installRun, tool.id);
       if (tool.installAfter !== null) after.set(tool.installAfter.join('\0'), tool.installAfter);
@@ -412,7 +467,6 @@ export async function findMissing(
     missing,
     commands: [...byCommand.values()],
     downloads: missing.filter((tool) => tool.installDownload !== null),
-    declarations,
   };
 }
 

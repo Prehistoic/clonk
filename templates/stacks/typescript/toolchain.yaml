@@ -11,6 +11,9 @@ tools:
     required: true
     install: npm install --save-dev eslint @eslint/js
     installRun: [npm, install, --save-dev, eslint, '@eslint/js']
+    declaredIn:
+      file: package.json
+      contains: '"eslint"'
   - id: typescript-eslint
     role: lint
     summary: Lets ESLint read TypeScript and adds TypeScript-aware rules.
@@ -20,6 +23,9 @@ tools:
     required: true
     install: npm install --save-dev typescript-eslint
     installRun: [npm, install, --save-dev, typescript-eslint]
+    declaredIn:
+      file: package.json
+      contains: '"typescript-eslint"'
   - id: prettier
     role: format
     summary: Opinionated code formatter.
@@ -30,6 +36,9 @@ tools:
     required: true
     install: npm install --save-dev prettier
     installRun: [npm, install, --save-dev, prettier]
+    declaredIn:
+      file: package.json
+      contains: '"prettier"'
   - id: tsc
     role: typecheck
     summary: The TypeScript compiler, used only to check types.
@@ -40,6 +49,9 @@ tools:
     required: true
     install: npm install --save-dev typescript
     installRun: [npm, install, --save-dev, typescript]
+    declaredIn:
+      file: package.json
+      contains: '"typescript"'
   - id: vitest
     role: test
     summary: Test runner.
@@ -50,6 +62,9 @@ tools:
     required: true
     install: npm install --save-dev vitest
     installRun: [npm, install, --save-dev, vitest]
+    declaredIn:
+      file: package.json
+      contains: '"vitest"'
   - id: eslint-plugin-security
     role: sast
     summary: ESLint rules that flag risky patterns such as eval and unsafe regexes.
@@ -59,6 +74,9 @@ tools:
     required: true
     install: npm install --save-dev eslint-plugin-security
     installRun: [npm, install, --save-dev, eslint-plugin-security]
+    declaredIn:
+      file: package.json
+      contains: '"eslint-plugin-security"'
   - id: npm-audit
     role: deps-audit
     summary: Checks dependencies against the npm advisory database.

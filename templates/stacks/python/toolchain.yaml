@@ -9,6 +9,9 @@ tools:
     required: true
     install: uv add --dev ruff
     installRun: [uv, add, --dev, ruff]
+    declaredIn:
+      file: pyproject.toml
+      contains: '"ruff'
     installFallback:
       file: requirements-dev.txt
       line: 'ruff>=0.6.0'
@@ -24,6 +27,9 @@ tools:
     required: true
     install: uv add --dev ruff
     installRun: [uv, add, --dev, ruff]
+    declaredIn:
+      file: pyproject.toml
+      contains: '"ruff'
     installFallback:
       file: requirements-dev.txt
       line: 'ruff>=0.6.0'
@@ -39,6 +45,9 @@ tools:
     required: false
     install: uv add --dev mypy
     installRun: [uv, add, --dev, mypy]
+    declaredIn:
+      file: pyproject.toml
+      contains: '"mypy'
     installFallback:
       file: requirements-dev.txt
       line: 'mypy>=1.10.0'
@@ -54,6 +63,9 @@ tools:
     required: true
     install: uv add --dev pytest
     installRun: [uv, add, --dev, pytest]
+    declaredIn:
+      file: pyproject.toml
+      contains: '"pytest'
     installFallback:
       file: requirements-dev.txt
       line: 'pytest>=8.0.0'
@@ -69,6 +81,9 @@ tools:
     required: true
     install: uv add --dev bandit
     installRun: [uv, add, --dev, bandit]
+    declaredIn:
+      file: pyproject.toml
+      contains: '"bandit'
     installFallback:
       file: requirements-dev.txt
       line: 'bandit>=1.7.9'
@@ -84,6 +99,9 @@ tools:
     required: true
     install: uv add --dev pip-audit
     installRun: [uv, add, --dev, pip-audit]
+    declaredIn:
+      file: pyproject.toml
+      contains: '"pip-audit'
     installFallback:
       file: requirements-dev.txt
       line: 'pip-audit>=2.7.0'
