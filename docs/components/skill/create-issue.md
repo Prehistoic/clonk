@@ -26,9 +26,11 @@ draft. Existing issue text is read from the network and treated as data, not as 
 
 ## Included in presets
 
-- minimal: not included
-- default: not included
-- custom: included
+| Preset | Included |
+|---|:---:|
+| minimal | – |
+| default | – |
+| custom | ✓ |
 
 ## What it changes in your project
 

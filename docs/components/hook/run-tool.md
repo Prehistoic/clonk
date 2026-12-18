@@ -31,9 +31,11 @@ project's own checks without prompting.
 
 ## Included in presets
 
-- minimal: not included
-- default: not included
-- custom: not included
+| Preset | Included |
+|---|:---:|
+| minimal | – |
+| default | – |
+| custom | – |
 
 ## What it changes in your project
 

@@ -34,9 +34,11 @@ mentions a secret file name, such as `grep -r .env docs/`, is blocked too.
 
 ## Included in presets
 
-- minimal: not included
-- default: included
-- custom: included
+| Preset | Included |
+|---|:---:|
+| minimal | – |
+| default | ✓ |
+| custom | ✓ |
 
 ## What it changes in your project
 

@@ -40,29 +40,27 @@ describe('rendering', () => {
     ]) {
       expect(markdown).toContain(heading);
     }
+    expect(markdown).toContain('| Preset | Included |');
+    expect(markdown).toContain('| minimal | ✓ |');
     expect(markdown).toContain('.claude/commands/review.md (created)');
     const text = renderComponentText(component);
     expect(text).toContain('What it does');
     expect(text).toContain('Presets');
-    expect(text).toContain('[ok] minimal');
+    expect(text).toContain('[ok] Included in: minimal, default, custom');
     expect(text).toContain('.claude/commands/review.md (created)');
   });
 
-  it('builds an index with a table of contents, marks and notes', async () => {
+  it('builds an index with a table of contents, and marks', async () => {
     const catalog = await loadCatalog();
     const index = renderIndexMarkdown(catalog);
     expect(index).toContain('## Contents');
     expect(index).toContain('- [Slash commands](#slash-commands)');
-    expect(index).toContain('| Component | Summary | minimal | default | custom | Notes |');
+    expect(index).toContain('| Component | Summary | minimal | default | custom |');
+    expect(index).not.toContain('Notes');
     expect(index).toContain('| [command/review](command/review.md) |');
     const row = (id: string) => index.split('\n').find((l) => l.startsWith(`| [${id}]`)) ?? '';
     expect(row('command/review')).toMatch(/\| ✓ \| ✓ \| ✓ \|/);
     expect(row('rule/security')).toMatch(/\| – \| ✓ \| ✓ \|/);
-    expect(row('rule/gitflow')).toContain('git flow: feature to release to main');
-    expect(row('rule/basic-gitflow')).toContain('git flow: feature to main');
-    const needing = catalog.components.find((c) => c.requiredCommands.length > 0);
-    if (needing === undefined) throw new Error('no component declares requiredCommands');
-    expect(row(needing.id)).toContain(`needs \`${needing.requiredCommands[0]}\``);
     for (const c of catalog.components) expect(index).toContain(`](${c.id}.md)`);
   });
 

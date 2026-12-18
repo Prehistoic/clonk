@@ -27,9 +27,11 @@ it gets large. The hook runs after every tool call and adds a few milliseconds e
 
 ## Included in presets
 
-- minimal: not included
-- default: not included
-- custom: included
+| Preset | Included |
+|---|:---:|
+| minimal | – |
+| default | – |
+| custom | ✓ |
 
 ## What it changes in your project
 

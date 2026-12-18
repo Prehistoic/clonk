@@ -28,9 +28,11 @@ plus file reading and searching, and cannot edit files or run your code.
 
 ## Included in presets
 
-- minimal: included
-- default: included
-- custom: included
+| Preset | Included |
+|---|:---:|
+| minimal | ✓ |
+| default | ✓ |
+| custom | ✓ |
 
 ## What it changes in your project
 

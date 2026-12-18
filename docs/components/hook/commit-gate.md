@@ -30,9 +30,11 @@ commit goes ahead; CI is where a missing tool should fail.
 
 ## Included in presets
 
-- minimal: not included
-- default: not included
-- custom: included
+| Preset | Included |
+|---|:---:|
+| minimal | – |
+| default | – |
+| custom | ✓ |
 
 ## What it changes in your project
 

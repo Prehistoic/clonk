@@ -32,9 +32,11 @@ Nothing beyond Claude Code itself.
 
 ## Included in presets
 
-- minimal: included
-- default: included
-- custom: included
+| Preset | Included |
+|---|:---:|
+| minimal | ✓ |
+| default | ✓ |
+| custom | ✓ |
 
 ## What it changes in your project
 

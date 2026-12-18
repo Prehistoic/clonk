@@ -37,9 +37,11 @@ is a guardrail against mistakes, not a sandbox. It is a plain bash script using 
 
 ## Included in presets
 
-- minimal: not included
-- default: included
-- custom: included
+| Preset | Included |
+|---|:---:|
+| minimal | – |
+| default | ✓ |
+| custom | ✓ |
 
 ## What it changes in your project
 

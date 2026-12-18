@@ -31,9 +31,11 @@ work. It is a plain bash script using `git`, `sed` and `tr`.
 
 ## Included in presets
 
-- minimal: not included
-- default: included
-- custom: included
+| Preset | Included |
+|---|:---:|
+| minimal | – |
+| default | ✓ |
+| custom | ✓ |
 
 ## What it changes in your project
 

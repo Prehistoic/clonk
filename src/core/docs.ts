@@ -52,9 +52,11 @@ function describeChanges(component: Component): string[] {
 
 /** Full documentation page for one component, as Markdown. Deterministic, so it can be diffed. */
 export function renderComponentMarkdown(component: Component): string {
-  const presets = PRESETS.map(
-    (preset) => `- ${preset}: ${component.presets.includes(preset) ? 'included' : 'not included'}`,
-  );
+  const presets = [
+    '| Preset | Included |',
+    '|---|:---:|',
+    ...PRESETS.map((preset) => `| ${preset} | ${component.presets.includes(preset) ? '✓' : '–'} |`),
+  ];
   const changes = describeChanges(component).map((c) => `- ${c}`);
   const flow = flowOf(component);
   return [
@@ -117,16 +119,6 @@ function anchor(title: string): string {
     .replace(/ /g, '-');
 }
 
-function notes(component: Component): string {
-  const parts: string[] = [];
-  if (component.requiredCommands.length > 0) {
-    parts.push(`needs ${component.requiredCommands.map((c) => `\`${c}\``).join(', ')}`);
-  }
-  const flow = flowOf(component);
-  if (flow !== undefined) parts.push(`git flow: ${FLOW_LABELS[flow]}`);
-  return parts.join('; ');
-}
-
 /** The index page listing every component by kind. */
 export function renderIndexMarkdown(catalog: Catalog): string {
   const kinds = KINDS.filter((kind) => catalog.byKind(kind).length > 0);
@@ -142,9 +134,6 @@ export function renderIndexMarkdown(catalog: Catalog): string {
     '  includes the component and a dash means it does not. `custom` starts from the default set and',
     '  asks which agents, commands, skills, hooks, rules, MCP servers, CI workflows and repository',
     '  files to keep.',
-    '- Notes: "needs" lists commands you must install yourself (clonk never installs them, and',
-    '  `clonk doctor` checks them). "git flow" marks components that `clonk init` installs or offers',
-    '  only for that git flow.',
     '',
     'This directory is generated from the templates. Do not edit it by hand: run `npm run docs`.',
     '',
@@ -160,12 +149,12 @@ export function renderIndexMarkdown(catalog: Catalog): string {
     lines.push(
       `## ${KIND_TITLES[kind]}`,
       '',
-      '| Component | Summary | minimal | default | custom | Notes |',
-      '|---|---|:---:|:---:|:---:|---|',
+      '| Component | Summary | minimal | default | custom |',
+      '|---|---|:---:|:---:|:---:|',
     );
     for (const c of catalog.byKind(kind)) {
       const marks = PRESETS.map((p) => (c.presets.includes(p) ? '✓' : '–'));
-      lines.push(`| [${c.id}](${c.id}.md) | ${c.summary} | ${marks.join(' | ')} | ${notes(c)} |`);
+      lines.push(`| [${c.id}](${c.id}.md) | ${c.summary} | ${marks.join(' | ')} |`);
     }
     lines.push('');
   }
@@ -194,9 +183,12 @@ export function renderComponentText(
   const indent = (text: string) => fmt.wrap(text, undefined, 2);
   const section = (title: string, body: string) => [fmt.label(title), body, ''];
   const created = new Set(component.files.map((f) => f.path));
-  const presets = PRESETS.map((preset) =>
-    component.presets.includes(preset) ? `${fmt.mark('ok')} ${preset}` : fmt.dim(`  ${preset}`),
-  ).join('\n');
+  const inPresets = PRESETS.filter((preset) => component.presets.includes(preset));
+  const notIn = PRESETS.filter((preset) => !component.presets.includes(preset));
+  const presets = [
+    `${fmt.mark('ok')} Included in: ${inPresets.length === 0 ? 'none' : inPresets.join(', ')}`,
+    ...(notIn.length === 0 ? [] : [fmt.dim(`  Not included in: ${notIn.join(', ')}`)]),
+  ].join('\n');
   const changes = component.touches.map((path) => {
     const text = describeChanges({ ...component, touches: [path] })[0] ?? path;
     return `${fmt.mark(created.has(path) ? 'ok' : 'info')} ${text}`;

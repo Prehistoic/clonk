@@ -4,9 +4,6 @@ A CLI that scaffolds and manages a complete [Claude Code](https://claude.com/cla
 workflow for your projects: agents, slash commands, skills, hooks, permissions, a status line,
 per-language toolchains with security scanning, and collaboration files for GitHub and GitLab.
 
-From 1.0, command names, flags and the files under `.clonk/` follow
-[semantic versioning](https://semver.org/): breaking changes only in a new major version.
-
 See [docs/commands.md](docs/commands.md) for every command.
 
 ## Requirements
@@ -32,15 +29,6 @@ cd your-project
 clonk init
 ```
 
-`init` is interactive. It looks at your project (stack, git host, existing Claude Code files) and
-asks for a preset, the git flow (feature to main, or feature to release to main), for `custom`
-which components to keep, the git host and the stack, when it cannot detect them. It then shows a
-review of every file it will create, merge or leave alone. Nothing is written until you confirm,
-and Ctrl+C at any point writes nothing. Existing files are never overwritten silently: your
-`CLAUDE.md`, `.gitignore` and `settings.json` keep everything you wrote and only get clonk's
-additions, and a differing file asks whether to keep yours or replace it (yours is backed up).
-If anything fails part-way, every change is rolled back.
-
 `clonk init` needs a terminal and refuses to run in a pipe or script.
 
 ### Presets
@@ -51,10 +39,7 @@ If anything fails part-way, every change is rolled back.
 | `default` |         24 | 3 core files, 4 agents, 6 commands, 3 skills, 5 hooks and 3 rules                                                                                       |
 | `custom`  |  default + | Starts from `default`, then asks which agents, commands, skills, hooks, rules, MCP servers, CI workflows and repository files to keep (`a` selects all) |
 
-Outside `minimal`, `init` also installs the rule for the git flow you chose (`rule/basic-gitflow` or
-`rule/gitflow`), the toolchain for your stack, and the collaboration files for your host (GitHub or
-GitLab) that you leave ticked. Every component is described in the
-[component catalog](docs/components/README.md), with the presets it belongs to.
+See the [component catalog](docs/components/README.md) for details.
 
 ## Checking a project
 

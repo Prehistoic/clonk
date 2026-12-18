@@ -36,9 +36,11 @@ obfuscated value, anything outside the prompt such as an attached file). Adjust 
 
 ## Included in presets
 
-- minimal: not included
-- default: included
-- custom: included
+| Preset | Included |
+|---|:---:|
+| minimal | – |
+| default | ✓ |
+| custom | ✓ |
 
 ## What it changes in your project
 
