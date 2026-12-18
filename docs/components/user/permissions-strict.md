@@ -1,28 +1,29 @@
 # user/permissions-strict
 
-> Strict permissions for work: more prompts, more secrets and risky commands blocked
+> Strict permissions: only destructive actions ask, rm -rf and sudo denied
 
 [Back to the component catalog](../README.md)
 
 ## What it does
 
-The strict level of the user-level permissions. Starts from the standard level and adds: commits,
-merges, rebases and other git changes ask first; installing packages, network tools, containers
-and cluster tools ask first; every force push, recursive deletion of home or root, and reading or
-editing of more credential files (every .env variant, cloud and cluster credentials, keystores)
-is denied; bypass-permissions mode is disabled and Claude cannot edit the user settings file.
-Pick it with `clonk user init` or `clonk user permissions strict`.
+Leaves Claude Code's default permission mode alone. Pushes, resets, cleans and web fetches ask
+first; `rm -rf` (in its usual spellings) and `sudo` are denied. Force pushes and reading or editing
+secrets (.env files, keys, ~/.ssh, ~/.aws, ~/.gnupg, credentials files) are denied, and the auto
+mode classifier is told the same in plain words. Pick it with `clonk user init` or
+`clonk user permissions strict`.
 
 ## When to use it
 
-On a work machine, or anywhere credentials and production access are within reach.
+On a work machine, or anywhere deletions and pushes should never happen without you.
 
 ## Trade-offs
 
-Many more prompts than the standard level. The .env rules also hide .env.example, because a deny
-rule cannot make an exception. Bash rules match command text, so they reduce risk but are not a
-sandbox. It is exclusive with the standard and relaxed levels; the full table is in
-docs/permissions.md.
+The classifier instructions in autoMode are prose, so they steer it but are not a hard guarantee;
+the deny rules are. Bash deny rules match the text of a command, so an unusual spelling can
+slip past them. autoMode only takes effect from ~/.claude/settings.json, which is where this goes.
+The .env rules list common file names because a deny rule cannot make an exception for
+.env.example.
+It is exclusive with the relaxed level; the full table is in docs/permissions.md.
 
 ## Requires
 
