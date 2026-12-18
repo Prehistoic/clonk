@@ -36,6 +36,16 @@ export interface Tool {
   install: string;
   /** The same as `install`, as an argument list clonk can run, when there is such a command. */
   installRun: string[] | null;
+  /** A pinned release archive clonk can download, verify and put on the PATH, when there is one. */
+  installDownload: Download | null;
+}
+
+/** A tool distributed as a `.tar.gz` that holds one binary, with a checksum per CPU architecture. */
+export interface Download {
+  /** The binary inside the archive, which is also its file name once installed. */
+  binary: string;
+  /** Keyed by Node's `process.arch` (`x64`, `arm64`). */
+  assets: Record<string, { url: string; sha256: string }>;
 }
 
 export interface Toolchain {
@@ -62,6 +72,28 @@ function strings(value: unknown): string[] | null {
     value.every((v) => typeof v === 'string' && v !== '')
     ? (value as string[])
     : null;
+}
+
+function parseDownload(label: string, raw: unknown, issues: string[]): Download | null {
+  if (raw === undefined) return null;
+  const where = `${label}: 'installDownload'`;
+  if (!isRecord(raw) || typeof raw['binary'] !== 'string' || !isRecord(raw['assets'])) {
+    issues.push(`${where} needs a 'binary' and a list of 'assets'`);
+    return null;
+  }
+  const assets: Download['assets'] = {};
+  for (const [arch, asset] of Object.entries(raw['assets'])) {
+    const url: unknown = isRecord(asset) ? asset['url'] : undefined;
+    const sha256: unknown = isRecord(asset) ? asset['sha256'] : undefined;
+    if (typeof url !== 'string' || !url.startsWith('https://')) {
+      issues.push(`${where} ${arch}: 'url' must be an https URL`);
+    } else if (typeof sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(sha256)) {
+      issues.push(`${where} ${arch}: 'sha256' must be 64 lowercase hex digits`);
+    } else {
+      assets[arch] = { url, sha256 };
+    }
+  }
+  return { binary: raw['binary'], assets };
 }
 
 function parseTools(source: string, raw: unknown, issues: string[]): Tool[] {
@@ -94,6 +126,7 @@ function parseTools(source: string, raw: unknown, issues: string[]): Tool[] {
     if (entry['installRun'] !== undefined && installRun === null) {
       issues.push(`${label}: 'installRun' must be a non-empty list of strings`);
     }
+    const installDownload = parseDownload(label, entry['installDownload'], issues);
     const min = entry['minVersion'];
     if (min !== undefined && (typeof min !== 'string' || !/^\d+\.\d+(\.\d+)?$/.test(min))) {
       issues.push(`${label}: 'minVersion' must look like 1.2 or 1.2.3 (quote it in YAML)`);
@@ -112,6 +145,7 @@ function parseTools(source: string, raw: unknown, issues: string[]): Tool[] {
       required: entry['required'] as boolean,
       install: (entry['install'] as string).trim(),
       installRun,
+      installDownload,
     });
   });
   return tools;
@@ -204,6 +238,7 @@ export function toolPath(cwd: string, env: NodeJS.ProcessEnv = process.env): str
     join(cwd, '.venv', 'bin'),
     env['GOBIN'] ?? join(env['GOPATH'] ?? join(home, 'go'), 'bin'),
     join(home, '.cargo', 'bin'),
+    join(home, '.local', 'bin'),
   ].filter((dir) => existsSync(dir));
   return [...dirs, env['PATH'] ?? ''].join(delimiter);
 }
@@ -273,7 +308,11 @@ export async function findMissing(
   toolchain: Toolchain,
   cwd: string,
   exec: Exec = defaultExec,
-): Promise<{ missing: Tool[]; commands: { command: string[]; tools: string[] }[] }> {
+): Promise<{
+  missing: Tool[];
+  commands: { command: string[]; tools: string[] }[];
+  downloads: Tool[];
+}> {
   const missing: Tool[] = [];
   for (const tool of toolchain.tools) {
     if ((await checkTool(tool, cwd, exec)).state !== 'ok') missing.push(tool);
@@ -287,7 +326,11 @@ export async function findMissing(
     entry.tools.push(tool.id);
     byCommand.set(key, entry);
   }
-  return { missing, commands: [...byCommand.values()] };
+  return {
+    missing,
+    commands: [...byCommand.values()],
+    downloads: missing.filter((tool) => tool.installDownload !== null),
+  };
 }
 
 /** Runs one install command; a failure is reported, never thrown. */
