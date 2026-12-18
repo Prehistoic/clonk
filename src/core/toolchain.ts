@@ -2,11 +2,13 @@ import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter } from 'node:path';
-import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { STACKS } from './detect.js';
-import { templatesDir } from './paths.js';
+import { readIfExists } from './fs-util.js';
+import { isReadableManifest, requirementName } from './manifests.js';
+import { localBinDir, templatesDir } from './paths.js';
 
 export const ROLES = [
   'lint',
@@ -32,20 +34,36 @@ export interface Tool {
   required: boolean;
   /** The recommended way to get the tool. */
   install: string;
-  /** The same as `install`, as an argument list clonk can run, when there is such a command. */
-  installRun: string[] | null;
-  /** A pinned release archive clonk can download, verify and put on the PATH, when there is one. */
-  installDownload: Download | null;
   /**
-   * What to do instead of `installRun` in a project that is not a uv project (no `[project]`
-   * table in pyproject.toml): add `line` to `file`, so the tool is declared for everyone who
-   * clones the project, then `prepare` once and `run` once.
+   * How clonk can install the tool, one recipe per package manager (`uv`, `requirements`, or
+   * `default` when the stack has one). `install` above is what is shown when there is no recipe
+   * for the project's manager.
    */
-  installFallback: { file: string; line: string; prepare: string[]; run: string[] } | null;
-  /** Where the tool is recorded once installed, so clonk can tell it is declared for the team. */
-  declaredIn: { file: string; contains: string } | null;
-  /** Run once after the `installRun` commands of every tool being installed (for example Go's). */
-  installAfter: string[] | null;
+  installers: Record<string, Recipe>;
+}
+
+/**
+ * One way to install a tool with one package manager. Exactly one of `run` and `download` is set.
+ */
+export interface Recipe {
+  /** The command that installs the tool. */
+  run: string[] | null;
+  /** A pinned release archive clonk downloads, verifies and puts on the PATH instead. */
+  download: Download | null;
+  /** Run once before `run` (shared by tools that use the same command). */
+  before: string[] | null;
+  /** Run once after the `run` commands of every tool being installed (for example Go's). */
+  after: string[] | null;
+  /** Where the tool is listed so everyone who clones the project gets it. */
+  declare: Declaration | null;
+}
+
+export interface Declaration {
+  file: string;
+  /** The name the file lists the tool under; how clonk tells it is declared. */
+  name: string;
+  /** The line clonk adds to `file` itself; null when the install command writes the file. */
+  line: string | null;
 }
 
 /** A tool distributed as a `.tar.gz` that holds one binary, with a checksum per CPU architecture. */
@@ -86,7 +104,7 @@ function strings(value: unknown): string[] | null {
 
 function parseDownload(label: string, raw: unknown, issues: string[]): Download | null {
   if (raw === undefined) return null;
-  const where = `${label}: 'installDownload'`;
+  const where = `${label}: 'download'`;
   if (!isRecord(raw) || typeof raw['binary'] !== 'string' || !isRecord(raw['assets'])) {
     issues.push(`${where} needs a 'binary' and a list of 'assets'`);
     return null;
@@ -104,6 +122,75 @@ function parseDownload(label: string, raw: unknown, issues: string[]): Download 
     }
   }
   return { binary: raw['binary'], assets };
+}
+
+function optStrings(label: string, key: string, raw: unknown, issues: string[]): string[] | null {
+  if (raw === undefined) return null;
+  const list = strings(raw);
+  if (list === null) issues.push(`${label}: '${key}' must be a non-empty list of strings`);
+  return list;
+}
+
+function parseDeclare(label: string, raw: unknown, issues: string[]): Declaration | null {
+  if (raw === undefined) return null;
+  const file = isRecord(raw) ? raw['file'] : undefined;
+  const name = isRecord(raw) ? raw['name'] : undefined;
+  const line = isRecord(raw) ? raw['line'] : undefined;
+  const where = `${label}: 'declare'`;
+  if (typeof file !== 'string' || !isReadableManifest(file)) {
+    issues.push(
+      `${where} needs a 'file' clonk can read (requirements*.txt, pyproject.toml, package.json, go.mod or rust-toolchain.toml)`,
+    );
+    return null;
+  }
+  if (typeof line === 'string') {
+    const derived = requirementName(line);
+    if (derived === null || name !== undefined) {
+      issues.push(`${where} with a 'line' starts it with the package name and has no 'name'`);
+      return null;
+    }
+    return { file, name: derived, line };
+  }
+  if (typeof name !== 'string' || name === '' || line !== undefined) {
+    issues.push(`${where} needs a 'name', or a 'line' for a file clonk writes`);
+    return null;
+  }
+  return { file, name, line: null };
+}
+
+function parseRecipe(label: string, raw: unknown, issues: string[]): Recipe | null {
+  if (!isRecord(raw)) {
+    issues.push(`${label} must be a mapping`);
+    return null;
+  }
+  const before = issues.length;
+  const run = optStrings(label, 'run', raw['run'], issues);
+  const download = parseDownload(label, raw['download'], issues);
+  if ((run === null) === (download === null) && issues.length === before) {
+    issues.push(`${label} needs exactly one of 'run' and 'download'`);
+  }
+  const recipe: Recipe = {
+    run,
+    download,
+    before: optStrings(label, 'before', raw['before'], issues),
+    after: optStrings(label, 'after', raw['after'], issues),
+    declare: parseDeclare(label, raw['declare'], issues),
+  };
+  return issues.length > before ? null : recipe;
+}
+
+function parseInstallers(label: string, raw: unknown, issues: string[]): Record<string, Recipe> {
+  if (raw === undefined) return {};
+  if (!isRecord(raw) || Object.keys(raw).length === 0) {
+    issues.push(`${label}: 'installers' must map a package manager to its recipe`);
+    return {};
+  }
+  const installers: Record<string, Recipe> = {};
+  for (const [manager, entry] of Object.entries(raw)) {
+    const recipe = parseRecipe(`${label}: installer '${manager}'`, entry, issues);
+    if (recipe !== null) installers[manager] = recipe;
+  }
+  return installers;
 }
 
 function parseTools(source: string, raw: unknown, issues: string[]): Tool[] {
@@ -132,45 +219,7 @@ function parseTools(source: string, raw: unknown, issues: string[]): Tool[] {
     const check = strings(entry['check']);
     if (run === null) issues.push(`${label}: 'run' must be a non-empty list of strings`);
     if (check === null) issues.push(`${label}: 'check' must be a non-empty list of strings`);
-    const installRun = entry['installRun'] === undefined ? null : strings(entry['installRun']);
-    if (entry['installRun'] !== undefined && installRun === null) {
-      issues.push(`${label}: 'installRun' must be a non-empty list of strings`);
-    }
-    const fallbackRaw = entry['installFallback'];
-    let installFallback: Tool['installFallback'] = null;
-    if (fallbackRaw !== undefined) {
-      const file = isRecord(fallbackRaw) ? fallbackRaw['file'] : undefined;
-      const line = isRecord(fallbackRaw) ? fallbackRaw['line'] : undefined;
-      const prepare = isRecord(fallbackRaw) ? strings(fallbackRaw['prepare']) : null;
-      const fallbackRun = isRecord(fallbackRaw) ? strings(fallbackRaw['run']) : null;
-      if (
-        typeof file !== 'string' ||
-        typeof line !== 'string' ||
-        prepare === null ||
-        fallbackRun === null
-      ) {
-        issues.push(`${label}: 'installFallback' needs 'file', 'line', 'prepare' and 'run'`);
-      } else {
-        installFallback = { file, line, prepare, run: fallbackRun };
-      }
-    }
-    const declaredRaw = entry['declaredIn'];
-    let declaredIn: Tool['declaredIn'] = null;
-    if (declaredRaw !== undefined) {
-      const file = isRecord(declaredRaw) ? declaredRaw['file'] : undefined;
-      const contains = isRecord(declaredRaw) ? declaredRaw['contains'] : undefined;
-      if (typeof file !== 'string' || typeof contains !== 'string' || contains === '') {
-        issues.push(`${label}: 'declaredIn' needs 'file' and 'contains'`);
-      } else {
-        declaredIn = { file, contains };
-      }
-    }
-    const installAfter =
-      entry['installAfter'] === undefined ? null : strings(entry['installAfter']);
-    if (entry['installAfter'] !== undefined && installAfter === null) {
-      issues.push(`${label}: 'installAfter' must be a non-empty list of strings`);
-    }
-    const installDownload = parseDownload(label, entry['installDownload'], issues);
+    const installers = parseInstallers(label, entry['installers'], issues);
     const min = entry['minVersion'];
     if (min !== undefined && (typeof min !== 'string' || !/^\d+\.\d+(\.\d+)?$/.test(min))) {
       issues.push(`${label}: 'minVersion' must look like 1.2 or 1.2.3 (quote it in YAML)`);
@@ -188,11 +237,7 @@ function parseTools(source: string, raw: unknown, issues: string[]): Tool[] {
       minVersion: typeof min === 'string' ? min : null,
       required: entry['required'] as boolean,
       install: (entry['install'] as string).trim(),
-      installRun,
-      installDownload,
-      installFallback,
-      installAfter,
-      declaredIn,
+      installers,
     });
   });
   return tools;
@@ -273,7 +318,7 @@ export type ToolStatus =
   | { state: 'missing' }
   | { state: 'outdated'; version: string; minVersion: string };
 
-export interface ExecOptions {
+interface ExecOptions {
   /** Kill the command after this long (default 20 seconds). */
   timeoutMs?: number;
 }
@@ -285,7 +330,7 @@ export type Exec = (
 ) => Promise<{ code: number; output: string }>;
 
 /** Long enough for a package manager to download and build a tool. */
-export const INSTALL_TIMEOUT_MS = 300_000;
+const INSTALL_TIMEOUT_MS = 300_000;
 
 /**
  * Where tools that `clonk init` installs end up: the project's virtualenv, Go's bin directory and
@@ -297,7 +342,7 @@ export function toolPath(cwd: string, env: NodeJS.ProcessEnv = process.env): str
     join(cwd, '.venv', 'bin'),
     env['GOBIN'] ?? join(env['GOPATH'] ?? join(home, 'go'), 'bin'),
     join(home, '.cargo', 'bin'),
-    join(home, '.local', 'bin'),
+    localBinDir(home),
   ].filter((dir) => existsSync(dir));
   return [...dirs, env['PATH'] ?? ''].join(delimiter);
 }
@@ -354,154 +399,12 @@ export async function commandExists(
 }
 
 /** What `installMissing` did with one command. */
-export interface InstallResult {
+interface InstallResult {
   command: string[];
   tools: string[];
   ok: boolean;
   /** The last line the command printed, for a failure message. */
   detail: string;
-}
-
-/** True when pyproject.toml has a `[project]` table, which is what `uv add` needs. */
-async function isUvProject(cwd: string): Promise<boolean> {
-  try {
-    return /^\[project\]/m.test(await readFile(join(cwd, 'pyproject.toml'), 'utf8'));
-  } catch {
-    return false;
-  }
-}
-
-async function readIfExists(path: string): Promise<string | null> {
-  try {
-    return await readFile(path, 'utf8');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
-    throw error;
-  }
-}
-
-type Reader = (path: string) => Promise<string | null>;
-
-/** Reads each file once per call, however many tools ask about it. */
-function memoReader(): Reader {
-  const cache = new Map<string, Promise<string | null>>();
-  return (path) => {
-    const hit = cache.get(path);
-    if (hit !== undefined) return hit;
-    const read = readIfExists(path);
-    cache.set(path, read);
-    return read;
-  };
-}
-
-/** True when the project's own dependency files already list the tool. */
-async function isDeclared(
-  tool: Tool,
-  cwd: string,
-  uvProject: boolean,
-  read: Reader,
-): Promise<boolean> {
-  if (tool.installFallback !== null && !uvProject) {
-    const { file, line } = tool.installFallback;
-    const names = ((await read(join(cwd, file))) ?? '').split('\n').map(requirementName);
-    return names.includes(requirementName(line));
-  }
-  if (tool.declaredIn === null) return true;
-  const text = await read(join(cwd, tool.declaredIn.file));
-  return text?.includes(tool.declaredIn.contains) ?? false;
-}
-
-/**
- * Lines that go into dependency files `clonk` can write itself (Python outside a uv project), for
- * every tool of the stack whether or not it is installed here, so the whole team gets them.
- */
-export async function fileDeclarations(
-  toolchain: Toolchain,
-  cwd: string,
-): Promise<Map<string, string[]>> {
-  const declarations = new Map<string, string[]>();
-  if (await isUvProject(cwd)) return declarations;
-  for (const tool of toolchain.tools) {
-    if (tool.installFallback === null) continue;
-    const { file, line } = tool.installFallback;
-    const lines = declarations.get(file) ?? [];
-    if (!lines.includes(line)) declarations.set(file, [...lines, line]);
-  }
-  return declarations;
-}
-
-/**
- * The dependency files that will list the stack's tools, with who writes them: clonk itself
- * (`requirements-dev.txt`) or the install command (`package.json`, `pyproject.toml`, `go.mod`).
- * Only files that are missing at least one tool are returned.
- */
-export async function manifestFiles(
-  toolchain: Toolchain,
-  cwd: string,
-): Promise<{ file: string; writtenByClonk: boolean }[]> {
-  const uvProject = await isUvProject(cwd);
-  const read = memoReader();
-  const files = new Map<string, boolean>();
-  for (const tool of toolchain.tools) {
-    if (await isDeclared(tool, cwd, uvProject, read)) continue;
-    if (tool.installFallback !== null && !uvProject) files.set(tool.installFallback.file, true);
-    else if (tool.declaredIn !== null && !files.has(tool.declaredIn.file)) {
-      files.set(tool.declaredIn.file, false);
-    }
-  }
-  return [...files].map(([file, writtenByClonk]) => ({ file, writtenByClonk }));
-}
-
-/**
- * What is left to do after the files are written: the tools that are missing here or not yet
- * recorded in the project's dependency files, and the commands that fix both.
- */
-export async function findMissing(
-  toolchain: Toolchain,
-  cwd: string,
-  exec: Exec = defaultExec,
-): Promise<{
-  missing: Tool[];
-  commands: { command: string[]; tools: string[] }[];
-  downloads: Tool[];
-}> {
-  const uvProject = await isUvProject(cwd);
-  const read = memoReader();
-  // The checks spawn a process each, so they run side by side.
-  const states = await Promise.all(
-    toolchain.tools.map(async (tool) => ({
-      tool,
-      absent: (await checkTool(tool, cwd, exec)).state !== 'ok',
-      declared: await isDeclared(tool, cwd, uvProject, read),
-    })),
-  );
-  const missing = states.filter((s) => s.absent).map((s) => s.tool);
-  const needed = states.filter((s) => s.absent || !s.declared).map((s) => s.tool);
-  // Tools that share a command (ruff and ruff-format) are installed once.
-  const byCommand = new Map<string, { command: string[]; tools: string[] }>();
-  const add = (command: string[], tool?: string) => {
-    const key = command.join('\0');
-    const entry = byCommand.get(key) ?? { command, tools: [] };
-    if (tool !== undefined && !entry.tools.includes(tool)) entry.tools.push(tool);
-    byCommand.set(key, entry);
-  };
-  const after: string[][] = [];
-  for (const tool of needed) {
-    if (tool.installFallback !== null && !uvProject) {
-      // The file already lists it; only the virtualenv install is left.
-      add(tool.installFallback.prepare);
-      add(tool.installFallback.run, tool.id);
-    } else if (tool.installRun !== null) {
-      add(tool.installRun, tool.id);
-      if (tool.installAfter !== null) after.push(tool.installAfter);
-    }
-  }
-  for (const command of after) add(command);
-  return {
-    missing,
-    commands: [...byCommand.values()],
-    downloads: missing.filter((tool) => tool.installDownload !== null),
-  };
 }
 
 /** Runs one install command; a failure is reported, never thrown. */
@@ -525,28 +428,4 @@ export async function runInstall(
     detail:
       result.code === 0 ? '' : result.code === 127 ? `${command[0] ?? ''} was not found` : last,
   };
-}
-
-/** The package name at the start of a requirements line (`ruff>=0.6` -> `ruff`). */
-function requirementName(line: string): string {
-  return /^[A-Za-z0-9._-]+/.exec(line.trim())?.[0].toLowerCase() ?? line.trim();
-}
-
-/**
- * Adds the lines that are not there yet to a dependency file, creating it when needed. A package
- * that is already listed, at any version, is left as the project has it.
- */
-export async function declareLines(
-  cwd: string,
-  file: string,
-  lines: readonly string[],
-): Promise<void> {
-  const path = join(cwd, file);
-  const current = (await readIfExists(path)) ?? '';
-  const have = new Set(current.split('\n').map(requirementName));
-  const missing = lines.filter((line) => !have.has(requirementName(line)));
-  if (missing.length === 0) return;
-  const header = current === '' ? '# Development tools, declared by clonk.\n' : '';
-  const sep = current === '' || current.endsWith('\n') ? '' : '\n';
-  await writeFile(path, `${current}${sep}${header}${missing.join('\n')}\n`);
 }

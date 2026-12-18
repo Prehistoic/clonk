@@ -10,10 +10,10 @@ tools:
     minVersion: '9.0.0'
     required: true
     install: npm install --save-dev eslint @eslint/js
-    installRun: [npm, install, --save-dev, eslint, '@eslint/js']
-    declaredIn:
-      file: package.json
-      contains: '"eslint"'
+    installers:
+      default:
+        run: [npm, install, --save-dev, eslint, '@eslint/js']
+        declare: { file: package.json, name: eslint }
   - id: typescript-eslint
     role: lint
     summary: Lets ESLint read TypeScript and adds TypeScript-aware rules.
@@ -22,10 +22,10 @@ tools:
     check: [npm, ls, typescript-eslint, --depth=0]
     required: true
     install: npm install --save-dev typescript-eslint
-    installRun: [npm, install, --save-dev, typescript-eslint]
-    declaredIn:
-      file: package.json
-      contains: '"typescript-eslint"'
+    installers:
+      default:
+        run: [npm, install, --save-dev, typescript-eslint]
+        declare: { file: package.json, name: typescript-eslint }
   - id: prettier
     role: format
     summary: Opinionated code formatter.
@@ -35,10 +35,10 @@ tools:
     minVersion: '3.0.0'
     required: true
     install: npm install --save-dev prettier
-    installRun: [npm, install, --save-dev, prettier]
-    declaredIn:
-      file: package.json
-      contains: '"prettier"'
+    installers:
+      default:
+        run: [npm, install, --save-dev, prettier]
+        declare: { file: package.json, name: prettier }
   - id: tsc
     role: typecheck
     summary: The TypeScript compiler, used only to check types.
@@ -48,10 +48,10 @@ tools:
     minVersion: '5.0.0'
     required: true
     install: npm install --save-dev typescript
-    installRun: [npm, install, --save-dev, typescript]
-    declaredIn:
-      file: package.json
-      contains: '"typescript"'
+    installers:
+      default:
+        run: [npm, install, --save-dev, typescript]
+        declare: { file: package.json, name: typescript }
   - id: vitest
     role: test
     summary: Test runner.
@@ -61,10 +61,10 @@ tools:
     minVersion: '2.0.0'
     required: true
     install: npm install --save-dev vitest
-    installRun: [npm, install, --save-dev, vitest]
-    declaredIn:
-      file: package.json
-      contains: '"vitest"'
+    installers:
+      default:
+        run: [npm, install, --save-dev, vitest]
+        declare: { file: package.json, name: vitest }
   - id: eslint-plugin-security
     role: sast
     summary: ESLint rules that flag risky patterns such as eval and unsafe regexes.
@@ -73,10 +73,10 @@ tools:
     check: [npm, ls, eslint-plugin-security, --depth=0]
     required: true
     install: npm install --save-dev eslint-plugin-security
-    installRun: [npm, install, --save-dev, eslint-plugin-security]
-    declaredIn:
-      file: package.json
-      contains: '"eslint-plugin-security"'
+    installers:
+      default:
+        run: [npm, install, --save-dev, eslint-plugin-security]
+        declare: { file: package.json, name: eslint-plugin-security }
   - id: npm-audit
     role: deps-audit
     summary: Checks dependencies against the npm advisory database.

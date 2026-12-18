@@ -1,23 +1,19 @@
 import { createHash } from 'node:crypto';
 import { chmod, copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { homedir, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { localBinDir } from './paths.js';
 import { defaultExec, type Download, type Exec } from './toolchain.js';
 
 export interface DownloadDeps {
   fetch?: typeof fetch;
   exec?: Exec;
-  /** Where the binary is put; `~/.local/bin` by default. */
+  /** Where the binary is put; `localBinDir()` by default. */
   binDir?: string;
   arch?: string;
 }
 
-export type DownloadResult = { ok: true; path: string } | { ok: false; detail: string };
-
-/** The directory downloaded tools are installed into. */
-export function defaultBinDir(): string {
-  return join(homedir(), '.local', 'bin');
-}
+type DownloadResult = { ok: true; path: string } | { ok: false; detail: string };
 
 /**
  * Downloads the pinned release archive for this CPU, checks its SHA-256 before anything is
@@ -28,7 +24,7 @@ export async function installDownload(
   deps: DownloadDeps = {},
 ): Promise<DownloadResult> {
   const { fetch: doFetch = fetch, exec = defaultExec, arch = process.arch } = deps;
-  const binDir = deps.binDir ?? defaultBinDir();
+  const binDir = deps.binDir ?? localBinDir();
   const asset = download.assets[arch];
   if (asset === undefined) return { ok: false, detail: `no download for the ${arch} architecture` };
   const work = await mkdtemp(join(tmpdir(), 'clonk-download-'));

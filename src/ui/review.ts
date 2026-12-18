@@ -36,16 +36,19 @@ const COLOR_STYLE: Style = {
   overwrite: pc.red,
 };
 
-/** A file outside the install plan that init will also write, shown among the others. */
-export interface ExtraChange {
+/**
+ * A dependency file that the install command (`npm install`, `uv add`, `go get`) writes, not
+ * clonk. It is not part of the plan, so it is listed for information after the planned files.
+ */
+export interface ExternalFile {
   path: string;
-  kind: 'create' | 'merge';
-  detail: string;
+  exists: boolean;
 }
 
+const EXTERNAL_DETAIL = 'manifest with required tools (on install)';
+
 export interface ReviewOptions {
-  /** Files init writes itself, such as a dependency file; listed after the planned ones. */
-  extra?: readonly ExtraChange[];
+  external?: readonly ExternalFile[];
   overwrite?: ReadonlySet<string>;
   /** Terminal width; long lines drop their detail rather than wrap. Defaults to 80. */
   width?: number;
@@ -61,13 +64,14 @@ function label(change: PlannedChange, overwrite: ReadonlySet<string>): Kind {
     case 'unchanged':
       return 'unchanged';
     case 'update':
-      return change.strategy === 'json' ? 'merge' : 'update';
+      return change.strategy === 'json' || change.strategy === 'lines' ? 'merge' : 'update';
     case 'conflict':
       return overwrite.has(change.path) ? 'overwrite' : 'keep';
   }
 }
 
 function detail(change: PlannedChange, kind: Kind): string {
+  if (change.strategy === 'lines') return 'manifest with required tools';
   if (kind === 'keep') return change.reason ?? 'kept as it is';
   if (kind === 'overwrite') return 'your version is backed up first';
   if (kind === 'merge') {
@@ -79,6 +83,14 @@ function detail(change: PlannedChange, kind: Kind): string {
   if (kind === 'update' && change.strategy === 'section') return 'managed section only';
   if (kind === 'unchanged') return 'already up to date';
   return change.components.join(', ');
+}
+
+function externalRows(files: readonly ExternalFile[] = []) {
+  return files.map((file) => ({
+    kind: (file.exists ? 'merge' : 'create') as Kind,
+    path: file.path,
+    text: EXTERNAL_DETAIL,
+  }));
 }
 
 /**
@@ -98,7 +110,7 @@ export function renderReview(
       const kind = label(change, overwrite);
       return { kind, path: change.path, text: detail(change, kind) };
     }),
-    ...(options.extra ?? []).map((e) => ({ kind: e.kind, path: e.path, text: e.detail })),
+    ...externalRows(options.external),
   ];
   const pathWidth = Math.min(
     Math.max(0, ...rows.map((r) => r.path.length)),
@@ -119,10 +131,13 @@ export function renderReview(
 export function summariseChanges(
   changes: readonly PlannedChange[],
   overwrite: ReadonlySet<string>,
-  extra: readonly ExtraChange[] = [],
+  external: readonly ExternalFile[] = [],
 ): string {
   const counts = new Map<string, number>();
-  const kinds = [...changes.map((change) => label(change, overwrite)), ...extra.map((e) => e.kind)];
+  const kinds = [
+    ...changes.map((change) => label(change, overwrite)),
+    ...externalRows(external).map((row) => row.kind),
+  ];
   for (const kind of kinds) counts.set(kind, (counts.get(kind) ?? 0) + 1);
   const words: Record<string, string> = {
     create: 'to create',

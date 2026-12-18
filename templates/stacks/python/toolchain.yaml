@@ -8,15 +8,14 @@ tools:
     minVersion: '0.6.0'
     required: true
     install: uv add --dev ruff
-    installRun: [uv, add, --dev, ruff]
-    declaredIn:
-      file: pyproject.toml
-      contains: '"ruff'
-    installFallback:
-      file: requirements-dev.txt
-      line: 'ruff>=0.6.0'
-      prepare: [uv, venv, --allow-existing]
-      run: [uv, pip, install, -r, requirements-dev.txt]
+    installers:
+      uv:
+        run: [uv, add, --dev, ruff]
+        declare: { file: pyproject.toml, name: ruff }
+      requirements:
+        declare: { file: requirements-dev.txt, line: 'ruff>=0.6.0' }
+        before: [uv, venv, --allow-existing]
+        run: [uv, pip, install, -r, requirements-dev.txt]
   - id: ruff-format
     role: format
     summary: Formats code with ruff.
@@ -26,15 +25,14 @@ tools:
     minVersion: '0.6.0'
     required: true
     install: uv add --dev ruff
-    installRun: [uv, add, --dev, ruff]
-    declaredIn:
-      file: pyproject.toml
-      contains: '"ruff'
-    installFallback:
-      file: requirements-dev.txt
-      line: 'ruff>=0.6.0'
-      prepare: [uv, venv, --allow-existing]
-      run: [uv, pip, install, -r, requirements-dev.txt]
+    installers:
+      uv:
+        run: [uv, add, --dev, ruff]
+        declare: { file: pyproject.toml, name: ruff }
+      requirements:
+        declare: { file: requirements-dev.txt, line: 'ruff>=0.6.0' }
+        before: [uv, venv, --allow-existing]
+        run: [uv, pip, install, -r, requirements-dev.txt]
   - id: mypy
     role: typecheck
     summary: Static type checker.
@@ -44,15 +42,14 @@ tools:
     minVersion: '1.10.0'
     required: false
     install: uv add --dev mypy
-    installRun: [uv, add, --dev, mypy]
-    declaredIn:
-      file: pyproject.toml
-      contains: '"mypy'
-    installFallback:
-      file: requirements-dev.txt
-      line: 'mypy>=1.10.0'
-      prepare: [uv, venv, --allow-existing]
-      run: [uv, pip, install, -r, requirements-dev.txt]
+    installers:
+      uv:
+        run: [uv, add, --dev, mypy]
+        declare: { file: pyproject.toml, name: mypy }
+      requirements:
+        declare: { file: requirements-dev.txt, line: 'mypy>=1.10.0' }
+        before: [uv, venv, --allow-existing]
+        run: [uv, pip, install, -r, requirements-dev.txt]
   - id: pytest
     role: test
     summary: Test runner.
@@ -62,15 +59,14 @@ tools:
     minVersion: '8.0.0'
     required: true
     install: uv add --dev pytest
-    installRun: [uv, add, --dev, pytest]
-    declaredIn:
-      file: pyproject.toml
-      contains: '"pytest'
-    installFallback:
-      file: requirements-dev.txt
-      line: 'pytest>=8.0.0'
-      prepare: [uv, venv, --allow-existing]
-      run: [uv, pip, install, -r, requirements-dev.txt]
+    installers:
+      uv:
+        run: [uv, add, --dev, pytest]
+        declare: { file: pyproject.toml, name: pytest }
+      requirements:
+        declare: { file: requirements-dev.txt, line: 'pytest>=8.0.0' }
+        before: [uv, venv, --allow-existing]
+        run: [uv, pip, install, -r, requirements-dev.txt]
   - id: bandit
     role: sast
     summary: Finds common security problems in Python code.
@@ -80,15 +76,14 @@ tools:
     minVersion: '1.7.9'
     required: true
     install: uv add --dev bandit
-    installRun: [uv, add, --dev, bandit]
-    declaredIn:
-      file: pyproject.toml
-      contains: '"bandit'
-    installFallback:
-      file: requirements-dev.txt
-      line: 'bandit>=1.7.9'
-      prepare: [uv, venv, --allow-existing]
-      run: [uv, pip, install, -r, requirements-dev.txt]
+    installers:
+      uv:
+        run: [uv, add, --dev, bandit]
+        declare: { file: pyproject.toml, name: bandit }
+      requirements:
+        declare: { file: requirements-dev.txt, line: 'bandit>=1.7.9' }
+        before: [uv, venv, --allow-existing]
+        run: [uv, pip, install, -r, requirements-dev.txt]
   - id: pip-audit
     role: deps-audit
     summary: Checks installed dependencies against known vulnerabilities.
@@ -98,12 +93,11 @@ tools:
     minVersion: '2.7.0'
     required: true
     install: uv add --dev pip-audit
-    installRun: [uv, add, --dev, pip-audit]
-    declaredIn:
-      file: pyproject.toml
-      contains: '"pip-audit'
-    installFallback:
-      file: requirements-dev.txt
-      line: 'pip-audit>=2.7.0'
-      prepare: [uv, venv, --allow-existing]
-      run: [uv, pip, install, -r, requirements-dev.txt]
+    installers:
+      uv:
+        run: [uv, add, --dev, pip-audit]
+        declare: { file: pyproject.toml, name: pip-audit }
+      requirements:
+        declare: { file: requirements-dev.txt, line: 'pip-audit>=2.7.0' }
+        before: [uv, venv, --allow-existing]
+        run: [uv, pip, install, -r, requirements-dev.txt]
