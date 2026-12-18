@@ -571,6 +571,81 @@ describe('failure', () => {
       expect(prompter.asked.some((q) => q.includes('Install the missing tools'))).toBe(true);
     });
 
+    describe('for a Python project whose stack is chosen by hand', () => {
+      const choose = (manager: string | ((o: { choices: { value: string }[] }) => string)) => [
+        ...happy(),
+        'python',
+        manager,
+        acceptInitial,
+        true,
+        true,
+      ];
+
+      it('offers uv, pip and poetry, uv first, and creates pyproject.toml for uv', async () => {
+        gitRepo('git@github.com:acme/app.git');
+        const { ran, exec } = recorder();
+        let offered: string[] = [];
+        const prompter = new FakePrompter(
+          choose((o) => {
+            offered = o.choices.map((c) => c.value);
+            return 'uv';
+          }),
+        );
+        expect(await run(prompter, exec)).toBe(0);
+        expect(offered).toEqual(['uv', 'pip', 'poetry']);
+        expect(ran.slice(0, 2)).toEqual(['uv init --bare', 'uv add --dev ruff']);
+        expect(await loadProjectConfig(root)).toMatchObject({ config: { packageManager: 'uv' } });
+      });
+
+      it('uses pip and requirements-dev.txt when pip is chosen', async () => {
+        gitRepo('git@github.com:acme/app.git');
+        const { ran, exec } = recorder();
+        expect(await run(new FakePrompter(choose('pip')), exec)).toBe(0);
+        expect(ran).toEqual([
+          'python3 -m venv .venv',
+          '.venv/bin/pip install -r requirements-dev.txt',
+        ]);
+        expect(read('requirements-dev.txt')).toContain('ruff>=0.6.0');
+        expect(existsSync(join(root, 'pyproject.toml'))).toBe(false);
+        expect(await loadProjectConfig(root)).toMatchObject({ config: { packageManager: 'pip' } });
+      });
+
+      it('uses poetry add --group dev when poetry is chosen', async () => {
+        gitRepo('git@github.com:acme/app.git');
+        const { ran, exec } = recorder();
+        expect(await run(new FakePrompter(choose('poetry')), exec)).toBe(0);
+        expect(ran.slice(0, 2)).toEqual([
+          'poetry init --no-interaction',
+          'poetry add --group dev ruff',
+        ]);
+        expect(ran.some((l) => l.startsWith('uv'))).toBe(false);
+        expect(await loadProjectConfig(root)).toMatchObject({
+          config: { packageManager: 'poetry' },
+        });
+      });
+    });
+
+    it('asks nothing about the package manager when the stack is detected, and records the detected one', async () => {
+      gitRepo('git@github.com:acme/app.git');
+      writeFileSync(join(root, 'pyproject.toml'), '[tool.poetry]\nname = "x"\n');
+      writeFileSync(join(root, 'poetry.lock'), '');
+      const { ran, exec } = recorder();
+      const prompter = new FakePrompter(answers(true));
+      expect(await run(prompter, exec)).toBe(0);
+      expect(prompter.asked.some((q) => q.includes('built'))).toBe(false);
+      expect(ran).toContain('poetry add --group dev ruff');
+      expect(await loadProjectConfig(root)).toMatchObject({ config: { packageManager: 'poetry' } });
+    });
+
+    it('records no package manager for a stack that has only one', async () => {
+      gitRepo('git@github.com:acme/app.git');
+      writeFileSync(join(root, 'go.mod'), 'module x\n');
+      const prompter = new FakePrompter([...happy(), acceptInitial, true, false]);
+      expect(await run(prompter)).toBe(0);
+      const loaded = await loadProjectConfig(root);
+      expect(loaded.status === 'ok' && 'packageManager' in loaded.config).toBe(false);
+    });
+
     it('creates a virtualenv and uses pip when the project only has requirements files', async () => {
       gitRepo('git@github.com:acme/app.git');
       writeFileSync(join(root, 'requirements.txt'), 'flask\n');

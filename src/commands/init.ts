@@ -10,6 +10,7 @@ import {
 import {
   FLOW_RENOVATE,
   FLOW_RULES,
+  PACKAGE_MANAGERS,
   type GitFlow,
   type ProjectConfig,
   type ScmHost,
@@ -25,6 +26,7 @@ import {
   type ToolSetup,
 } from '../core/tool-setup.js';
 import type { DownloadDeps } from '../core/download.js';
+import { managerFor } from '../core/tool-plan.js';
 import { loadToolchain, type Exec, isKnownStack } from '../core/toolchain.js';
 import { renderReview, summariseChanges } from '../ui/review.js';
 
@@ -72,6 +74,23 @@ const FLOW_CHOICES: Choice<GitFlow>[] = [
     hint: 'features merge into a release/<version> branch, which merges into main',
   },
 ];
+
+/** How each package manager is offered, by stack; the first is the default (see PACKAGE_MANAGERS). */
+const MANAGER_CHOICES: Record<string, Record<string, Choice<string>>> = {
+  python: {
+    uv: { value: 'uv', label: 'uv + pyproject.toml', hint: 'uv add --dev <tool>' },
+    pip: {
+      value: 'pip',
+      label: 'pip + requirements-dev.txt',
+      hint: 'clonk writes requirements-dev.txt and installs it into .venv',
+    },
+    poetry: {
+      value: 'poetry',
+      label: 'poetry + pyproject.toml',
+      hint: 'poetry add --group dev <tool>',
+    },
+  },
+};
 
 const BRANCH_POLICY = 'ci/github-branch-policy';
 
@@ -192,6 +211,8 @@ export async function runInit(options: InitOptions): Promise<number> {
 
   // minimal is a fixed set without a toolchain, so it neither asks nor records a stack.
   let stack: string | null = null;
+  // Asked only when the stack was chosen by hand; a detected stack gets a detected manager.
+  let chosenManager: string | null = null;
   if (preset !== 'minimal') {
     if (detection.stacks.length > 0) {
       stack = detection.stacks[0] ?? null;
@@ -210,6 +231,16 @@ export async function runInit(options: InitOptions): Promise<number> {
       });
       if (answer === CANCEL) return cancel();
       stack = answer === SKIP_STACK ? null : answer;
+      const offered = stack === null ? undefined : MANAGER_CHOICES[stack];
+      if (stack !== null && offered !== undefined) {
+        const manager = await prompter.select<string>({
+          message: `How is this ${stack} project built?`,
+          choices: (PACKAGE_MANAGERS[stack] ?? []).flatMap((name) => offered[name] ?? []),
+          initial: PACKAGE_MANAGERS[stack]?.[0] ?? '',
+        });
+        if (manager === CANCEL) return cancel();
+        chosenManager = manager;
+      }
     }
   }
 
@@ -261,7 +292,12 @@ export async function runInit(options: InitOptions): Promise<number> {
   }
 
   const toolchainFor = stack !== null && isKnownStack(stack) ? await loadToolchain(stack) : null;
-  const setup = await planToolSetup(toolchainFor, projectRoot);
+  // The manager that will actually be used, which is what the config records.
+  const packageManager =
+    stack !== null && PACKAGE_MANAGERS[stack] !== undefined
+      ? await managerFor(stack, projectRoot, chosenManager)
+      : undefined;
+  const setup = await planToolSetup(toolchainFor, projectRoot, packageManager);
   const plan = await planInstall(projectRoot, chosen, { declarations: setup.declarations });
 
   const overwrite = new Set<string>();
@@ -312,6 +348,7 @@ export async function runInit(options: InitOptions): Promise<number> {
     scm,
     stack,
     gitFlow,
+    ...(packageManager === undefined ? {} : { packageManager }),
   };
   const spinner = prompter.spinner();
   spinner.start('Writing files');
