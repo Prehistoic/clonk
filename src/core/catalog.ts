@@ -44,6 +44,8 @@ export interface Component {
   /** Commands that must be on the PATH for the component to work; `clonk doctor` checks them. */
   requiredCommands: string[];
   presets: Preset[];
+  /** Components that write the same file as this one; at most one of them may be installed. */
+  exclusiveWith: string[];
   /** JSON fragments merged additively into shared files such as `.claude/settings.json`. */
   merge: Record<string, Json>;
   /** Body of a clonk-managed section in CLAUDE.md, if the component adds one. */
@@ -70,6 +72,7 @@ const METADATA_KEYS = new Set([
   'requires',
   'requiredCommands',
   'presets',
+  'exclusiveWith',
   'merge',
   'gitignore',
 ]);
@@ -208,6 +211,14 @@ async function loadComponent(dir: string, kindName: string, nameName: string): P
     issues.push(`presets must be a list drawn from: ${PRESETS.join(', ')}`);
   }
 
+  const exclusiveWith = meta['exclusiveWith'] ?? [];
+  if (
+    !Array.isArray(exclusiveWith) ||
+    exclusiveWith.some((r) => typeof r !== 'string' || r === '' || r === id)
+  ) {
+    issues.push('exclusiveWith must be a list of other component ids');
+  }
+
   const merge: Record<string, Json> = {};
   const rawMerge = meta['merge'] ?? {};
   if (!isRecord(rawMerge)) {
@@ -301,6 +312,7 @@ async function loadComponent(dir: string, kindName: string, nameName: string): P
     requires: Array.isArray(requires) ? (requires as string[]) : [],
     requiredCommands: Array.isArray(requiredCommands) ? (requiredCommands as string[]) : [],
     presets: Array.isArray(presets) ? (presets as Preset[]) : [],
+    exclusiveWith: Array.isArray(exclusiveWith) ? (exclusiveWith as string[]) : [],
     merge,
     claudeMd,
     gitignore: ignoreLines,
@@ -369,13 +381,22 @@ export async function loadCatalog(dir: string = templatesDir()): Promise<Catalog
     }
   }
 
-  const owners = new Map<string, string>();
+  const byId = new Map(components.map((c) => [c.id, c]));
+  for (const component of components) {
+    for (const other of component.exclusiveWith) {
+      if (!(byId.get(other)?.exclusiveWith ?? []).includes(component.id))
+        issues.push(`${component.id}: exclusiveWith '${other}' must exist and list it back`);
+    }
+  }
+
+  // A file has one owner, except among components that declare each other exclusive.
+  const owners = new Map<string, Component>();
   for (const component of components) {
     for (const file of component.files) {
       const owner = owners.get(file.path);
-      if (owner !== undefined)
-        issues.push(`${component.id}: ${file.path} is also installed by ${owner}`);
-      else owners.set(file.path, component.id);
+      if (owner !== undefined && !component.exclusiveWith.includes(owner.id))
+        issues.push(`${component.id}: ${file.path} is also installed by ${owner.id}`);
+      else owners.set(file.path, component);
     }
   }
 

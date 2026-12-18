@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CatalogError, loadCatalog } from '../src/core/catalog.js';
+import { planInstall } from '../src/core/install.js';
 
 let dir: string;
 
@@ -212,6 +213,44 @@ describe('validation', () => {
     component('rule', 'one', { files: { '.claude/rules/shared.md': 'a' } });
     component('rule', 'two', { files: { '.claude/rules/shared.md': 'b' } });
     expect((await issuesFor()).join('\n')).toContain('is also installed by rule/one');
+  });
+
+  it('allows one file for components that declare each other exclusive', async () => {
+    component('repo-file', 'one', {
+      meta: `${VALID_META}exclusiveWith: [repo-file/two]\n`,
+      files: { 'x.json': 'a' },
+    });
+    component('repo-file', 'two', {
+      meta: `${VALID_META}exclusiveWith: [repo-file/one]\n`,
+      files: { 'x.json': 'b' },
+    });
+    expect(await issuesFor()).toEqual([]);
+  });
+
+  it('refuses to plan an install of two exclusive components', async () => {
+    component('repo-file', 'one', {
+      meta: `${VALID_META}exclusiveWith: [repo-file/two]\n`,
+      files: { 'x.json': 'a' },
+    });
+    component('repo-file', 'two', {
+      meta: `${VALID_META}exclusiveWith: [repo-file/one]\n`,
+      files: { 'x.json': 'b' },
+    });
+    const catalog = await loadCatalog(dir);
+    const both = catalog.components;
+    await expect(planInstall(dir, both)).rejects.toThrow('cannot be installed together');
+    await expect(planInstall(dir, both.slice(0, 1))).resolves.toBeDefined();
+  });
+
+  it('rejects an exclusiveWith that is not mutual', async () => {
+    component('repo-file', 'one', {
+      meta: `${VALID_META}exclusiveWith: [repo-file/two]\n`,
+      files: { 'x.json': 'a' },
+    });
+    component('repo-file', 'two', { files: { 'x.json': 'b' } });
+    const issues = (await issuesFor()).join('\n');
+    expect(issues).toContain("exclusiveWith 'repo-file/two' must exist and list it back");
+    expect(issues).toContain('is also installed by');
   });
 
   it('requires frontmatter on commands, agents and skills', async () => {

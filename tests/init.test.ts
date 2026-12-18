@@ -370,6 +370,49 @@ describe('git flow', () => {
   });
 
   it.each([
+    ['main', 'repo-file/renovate', 'repo-file/renovate-release'],
+    ['release', 'repo-file/renovate-release', 'repo-file/renovate'],
+  ])('custom with the %s flow offers only %s', async (flow, offeredId, hiddenId) => {
+    gitRepo('git@github.com:acme/app.git');
+    const offered: string[] = [];
+    const record = (o: { choices: { value: string }[]; initial: string[] }) => {
+      offered.push(...o.choices.map((c) => c.value));
+      return o.initial;
+    };
+    const prompter = new FakePrompter([
+      'custom',
+      flow,
+      record,
+      record,
+      (o: { choices: { value: string }[]; initial: string[] }) => {
+        offered.push(...o.choices.map((c) => c.value));
+        return [...o.initial, offeredId];
+      },
+      SKIP,
+      ...(flow === 'release' ? [false] : []),
+      acceptInitial,
+      true,
+    ]);
+    expect(await run(prompter)).toBe(0);
+    expect(offered).toContain(offeredId);
+    expect(offered).not.toContain(hiddenId);
+    expect(existsSync(join(root, 'renovate.json'))).toBe(true);
+  });
+
+  it.each(['minimal', 'default'])('does not install Renovate in the %s preset', async (preset) => {
+    gitRepo('git@github.com:acme/app.git');
+    const prompter = new FakePrompter([
+      preset,
+      'release',
+      ...(preset === 'minimal' ? [] : [SKIP]),
+      acceptInitial,
+      true,
+    ]);
+    expect(await run(prompter)).toBe(0);
+    expect(existsSync(join(root, 'renovate.json'))).toBe(false);
+  });
+
+  it.each([
     ['release', 'github', true],
     ['main', 'github', false],
     ['release', 'gitlab', false],

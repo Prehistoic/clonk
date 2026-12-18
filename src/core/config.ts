@@ -16,6 +16,12 @@ export const FLOW_RULES: Record<GitFlow, string> = {
   release: 'rule/gitflow',
 };
 
+/** The Renovate configuration for each flow; both write renovate.json, so only one is offered. */
+export const FLOW_RENOVATE: Record<GitFlow, string> = {
+  main: 'repo-file/renovate',
+  release: 'repo-file/renovate-release',
+};
+
 export interface ProjectConfig {
   schemaVersion: typeof CONFIG_SCHEMA_VERSION;
   preset: Preset;

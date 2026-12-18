@@ -110,6 +110,8 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 | [repo-file/changelog](repo-file/changelog.md) | A CHANGELOG.md in Keep a Changelog format | - | - | yes |
 | [repo-file/contributing](repo-file/contributing.md) | A short CONTRIBUTING.md describing the workflow | - | - | yes |
 | [repo-file/pre-commit](repo-file/pre-commit.md) | A pre-commit configuration that runs the secrets scan and linter | - | - | yes |
+| [repo-file/renovate](repo-file/renovate.md) | Renovate dependency updates, targeting the default branch | - | - | yes |
+| [repo-file/renovate-release](repo-file/renovate-release.md) | Renovate dependency updates, targeting release branches only | - | - | yes |
 
 ## Collaboration files
 
