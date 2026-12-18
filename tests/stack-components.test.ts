@@ -207,6 +207,7 @@ describe('stack rules', () => {
           preset: 'default',
           scm: 'none',
           stack: 'python',
+          gitFlow: 'main',
         },
       });
       expect(readFileSync(join(dir, '.claude/rules/python.md'), 'utf8')).toContain('# Python');
