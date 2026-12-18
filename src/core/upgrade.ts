@@ -169,14 +169,16 @@ async function planFile(
 export async function planUpgrade(
   projectRoot: string,
   catalog: Catalog,
+  /** The project as already inspected, when the caller has done that; saves reading it again. */
+  inspected?: Awaited<ReturnType<typeof inspectProject>>,
 ): Promise<
   | { status: 'ok'; plan: UpgradePlan }
   | { status: 'not-initialised' }
   | { status: 'broken'; reason: string }
 > {
-  const inspected = await inspectProject(projectRoot, catalog);
-  if (inspected.status !== 'ok') return inspected;
-  const { state } = inspected;
+  const project = inspected ?? (await inspectProject(projectRoot, catalog));
+  if (project.status !== 'ok') return project;
+  const { state } = project;
   const overrides = await loadOverrides(projectRoot);
   const pinned = new Set(overrides.pinned);
 

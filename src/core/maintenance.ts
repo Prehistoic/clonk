@@ -85,14 +85,15 @@ export async function planRepair(
   projectRoot: string,
   catalog: Catalog,
 ): Promise<RepairPlan | null> {
-  if ((await loadManifest(projectRoot)).status === 'ok') {
-    const planned = await planUpgrade(projectRoot, catalog);
+  const inspected = await inspectProject(projectRoot, catalog);
+  if (inspected.status === 'ok') {
+    const planned = await planUpgrade(projectRoot, catalog, inspected);
     if (planned.status !== 'ok') return null;
     const restore = planned.plan.items.filter((i) => i.action === 'restore');
     if (restore.length === 0) return null;
-    const config = await loadProjectConfig(projectRoot);
-    if (config.status !== 'ok') return null;
-    return { adopted: [], config: config.config, configRebuilt: false, restore };
+    const { config } = inspected.state;
+    if (config === null) return null;
+    return { adopted: [], config, configRebuilt: false, restore };
   }
   const adopted: Component[] = [];
   for (const component of catalog.components) {
