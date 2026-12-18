@@ -6,6 +6,7 @@ import { homedir } from 'node:os';
 import {
   SHELLS,
   type Shell,
+  foreignCompletions,
   installCompletion,
   planInstall,
   renderCompletion,
@@ -305,6 +306,11 @@ export function buildProgram(): Command {
         script,
         options.dryRun === true,
       );
+      for (const file of foreignCompletions(shell as Shell, homedir(), process.env)) {
+        lines.push(
+          `${file} is another completion for clonk, not written by clonk. Remove it if Tab misbehaves: rm ${file}`,
+        );
+      }
       process.stdout.write(
         `${lines.join('\n')}\nOpen a new shell to use it; re-run this after \`clonk update\`.\n`,
       );

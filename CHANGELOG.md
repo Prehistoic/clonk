@@ -48,6 +48,10 @@ shipped in a minor version on purpose; see Removed.
 
 ### Fixed
 
+- Tab no longer prints the help when a stale Click or Typer style completion file for clonk is
+  installed (for example `~/.zfunc/_clonk` running `_CLONK_COMPLETE=complete_zsh clonk`): clonk now
+  answers such a request with nothing. `clonk completion <shell> --install` also names any other
+  completion file for clonk it finds.
 - `clonk user init` no longer crashes when the Claude config folder does not exist yet.
 
 ### Removed

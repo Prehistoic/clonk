@@ -1,11 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   SHELLS,
+  foreignCompletions,
   installCompletion,
+  isForeignCompletionRequest,
   planInstall,
   renderCompletion,
 } from '../src/commands/completion.js';
@@ -118,6 +120,23 @@ describe('completion --install', () => {
   };
   afterEach(() => {
     for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  });
+
+  it('finds a completion file for clonk that clonk did not write, and keeps its own', () => {
+    const home = tmp();
+    const dir = join(home, '.zfunc');
+    mkdirSync(dir);
+    const stale = join(dir, '_clonk');
+    writeFileSync(stale, '#compdef clonk\neval $(env _CLONK_COMPLETE=complete_zsh clonk)\n');
+    expect(foreignCompletions('zsh', home, {})).toEqual([stale]);
+    writeFileSync(stale, renderCompletion('zsh', program, ids));
+    expect(foreignCompletions('zsh', home, {})).toEqual([]);
+    expect(foreignCompletions('fish', home, {})).toEqual([]);
+  });
+
+  it('answers a Click or Typer style completion request with nothing to run', () => {
+    expect(isForeignCompletionRequest({ _CLONK_COMPLETE: 'complete_zsh' })).toBe(true);
+    expect(isForeignCompletionRequest({})).toBe(false);
   });
 
   it('plans a file plus an rc block for bash and zsh, honouring XDG_DATA_HOME and ZDOTDIR', () => {

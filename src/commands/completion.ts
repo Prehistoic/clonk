@@ -175,3 +175,37 @@ export function installCompletion(plan: InstallPlan, script: string, dryRun: boo
   }
   return lines;
 }
+
+/**
+ * True when clonk was started by a completion file written for another tool family: Click and Typer
+ * stubs run `eval $(env _CLONK_COMPLETE=... clonk)`, so the help text would be run as shell code
+ * (and shown) on every Tab.
+ */
+export function isForeignCompletionRequest(env: Env): boolean {
+  return env['_CLONK_COMPLETE'] !== undefined;
+}
+
+/** Completion files for clonk that did not come from `clonk completion`, and could be loaded instead. */
+export function foreignCompletions(shell: Shell, home: string, env: Env): string[] {
+  const data = env.XDG_DATA_HOME ?? join(home, '.local', 'share');
+  const candidates =
+    shell === 'zsh'
+      ? [
+          join(home, '.zfunc', '_clonk'),
+          join(home, '.zsh', 'completions', '_clonk'),
+          join(home, '.oh-my-zsh', 'completions', '_clonk'),
+          join(data, 'zsh', 'site-functions', '_clonk'),
+          '/usr/local/share/zsh/site-functions/_clonk',
+          '/usr/share/zsh/site-functions/_clonk',
+        ]
+      : shell === 'bash'
+        ? [
+            join(data, 'bash-completion', 'completions', 'clonk'),
+            '/etc/bash_completion.d/clonk',
+            '/usr/share/bash-completion/completions/clonk',
+          ]
+        : [];
+  return candidates.filter(
+    (file) => existsSync(file) && !readFileSync(file, 'utf8').includes('completion for clonk.'),
+  );
+}
