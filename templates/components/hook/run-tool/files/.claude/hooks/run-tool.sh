@@ -25,6 +25,13 @@ esac
 root="${CLAUDE_PROJECT_DIR:-$PWD}"
 cd "$root" || exit 2
 
+# Tools installed by `clonk init` land in the project virtualenv, Go's bin or Cargo's bin, which
+# are often not on the PATH.
+for dir in "$root/.venv/bin" "${GOBIN:-${GOPATH:-${HOME:-}/go}/bin}" "${HOME:-}/.cargo/bin"; do
+  [ -d "$dir" ] && PATH="$dir:$PATH"
+done
+export PATH
+
 config=".clonk/config.json"
 config_value() {
   [ -f "$config" ] || return 0

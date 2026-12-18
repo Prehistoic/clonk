@@ -101,6 +101,18 @@ describe('run-tool.sh', () => {
     expect(run('sast').status).toBe(7);
   });
 
+  it('finds a tool in the project virtualenv even when it is not on the PATH', () => {
+    configure();
+    mkdirSync(join(dir, '.venv', 'bin'), { recursive: true });
+    const file = join(dir, '.venv', 'bin', 'venvtool');
+    writeFileSync(file, '#!/bin/sh\necho from-venv\n');
+    chmodSync(file, 0o755);
+    table('lint\tvenvtool\t1\tvenvtool --version\tvenvtool .\tget venvtool');
+    const result = run('lint');
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('from-venv');
+  });
+
   it('skips a missing lint tool with one warning', () => {
     configure();
     table('lint\tnope-lint\t1\tnope-lint --version\tnope-lint .\tget nope-lint');

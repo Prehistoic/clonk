@@ -1,4 +1,7 @@
 import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { delimiter } from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parse } from 'yaml';
@@ -191,6 +194,20 @@ export type Exec = (
 /** Long enough for a package manager to download and build a tool. */
 export const INSTALL_TIMEOUT_MS = 300_000;
 
+/**
+ * Where tools that `clonk init` installs end up: the project's virtualenv, Go's bin directory and
+ * Cargo's. None of them is on the PATH by default, so checks and the run-tool hook add them.
+ */
+export function toolPath(cwd: string, env: NodeJS.ProcessEnv = process.env): string {
+  const home = env['HOME'] ?? homedir();
+  const dirs = [
+    join(cwd, '.venv', 'bin'),
+    env['GOBIN'] ?? join(env['GOPATH'] ?? join(home, 'go'), 'bin'),
+    join(home, '.cargo', 'bin'),
+  ].filter((dir) => existsSync(dir));
+  return [...dirs, env['PATH'] ?? ''].join(delimiter);
+}
+
 export const defaultExec: Exec = (argv, cwd, { timeoutMs = 20_000 } = {}) =>
   new Promise((resolve) => {
     const [file, ...args] = argv;
@@ -201,7 +218,12 @@ export const defaultExec: Exec = (argv, cwd, { timeoutMs = 20_000 } = {}) =>
     execFile(
       file,
       args,
-      { cwd, timeout: timeoutMs, maxBuffer: 1024 * 1024 },
+      {
+        cwd,
+        timeout: timeoutMs,
+        maxBuffer: 1024 * 1024,
+        env: { ...process.env, PATH: toolPath(cwd) },
+      },
       (error, stdout, stderr) => {
         const code = error === null ? 0 : typeof error.code === 'number' ? error.code : 127;
         resolve({ code, output: `${stdout}\n${stderr}` });

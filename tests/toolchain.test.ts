@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { STACKS } from '../src/core/detect.js';
 import { applyInstall, planInstall } from '../src/core/install.js';
@@ -13,6 +13,7 @@ import {
   compareVersions,
   extractVersion,
   loadToolchain,
+  toolPath,
 } from '../src/core/toolchain.js';
 import { runDoctor } from '../src/commands/doctor.js';
 import { createFormatter } from '../src/ui/format.js';
@@ -234,5 +235,21 @@ describe('doctor toolchain', () => {
     // mypy is optional for Python: it warns but does not fail.
     expect(await runDoctor(root, { catalog, io, exec: without('mypy'), formatter: plain })).toBe(0);
     expect(out.join('\n')).toMatch(/\[warn\]\s+typecheck\s+mypy\s+not installed \(optional\)/);
+  });
+});
+
+describe('toolPath', () => {
+  it('puts the virtualenv, Go and Cargo bin directories that exist before the PATH', () => {
+    const home = mkdtempSync(join(tmpdir(), 'clonk-path-'));
+    const project = mkdtempSync(join(tmpdir(), 'clonk-path-proj-'));
+    try {
+      mkdirSync(join(project, '.venv', 'bin'), { recursive: true });
+      mkdirSync(join(home, 'go', 'bin'), { recursive: true });
+      const path = toolPath(project, { HOME: home, PATH: '/usr/bin' }).split(delimiter);
+      expect(path).toEqual([join(project, '.venv', 'bin'), join(home, 'go', 'bin'), '/usr/bin']);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+      rmSync(project, { recursive: true, force: true });
+    }
   });
 });
