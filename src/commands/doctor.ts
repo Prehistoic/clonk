@@ -11,6 +11,7 @@ import {
 import { FLOW_RULES, type GitFlow, loadProjectConfig } from '../core/config.js';
 import { detectProject } from '../core/detect.js';
 import type { Json } from '../core/merge.js';
+import { levelOf } from '../core/permission-levels.js';
 import {
   type Exec,
   type ToolStatus,
@@ -114,6 +115,18 @@ function stateChecks(root: string, state: ProjectState, scope: Scope): Check[] {
       'compared the install records with the components this clonk ships',
       'Update clonk, or run `clonk delete` to remove what it installed.',
     );
+  }
+
+  if (scope === 'user') {
+    const level = levelOf(state.files.flatMap((f) => f.entry.components));
+    if (level !== null) {
+      add(
+        'permission-level',
+        'ok',
+        `permission level: ${level}`,
+        'read the installed components in .clonk/manifest.json',
+      );
+    }
   }
 
   if (scope === 'project' && state.config !== null) {

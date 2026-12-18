@@ -2,7 +2,25 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { type Catalog, type Component, loadCatalog } from '../core/catalog.js';
 import { type ProjectConfig } from '../core/config.js';
-import { InstallError, applyInstall, isInitialised, planInstall } from '../core/install.js';
+import {
+  InstallError,
+  type PlannedChange,
+  applyInstall,
+  isInitialised,
+  planInstall,
+} from '../core/install.js';
+import {
+  DEFAULT_PERMISSION_LEVEL,
+  LEVEL_COMPONENTS,
+  LEVEL_DESCRIPTIONS,
+  PERMISSION_LEVELS,
+  type PermissionLevel,
+  applyLevelChange,
+  currentLevel,
+  isLevelComponent,
+  isPermissionLevel,
+  planLevelChange,
+} from '../core/permission-levels.js';
 import { type Env } from '../core/paths.js';
 import { CANCEL, type Prompter } from '../ui/prompter.js';
 import { renderReview, summariseChanges } from '../ui/review.js';
@@ -26,8 +44,15 @@ const USER_CONFIG: ProjectConfig = {
   gitFlow: 'main',
 };
 
+/** The user components offered one by one. The permission levels are offered as one choice. */
 export function userComponents(catalog: Catalog): Component[] {
-  return catalog.byKind('user');
+  return catalog
+    .byKind('user')
+    .filter((c) => c.id === LEVEL_COMPONENTS.standard || !isLevelComponent(c.id));
+}
+
+function levelChoices(): { value: PermissionLevel; label: string; hint: string }[] {
+  return PERMISSION_LEVELS.map((value) => ({ value, ...LEVEL_DESCRIPTIONS[value] }));
 }
 
 /**
@@ -72,7 +97,17 @@ export async function runUserInit(options: {
     initial: preselectedUserComponents(catalog).map((c) => c.id),
   });
   if (picked === CANCEL) return cancel();
-  const chosen = picked.flatMap((id) => catalog.get(id) ?? []);
+  let ids = picked;
+  if (ids.includes(LEVEL_COMPONENTS.standard)) {
+    const level = await prompter.select<PermissionLevel>({
+      message: 'How strict should the permissions be?',
+      choices: levelChoices(),
+      initial: DEFAULT_PERMISSION_LEVEL,
+    });
+    if (level === CANCEL) return cancel();
+    ids = ids.map((id) => (id === LEVEL_COMPONENTS.standard ? LEVEL_COMPONENTS[level] : id));
+  }
+  const chosen = ids.flatMap((id) => catalog.get(id) ?? []);
 
   const plan = await planInstall(root, chosen, { heading: null });
   const overwrite = new Set<string>();
@@ -116,6 +151,110 @@ export async function runUserInit(options: {
       overwrite,
     });
     spinner.stop(`Done: ${String(result.written.length)} written`);
+    prompter.outro(`Backup of what existed before: ${root}/.clonk/backups/${result.backupId}`);
+    return 0;
+  } catch (error) {
+    spinner.fail('Nothing was changed');
+    prompter.error(
+      error instanceof InstallError ? error.message : `Unexpected error: ${String(error)}`,
+    );
+    return 1;
+  }
+}
+
+/**
+ * `clonk user permissions [level]`: show the permission level and switch it without reinstalling.
+ * Your own entries in settings.json are kept; the old level's entries are swapped for the new one's.
+ */
+export async function runUserPermissions(options: {
+  root: string;
+  prompter: Prompter;
+  clonkVersion: string;
+  level?: string;
+  catalog?: Catalog;
+  width?: number;
+}): Promise<number> {
+  const { prompter, root } = options;
+  prompter.intro(`clonk ${options.clonkVersion}: user permissions`);
+
+  if (options.level !== undefined && !isPermissionLevel(options.level)) {
+    prompter.error(
+      `'${options.level}' is not a permission level. Choose one of: ${PERMISSION_LEVELS.join(', ')}.`,
+    );
+    return 1;
+  }
+  const current = await currentLevel(root);
+  if (current === null) {
+    prompter.error(
+      `${root} has no permissions installed by clonk. Run \`clonk user init\` and tick the permissions.`,
+    );
+    return 1;
+  }
+  prompter.info(`Current permission level: ${current}`);
+
+  let target: PermissionLevel;
+  if (options.level !== undefined && isPermissionLevel(options.level)) {
+    target = options.level;
+  } else {
+    const answer = await prompter.select<PermissionLevel>({
+      message: 'Switch to which level?',
+      choices: levelChoices(),
+      initial: current,
+    });
+    if (answer === CANCEL) {
+      prompter.cancelled('Nothing was changed.');
+      return EXIT_CANCELLED;
+    }
+    target = answer;
+  }
+
+  const catalog = options.catalog ?? (await loadCatalog());
+  const plan = await planLevelChange(root, catalog, target);
+  if (plan.status === 'unchanged') {
+    prompter.outro(`Already on the ${plan.level} level. Nothing to do.`);
+    return 0;
+  }
+  if (plan.status !== 'ok') {
+    prompter.error(
+      plan.status === 'broken' ? plan.reason : `${root} has no permissions installed by clonk.`,
+    );
+    return 1;
+  }
+  const { change } = plan;
+  const planned: PlannedChange = {
+    path: 'settings.json',
+    strategy: 'json',
+    components: change.components,
+    action: 'update',
+    artifact: change.artifact,
+    newContent: change.newContent,
+    oldContent: change.oldContent,
+    mode: undefined,
+    keptDifferences: change.keptDifferences,
+  };
+  prompter.note(
+    renderReview([planned], {
+      ...(options.width === undefined ? {} : { width: options.width }),
+      color: true,
+    }),
+    `Switch from ${change.from} to ${change.to}`,
+  );
+  if (change.keptDifferences.length > 0) {
+    prompter.warn(
+      `Your values are kept where you changed them: ${change.keptDifferences.join(', ')}`,
+    );
+  }
+  const proceed = await prompter.confirm({ message: 'Write these changes?', initial: true });
+  if (proceed === CANCEL || !proceed) {
+    prompter.cancelled('Nothing was changed.');
+    return EXIT_CANCELLED;
+  }
+
+  const spinner = prompter.spinner();
+  spinner.start('Writing settings.json');
+  try {
+    const result = await applyLevelChange(root, change, options.clonkVersion);
+    spinner.stop(`Permissions are now ${change.to}`);
     prompter.outro(`Backup of what existed before: ${root}/.clonk/backups/${result.backupId}`);
     return 0;
   } catch (error) {

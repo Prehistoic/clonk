@@ -40,7 +40,7 @@ describe('userRoot', () => {
 
 describe('clonk user init', () => {
   it('installs settings, preferences and the status line into an empty folder', async () => {
-    const prompter = new FakePrompter([ALL, true]);
+    const prompter = new FakePrompter([ALL, 'standard', true]);
     expect(await run(prompter)).toBe(0);
     expect(prompter.remaining).toBe(0);
 
@@ -61,7 +61,7 @@ describe('clonk user init', () => {
       JSON.stringify({ model: 'opus', permissions: { allow: ['Bash(make *)'] } }),
     );
     writeFileSync(join(root, 'CLAUDE.md'), 'My own notes\n');
-    expect(await run(new FakePrompter([ALL, true]))).toBe(0);
+    expect(await run(new FakePrompter([ALL, 'standard', true]))).toBe(0);
     const settings = JSON.parse(read('settings.json')) as {
       model: string;
       permissions: { allow: string[] };
@@ -74,7 +74,7 @@ describe('clonk user init', () => {
 
   it('leaves a differing statusline.sh alone when asked to keep it', async () => {
     writeFileSync(join(root, 'statusline.sh'), '#!/bin/sh\necho mine\n');
-    expect(await run(new FakePrompter([ALL, 'keep', true]))).toBe(0);
+    expect(await run(new FakePrompter([ALL, 'standard', 'keep', true]))).toBe(0);
     expect(read('statusline.sh')).toContain('echo mine');
   });
 
@@ -101,20 +101,20 @@ describe('clonk user init', () => {
 
   it('writes nothing when cancelled or declined', async () => {
     expect(await run(new FakePrompter([CANCEL]))).toBe(130);
-    expect(await run(new FakePrompter([ALL, false]))).toBe(130);
+    expect(await run(new FakePrompter([ALL, 'standard', false]))).toBe(130);
     expect(existsSync(join(root, 'settings.json'))).toBe(false);
     expect(existsSync(join(root, '.clonk'))).toBe(false);
   });
 
   it('refuses to run twice', async () => {
-    await run(new FakePrompter([ALL, true]));
+    await run(new FakePrompter([ALL, 'standard', true]));
     const again = new FakePrompter([]);
     expect(await run(again)).toBe(1);
     expect(again.shown('error').join()).toContain('already set up');
   });
 
   it('is checked by doctor without project-only warnings', async () => {
-    await run(new FakePrompter([ALL, true]));
+    await run(new FakePrompter([ALL, 'standard', true]));
     const out: string[] = [];
     const io = { out: (t: string) => out.push(t), err: (t: string) => out.push(t) };
     // Every command a component needs (such as rtk) counts as installed, so the result does not
