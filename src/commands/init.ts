@@ -23,6 +23,7 @@ import {
   declareLines,
   fileDeclarations,
   findMissing,
+  manifestFiles,
   loadToolchain,
   runInstall,
   type Exec,
@@ -291,14 +292,17 @@ export async function runInit(options: InitOptions): Promise<number> {
 
   const extra: ExtraChange[] = [];
   if (stack !== null && isKnownStack(stack)) {
-    for (const file of (await fileDeclarations(await loadToolchain(stack), projectRoot)).keys()) {
+    const planned = new Set(plan.changes.map((change) => change.path));
+    for (const { file, writtenByClonk } of await manifestFiles(
+      await loadToolchain(stack),
+      projectRoot,
+    )) {
+      if (planned.has(file)) continue;
       const exists = existsSync(join(projectRoot, file));
       extra.push({
         path: file,
         kind: exists ? 'merge' : 'create',
-        detail: exists
-          ? 'manifest with required tools (yours are kept)'
-          : 'manifest with required tools',
+        detail: `manifest with required tools${writtenByClonk ? '' : ' (on install)'}`,
       });
     }
   }
