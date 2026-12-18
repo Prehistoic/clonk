@@ -20,6 +20,7 @@ import {
   isKnownStack,
   loadToolchain,
 } from '../core/toolchain.js';
+import { type ToolPlan, resolveTools } from '../core/tool-plan.js';
 import { type Formatter, defaultFormatter } from '../ui/format.js';
 import { type CommandIO, defaultIO } from './io.js';
 
@@ -210,8 +211,23 @@ async function resolveStack(root: string, option: string | undefined): Promise<s
   return (await detectProject(root)).stacks[0] ?? null;
 }
 
+/** How to install a tool with the project's package manager, or the tool's own advice. */
+function installHint(plan: ToolPlan | undefined): string | null {
+  if (plan === undefined) return null;
+  const { recipe } = plan;
+  if (recipe?.run == null) return plan.tool.install;
+  return [recipe.before, recipe.run].flatMap((c) => (c === null ? [] : [c.join(' ')])).join(' && ');
+}
+
 async function toolchainReport(root: string, stack: string, exec: Exec): Promise<ToolchainReport> {
   const toolchain = await loadToolchain(stack);
+  const config = await loadProjectConfig(root);
+  // The install command is the one of the project's package manager.
+  const plans = await resolveTools(
+    toolchain,
+    root,
+    config.status === 'ok' ? config.config.packageManager : null,
+  );
   // The checks spawn a process each, so they run side by side.
   const checked = await Promise.all(
     toolchain.tools.map(async (tool) => ({ tool, status: await checkTool(tool, root, exec) })),
@@ -229,7 +245,7 @@ async function toolchainReport(root: string, stack: string, exec: Exec): Promise
       minVersion: tool.minVersion,
       required: tool.required,
       level,
-      fix: ok ? null : tool.install,
+      fix: ok ? null : installHint(plans.find((p) => p.tool === tool)),
     });
   }
   return { stack, tools };

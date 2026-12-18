@@ -362,6 +362,30 @@ describe('doctor toolchain', () => {
     expect(report.toolchain.tools.find((t) => t.id === 'ruff')).toMatchObject({ state: 'ok' });
   });
 
+  it.each([
+    ['poetry', 'poetry add --group dev bandit'],
+    ['pip', 'python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt'],
+    ['uv', 'uv add --dev bandit'],
+  ])('hints the install command of the %s package manager', async (packageManager, fix) => {
+    mkdirSync(join(root, '.clonk'));
+    writeFileSync(
+      join(root, '.clonk', 'config.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        preset: 'default',
+        scm: 'none',
+        stack: 'python',
+        gitFlow: 'main',
+        packageManager,
+      }),
+    );
+    await runDoctor(root, { stack: 'python', exec: onlyInstalled('ruff'), json: true, io });
+    const report = JSON.parse(out.join('\n')) as {
+      toolchain: { tools: { id: string; fix: string | null }[] };
+    };
+    expect(report.toolchain.tools.find((t) => t.id === 'bandit')?.fix).toBe(fix);
+  });
+
   it('rejects unknown stacks and shows no toolchain when none is detected', async () => {
     expect(await runDoctor(root, { stack: 'cobol', io })).toBe(1);
     expect(err.join()).toContain("unknown stack 'cobol'");
