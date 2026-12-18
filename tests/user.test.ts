@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runDoctor } from '../src/commands/doctor.js';
 import { runUserInit, userRoot } from '../src/commands/user.js';
 import { loadCatalog, type Catalog } from '../src/core/catalog.js';
+import type { Exec } from '../src/core/toolchain.js';
 import { CANCEL } from '../src/ui/prompter.js';
 import { FakePrompter } from './helpers/fake-prompter.js';
 
@@ -116,7 +117,10 @@ describe('clonk user init', () => {
     await run(new FakePrompter([ALL, true]));
     const out: string[] = [];
     const io = { out: (t: string) => out.push(t), err: (t: string) => out.push(t) };
-    expect(await runDoctor(root, { catalog, io, scope: 'user' })).toBe(0);
+    // Every command a component needs (such as rtk) counts as installed, so the result does not
+    // depend on what the machine running the test has on its PATH.
+    const exec: Exec = () => Promise.resolve({ code: 0, output: '' });
+    expect(await runDoctor(root, { catalog, io, scope: 'user', exec })).toBe(0);
     const text = out.join('\n');
     expect(text).not.toContain('git repository');
     expect(text).not.toContain('.gitignore');
