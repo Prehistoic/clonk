@@ -50,12 +50,19 @@ export interface Recipe {
   run: string[] | null;
   /** A pinned release archive clonk downloads, verifies and puts on the PATH instead. */
   download: Download | null;
+  /** Creates the project's dependency file with `run` when it does not exist yet. */
+  create: Creation | null;
   /** Run once before `run` (shared by tools that use the same command). */
   before: string[] | null;
   /** Run once after the `run` commands of every tool being installed (for example Go's). */
   after: string[] | null;
   /** Where the tool is listed so everyone who clones the project gets it. */
   declare: Declaration | null;
+}
+
+export interface Creation {
+  file: string;
+  run: string[];
 }
 
 export interface Declaration {
@@ -158,6 +165,17 @@ function parseDeclare(label: string, raw: unknown, issues: string[]): Declaratio
   return { file, name, line: null };
 }
 
+function parseCreate(label: string, raw: unknown, issues: string[]): Creation | null {
+  if (raw === undefined) return null;
+  const file = isRecord(raw) ? raw['file'] : undefined;
+  const run = isRecord(raw) ? strings(raw['run']) : null;
+  if (typeof file !== 'string' || file === '' || run === null) {
+    issues.push(`${label}: 'create' needs a 'file' and a non-empty list of strings 'run'`);
+    return null;
+  }
+  return { file, run };
+}
+
 function parseRecipe(label: string, raw: unknown, issues: string[]): Recipe | null {
   if (!isRecord(raw)) {
     issues.push(`${label} must be a mapping`);
@@ -174,6 +192,7 @@ function parseRecipe(label: string, raw: unknown, issues: string[]): Recipe | nu
     download,
     before: optStrings(label, 'before', raw['before'], issues),
     after: optStrings(label, 'after', raw['after'], issues),
+    create: parseCreate(label, raw['create'], issues),
     declare: parseDeclare(label, raw['declare'], issues),
   };
   return issues.length > before ? null : recipe;

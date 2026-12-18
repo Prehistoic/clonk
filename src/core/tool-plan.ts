@@ -1,5 +1,8 @@
+import { existsSync } from 'node:fs';
+import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readIfExists } from './fs-util.js';
+import { PACKAGE_MANAGERS } from './config.js';
 import { listsName } from './manifests.js';
 import {
   type Exec,
@@ -28,23 +31,53 @@ export interface ToolPlan {
   declared: boolean;
 }
 
-/** True when pyproject.toml has a `[project]` table, which is what `uv add` needs. */
-async function isUvProject(cwd: string): Promise<boolean> {
-  return /^\[project\]/m.test((await readIfExists(join(cwd, 'pyproject.toml'))) ?? '');
+/** True when a pyproject.toml's text has a `[project]` table, which is what `uv add` needs. */
+function hasProjectTable(pyproject: string): boolean {
+  return /^\[project\]/m.test(pyproject);
 }
 
 /**
- * The package manager that installs a stack's tools in this project. A Python project with a
- * `[project]` table is managed by uv; any other lists its tools in requirements-dev.txt, installed with pip.
+ * The Python package manager a project already uses: `uv.lock` means uv, `poetry.lock` or a
+ * `[tool.poetry]` table means poetry, only requirements files means pip, and anything else uv.
  */
-export async function managerFor(stack: string, cwd: string): Promise<string> {
+async function detectPythonManager(cwd: string, pyproject: string | null): Promise<string> {
+  if (existsSync(join(cwd, 'uv.lock'))) return 'uv';
+  if (existsSync(join(cwd, 'poetry.lock')) || /^\[tool\.poetry[\].]/m.test(pyproject ?? '')) {
+    return 'poetry';
+  }
+  if (pyproject !== null && hasProjectTable(pyproject)) return 'uv';
+  const files = await readdir(cwd).catch(() => [] as string[]);
+  return files.some((file) => /^requirements[\w.-]*\.txt$/.test(file)) ? 'pip' : 'uv';
+}
+
+/**
+ * The package manager that installs a stack's tools in this project: the one recorded in
+ * `.clonk/config.json` (`configured`), or the one the project already uses. A pyproject.toml
+ * without a `[project]` table only configures tools and cannot take `uv add`, so a uv project
+ * like that lists its tools in requirements-dev.txt instead.
+ */
+export async function managerFor(
+  stack: string,
+  cwd: string,
+  configured?: string | null,
+): Promise<string> {
   if (stack !== 'python') return DEFAULT_MANAGER;
-  return (await isUvProject(cwd)) ? 'uv' : 'pip';
+  const pyproject = await readIfExists(join(cwd, 'pyproject.toml'));
+  const known = PACKAGE_MANAGERS[stack] ?? [];
+  const manager =
+    configured != null && known.includes(configured)
+      ? configured
+      : await detectPythonManager(cwd, pyproject);
+  return manager === 'uv' && pyproject !== null && !hasProjectTable(pyproject) ? 'pip' : manager;
 }
 
 /** Resolves every tool of the toolchain once. Reads the project, writes nothing. */
-export async function resolveTools(toolchain: Toolchain, cwd: string): Promise<ToolPlan[]> {
-  const manager = await managerFor(toolchain.stack, cwd);
+export async function resolveTools(
+  toolchain: Toolchain,
+  cwd: string,
+  configured?: string | null,
+): Promise<ToolPlan[]> {
+  const manager = await managerFor(toolchain.stack, cwd, configured);
   // Each dependency file is read once, however many tools ask about it.
   const texts = new Map<string, Promise<string | null>>();
   const read = (file: string) => {
@@ -143,6 +176,9 @@ export async function findMissing(
   const after: string[][] = [];
   for (const { tool, recipe } of needed) {
     if (recipe?.run == null) continue;
+    if (recipe.create !== null && !existsSync(join(cwd, recipe.create.file))) {
+      add(recipe.create.run);
+    }
     if (recipe.before !== null) add(recipe.before);
     add(recipe.run, tool.id);
     if (recipe.after !== null) after.push(recipe.after);

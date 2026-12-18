@@ -42,7 +42,7 @@ describe('planToolSetup', () => {
   });
 
   it('lists the lines clonk writes and the manifests the install command writes', async () => {
-    const python = await planToolSetup(await loadToolchain('python'), dir);
+    const python = await planToolSetup(await loadToolchain('python'), dir, 'pip');
     expect([...python.declarations.keys()]).toEqual(['requirements-dev.txt']);
     expect(externalManifests(python, dir, new Set())).toEqual([]);
 
@@ -116,7 +116,7 @@ describe('applyToolInstall', () => {
     expect(progress.filter((p) => p.level === 'warn').map((p) => p.text)).toEqual(
       results.map((r) => r.failure),
     );
-    expect(results[0]?.failure).toBe('uv venv --allow-existing failed: boom');
+    expect(results[0]?.failure).toBe('uv init --bare failed: boom');
     expect(results.at(-1)?.failure).toBe('betterleaks was not installed: offline');
   });
 });

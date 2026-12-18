@@ -550,7 +550,7 @@ describe('failure', () => {
       const ran: string[] = [];
       const exec: Exec = (argv) => {
         const line = argv.join(' ');
-        if (argv[0] === 'uv') {
+        if (['uv', 'python3', 'poetry', '.venv/bin/pip'].includes(argv[0] ?? '')) {
           ran.push(line);
           return Promise.resolve({ code: installCode, output: 'boom\n' });
         }
@@ -571,14 +571,13 @@ describe('failure', () => {
       expect(prompter.asked.some((q) => q.includes('Install the missing tools'))).toBe(true);
     });
 
-    it('creates a virtualenv and uses uv pip when the project is not a uv project', async () => {
+    it('creates a virtualenv and uses pip when the project only has requirements files', async () => {
       gitRepo('git@github.com:acme/app.git');
       writeFileSync(join(root, 'requirements.txt'), 'flask\n');
-      writeFileSync(join(root, 'pyproject.toml'), '[tool.poetry]\nname = "x"\n');
       const { ran, exec } = recorder();
       expect(await run(new FakePrompter(answers(true)), exec)).toBe(0);
-      expect(ran[0]).toBe('uv venv --allow-existing');
-      expect(ran).toContain('uv pip install -r requirements-dev.txt');
+      expect(ran[0]).toBe('python3 -m venv .venv');
+      expect(ran).toContain('.venv/bin/pip install -r requirements-dev.txt');
       expect(ran.some((l) => l.startsWith('uv add'))).toBe(false);
       const declared = read('requirements-dev.txt');
       expect(declared).toContain('ruff>=0.6.0');
