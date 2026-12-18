@@ -297,8 +297,8 @@ export async function runInit(options: InitOptions): Promise<number> {
         path: file,
         kind: exists ? 'merge' : 'create',
         detail: exists
-          ? 'the stack’s tools are added, your entries are kept'
-          : 'the stack’s tools, for everyone on the project',
+          ? 'manifest with required tools (yours are kept)'
+          : 'manifest with required tools',
       });
     }
   }
