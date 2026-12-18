@@ -4,11 +4,10 @@ A CLI that scaffolds and manages a complete [Claude Code](https://claude.com/cla
 workflow for your projects: agents, slash commands, skills, hooks, permissions, a status line,
 per-language toolchains with security scanning, and collaboration files for GitHub and GitLab.
 
-> Linux only; Claude Code only. From 1.0, command names, flags and the files under `.clonk/`
-> follow [semantic versioning](https://semver.org/): breaking changes only in a new major version.
+From 1.0, command names, flags and the files under `.clonk/` follow
+[semantic versioning](https://semver.org/): breaking changes only in a new major version.
 
-See [docs/commands.md](docs/commands.md) for every command and [docs/gitflow.md](docs/gitflow.md)
-for the branch and release process.
+See [docs/commands.md](docs/commands.md) for every command.
 
 ## Requirements
 
@@ -150,12 +149,6 @@ npm run test:e2e  # drive the built CLI in a pseudo-terminal (needs python3)
 npm run build
 node dist/cli.js --version
 ```
-
-## Git flow
-
-Work happens on `feature/*` branches, which merge into a `release/<version>` branch.
-Only `release/<version>` branches merge into `main`, and a merge to `main` creates the release.
-Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
 
 ## License
 
