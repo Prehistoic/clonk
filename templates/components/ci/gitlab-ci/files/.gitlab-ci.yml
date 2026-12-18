@@ -11,12 +11,27 @@ checks:python:
   stage: test
   image: python:3
   rules:
-    - exists: [pyproject.toml]
+    - exists: [pyproject.toml, 'requirements*.txt']
   variables:
     GIT_DEPTH: '0'
   before_script:
-    - pip install uv
-    - uv sync --dev
+    - |
+      manager="$(sed -n 's/.*"packageManager": *"\([^"]*\)".*/\1/p' .clonk/config.json 2>/dev/null | head -n 1)"
+      case "$manager" in
+        pip)
+          python -m venv .venv
+          .venv/bin/pip install -r requirements-dev.txt
+          ;;
+        poetry)
+          pip install poetry
+          poetry config virtualenvs.in-project true
+          poetry install
+          ;;
+        *)
+          pip install uv
+          uv sync --dev
+          ;;
+      esac
     - export PATH="$PWD/.venv/bin:$PATH"
     - dir="$(mktemp -d)" && curl -fsSL -o "$dir/bl.tar.gz" "https://github.com/betterleaks/betterleaks/releases/download/v2.0.3/betterleaks_2.0.3_linux_x64.tar.gz" && echo "08300905d9c526a19712779ba05084a734ed9fdcc633da72a8ec4a708a6ba2ac  $dir/bl.tar.gz" | sha256sum --check - && tar -xzf "$dir/bl.tar.gz" -C "$dir" betterleaks && export PATH="$dir:$PATH"
   script:
