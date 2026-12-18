@@ -42,8 +42,9 @@ This release removes several commands and the profile concept. That is a breakin
 ### Changed
 
 - `clonk doctor` now covers what `clonk status` and `clonk tools` did: a project summary, file
-  health with the command that fixes each problem, the checks, the stack's toolchain (missing
-  tools are warnings with an install hint) and a next step. It takes `--stack` and a richer
+  health with the command that fixes each problem, the checks, the stack's toolchain (a missing
+  or outdated required tool is a problem and exits with 1, an optional one only warns; install
+  commands are shown in a box) and a next step. It takes `--stack` and a richer
   `--json` report (`ok`, `version`, `project`, `files`, `checks`, `toolchain`, `next`).
 - `clonk repair` also restores tracked files that were deleted, after a backup. It never overwrites a
   file you changed.
@@ -51,7 +52,9 @@ This release removes several commands and the profile concept. That is a breakin
   Skip as the last option (Skip drops the toolchain). The host question offers GitHub (the default),
   GitLab and Skip.
 - `clonk info` output is easier to read: labelled sections, wrapped text and marks, plain when not
-  a terminal or when `NO_COLOR` is set.
+  a terminal or when `NO_COLOR` is set. A component's presets read "Included in: …".
+- Each component page in the catalog lists its presets in a table, and the catalog index no longer
+  has a Notes column.
 - The status line is a single row: repository and branch, model with a context bar, cost, lines
   changed, and 5-hour and weekly usage. It needs `jq`.
 - The component catalog page and the README are restyled, and the README has a presets table.
@@ -68,7 +71,7 @@ This release removes several commands and the profile concept. That is a breakin
 
 ### Removed
 
-- `clonk status` and `clonk tools`; use `clonk doctor`.
+- `clonk status` and `clonk tools`; use `clonk doctor`. The `help` command too: use `--help`.
 - `clonk profile`, and the profile concept with it: the `profile` field in `.clonk/config.json`
   (an older config that still has it is read and the field ignored), the `CLONK_PROFILE`
   environment variable, and the strict and minimal behaviours. The commit gate always runs the
