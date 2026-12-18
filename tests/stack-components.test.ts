@@ -1,3 +1,4 @@
+import { parse as parseYaml } from 'yaml';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
   chmodSync,
@@ -51,6 +52,42 @@ describe('generated stack components', () => {
     const catalog = await loadCatalog();
     const hook = catalog.get('hook/run-tool');
     expect(hook?.files.find((f) => f.path.endsWith('run-tool.sh'))?.executable).toBe(true);
+  });
+});
+
+describe('stack config files', () => {
+  const EXPECTED: Record<string, string[]> = {
+    typescript: ['eslint.config.js', '.prettierrc.json', '.prettierignore', 'tsconfig.json'],
+    python: ['ruff.toml', 'mypy.ini'],
+    go: ['.golangci.yml'],
+    rust: ['rustfmt.toml', 'clippy.toml'],
+  };
+
+  it.each(STACKS)('%s ships its starting configuration with the component', async (stack) => {
+    const component = (await loadCatalog()).get(`stack/${stack}`);
+    const paths = component?.files.map((f) => f.path) ?? [];
+    for (const file of EXPECTED[stack] ?? []) expect(paths, file).toContain(file);
+    expect(component?.description).toContain('starting configuration');
+  });
+
+  it('the JSON and YAML configs are valid', async () => {
+    const catalog = await loadCatalog();
+    const file = (stack: string, path: string) =>
+      catalog.get(`stack/${stack}`)?.files.find((f) => f.path === path)?.content ?? '';
+    for (const path of ['.prettierrc.json', 'tsconfig.json']) {
+      expect(() => JSON.parse(file('typescript', path)) as unknown, path).not.toThrow();
+    }
+    expect(parseYaml(file('go', '.golangci.yml'))).toHaveProperty('linters.enable');
+  });
+
+  it('the TypeScript eslint config only imports packages the toolchain installs', async () => {
+    const toolchain = await loadToolchain('typescript');
+    const installs = toolchain.tools.map((t) => t.install).join(' ');
+    const config = toolchain.configs.find((c) => c.path === 'eslint.config.js')?.content ?? '';
+    for (const pkg of ['@eslint/js', 'eslint-plugin-security', 'typescript-eslint']) {
+      expect(config).toContain(`'${pkg}'`);
+      expect(installs).toContain(pkg);
+    }
   });
 });
 

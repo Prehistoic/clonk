@@ -18,6 +18,8 @@ Declares the tools Claude and your CI use for Python projects and wires them in:
 
 Adds `.claude/toolchain/python.tsv` (read by `.claude/hooks/run-tool.sh`), a short Commands section in CLAUDE.md, permission rules that allow exactly these commands. Installing it also installs the `hook/run-tool` wrapper. It also adds `.claude/rules/python.md`, a short always-loaded rule file with Python conventions.
 
+It adds a starting configuration for the tools: `mypy.ini`, `ruff.toml`. A file you already have is never replaced unless you say so.
+
 ## When to use it
 
 In a Python project. Without it Claude guesses which linter or test runner to use, and nothing checks for vulnerable dependencies or committed secrets.
@@ -50,3 +52,5 @@ At the end of `clonk init` it offers to install the missing tools that have an i
 - .claude/settings.json (merged: existing entries are kept)
 - .claude/toolchain/python.tsv (created)
 - CLAUDE.md (a clonk-managed section is added or updated; the rest is untouched)
+- mypy.ini (created)
+- ruff.toml (created)

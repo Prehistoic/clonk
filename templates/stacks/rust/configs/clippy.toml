@@ -1,0 +1,3 @@
+# Installed by clonk. Unwrap and expect are fine in tests, not in the code under test.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true

@@ -1,0 +1,10 @@
+# Installed by clonk. golangci-lint v1 format (`go install ...golangci-lint@latest`).
+run:
+  timeout: 5m
+
+linters:
+  enable:
+    - errorlint
+    - gosec
+    - misspell
+    - unconvert
