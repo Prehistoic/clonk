@@ -83,6 +83,8 @@ has_short() { # has_short <letter> <args...>
   return 1
 }
 
+# The case patterns below are the literal text $HOME and ${HOME}: they must not expand.
+# shellcheck disable=SC2016
 check_rm() {
   local arg target recursive=0 force=0
   for arg in "$@"; do
