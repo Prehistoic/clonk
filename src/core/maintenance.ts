@@ -1,4 +1,4 @@
-import { readFile, rm } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import { createBackup, restoreBackup } from './backup.js';
 import type { Catalog, Component } from './catalog.js';
 import { type ProjectConfig, loadProjectConfig } from './config.js';
@@ -8,18 +8,9 @@ import { loadManifest } from './manifest.js';
 import { type Json, readManagedSection, removeManagedSection } from './merge.js';
 import { resolveInsideReal } from './safe-path.js';
 import { inspectProject, jsonContains } from './state.js';
-import { atomicWrite } from './fs-util.js';
+import { atomicWrite, readIfExists } from './fs-util.js';
 import { baseDir } from './paths.js';
 import { type UpgradeItem, applyUpgrade, planUpgrade } from './upgrade.js';
-
-async function readIfExists(path: string): Promise<string | null> {
-  try {
-    return await readFile(path, 'utf8');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
-    throw error;
-  }
-}
 
 /** Takes a manual snapshot of everything clonk tracks. Returns null if the project has no clonk. */
 export async function backupProject(
@@ -94,14 +85,15 @@ export async function planRepair(
   projectRoot: string,
   catalog: Catalog,
 ): Promise<RepairPlan | null> {
-  if ((await loadManifest(projectRoot)).status === 'ok') {
-    const planned = await planUpgrade(projectRoot, catalog);
+  const inspected = await inspectProject(projectRoot, catalog);
+  if (inspected.status === 'ok') {
+    const planned = await planUpgrade(projectRoot, catalog, inspected);
     if (planned.status !== 'ok') return null;
     const restore = planned.plan.items.filter((i) => i.action === 'restore');
     if (restore.length === 0) return null;
-    const config = await loadProjectConfig(projectRoot);
-    if (config.status !== 'ok') return null;
-    return { adopted: [], config: config.config, configRebuilt: false, restore };
+    const { config } = inspected.state;
+    if (config === null) return null;
+    return { adopted: [], config, configRebuilt: false, restore };
   }
   const adopted: Component[] = [];
   for (const component of catalog.components) {
@@ -201,7 +193,7 @@ export async function applyDelete(
     '.clonk/manifest.json',
     '.clonk/config.json',
   ];
-  const backup = await createBackup(projectRoot, touched, { label: 'delete', clonkVersion });
+  const backup = await createBackup(projectRoot, touched, { label: 'remove all', clonkVersion });
   try {
     for (const path of plan.remove) {
       await rm(await resolveInsideReal(projectRoot, path), { force: true });

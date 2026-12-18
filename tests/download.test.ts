@@ -78,9 +78,10 @@ describe('installDownload', () => {
 describe('betterleaks in the common toolchain', () => {
   it('is pinned to a checksum for each supported architecture', async () => {
     const tool = (await loadToolchain('go')).tools.find((t) => t.id === 'betterleaks');
-    expect(tool?.installDownload?.binary).toBe('betterleaks');
+    const download = tool?.installers['default']?.download;
+    expect(download?.binary).toBe('betterleaks');
     for (const arch of ['x64', 'arm64']) {
-      const asset = tool?.installDownload?.assets[arch];
+      const asset = download?.assets[arch];
       expect(asset?.url).toMatch(
         /^https:\/\/github\.com\/betterleaks\/betterleaks\/releases\/download\/v/,
       );

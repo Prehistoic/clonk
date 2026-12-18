@@ -12,9 +12,11 @@ import {
 } from './commands/completion.js';
 import { runDoctor } from './commands/doctor.js';
 import { runReport } from './commands/report.js';
-import { runBackup, runDelete, runRepair, runRestore } from './commands/maintenance.js';
+import { runBackup, runRepair, runRestore } from './commands/maintenance.js';
 import { runInfo } from './commands/info.js';
+import { runAdd } from './commands/add.js';
 import { runInit } from './commands/init.js';
+import { runRemove } from './commands/remove.js';
 import { createClackPrompter } from './ui/clack-prompter.js';
 import { runUserInit, runUserPermissions, userRoot } from './commands/user.js';
 import { runUpgrade } from './commands/upgrade.js';
@@ -46,6 +48,39 @@ export function buildProgram(): Command {
         prompter: createClackPrompter(),
         clonkVersion: getVersion(),
         width: process.stdout.columns,
+      });
+    });
+
+  program
+    .command('add [component...]')
+    .description('add components to this project (asks which when none is given)')
+    .helpGroup('Your project:')
+    .action(async (components: string[]) => {
+      if (!needTerminal('add', 'Run it directly in a terminal.')) return;
+      process.exitCode = await runAdd({
+        projectRoot: process.cwd(),
+        prompter: createClackPrompter(),
+        clonkVersion: getVersion(),
+        ids: components,
+        width: process.stdout.columns,
+      });
+    });
+
+  program
+    .command('remove [component...]')
+    .description('remove components, or everything with --all; your edits and the backups stay')
+    .helpGroup('Your project:')
+    .option('--all', 'remove everything clonk installed')
+    .option('--force', 'remove a component even when another installed one needs it')
+    .action(async (components: string[], options: { all?: boolean; force?: boolean }) => {
+      if (!needTerminal('remove', 'Run it directly in a terminal.')) return;
+      process.exitCode = await runRemove({
+        projectRoot: process.cwd(),
+        prompter: createClackPrompter(),
+        clonkVersion: getVersion(),
+        ids: components,
+        all: options.all === true,
+        force: options.force === true,
       });
     });
 
@@ -142,19 +177,6 @@ export function buildProgram(): Command {
         clonkVersion: getVersion(),
         dryRun,
         ...(dryRun ? {} : { prompter: createClackPrompter() }),
-      });
-    });
-
-  program
-    .command('delete')
-    .description('remove what clonk installed, keeping your changes and the backups')
-    .helpGroup('Backups and repair:')
-    .action(async () => {
-      if (!needTerminal('delete', 'Run it directly in a terminal.')) return;
-      process.exitCode = await runDelete({
-        projectRoot: process.cwd(),
-        clonkVersion: getVersion(),
-        prompter: createClackPrompter(),
       });
     });
 

@@ -1,14 +1,7 @@
 import { type Catalog, loadCatalog } from '../core/catalog.js';
 import { listBackups, restoreBackup } from '../core/backup.js';
 import { InstallError } from '../core/install.js';
-import {
-  applyDelete,
-  applyRepair,
-  backupProject,
-  planDelete,
-  planRepair,
-  type RepairPlan,
-} from '../core/maintenance.js';
+import { applyRepair, backupProject, planRepair, type RepairPlan } from '../core/maintenance.js';
 import { CANCEL, type Prompter } from '../ui/prompter.js';
 import { EXIT_CANCELLED } from './init.js';
 import { type CommandIO, NOT_INITIALISED, defaultIO } from './io.js';
@@ -193,54 +186,6 @@ async function repairMissingFiles(
     prompter.outro(
       `Restored ${String(result.restored.length)} file(s). Undo with backup ${result.backupId}.`,
     );
-    return 0;
-  } catch (error) {
-    return failure(prompter, error);
-  }
-}
-
-/** `clonk delete`: remove what clonk installed, keeping your changes and the backups. */
-export async function runDelete(
-  options: Common & { catalog?: Catalog; prompter?: Prompter },
-): Promise<number> {
-  const io = options.io ?? defaultIO;
-  const prompter = options.prompter;
-  if (prompter === undefined) {
-    io.err('clonk: `clonk delete` is interactive and needs a terminal.');
-    return 1;
-  }
-  prompter.intro('clonk delete');
-  const planned = await planDelete(options.projectRoot, options.catalog ?? (await loadCatalog()));
-  if (planned.status === 'not-initialised') {
-    prompter.error(NOT_INITIALISED.replace(/^clonk: /, ''));
-    return 1;
-  }
-  if (planned.status === 'broken') {
-    prompter.error(
-      `The install records are damaged (${planned.reason}). Run \`clonk repair\` first.`,
-    );
-    return 1;
-  }
-  const { plan } = planned;
-  const lines = [
-    ...plan.remove.map((p) => `delete        ${p}`),
-    ...plan.stripSection.map((p) => `remove section ${p}`),
-    ...plan.keep.map((p) => `keep (edited) ${p}`),
-    ...plan.json.map((p) => `keep (shared) ${p}  - remove the settings clonk added by hand`),
-    'delete        .clonk/manifest.json, config.json and base copies (backups are kept)',
-  ];
-  prompter.note(lines.join('\n'), 'This will');
-  const ok = await prompter.confirm({
-    message: 'Remove clonk from this project? A backup is taken first.',
-    initial: false,
-  });
-  if (ok === CANCEL || !ok) {
-    prompter.cancelled('Nothing was changed.');
-    return EXIT_CANCELLED;
-  }
-  try {
-    const result = await applyDelete(options.projectRoot, plan, options.clonkVersion);
-    prompter.outro(`Done. Undo with \`clonk restore ${result.backupId}\`.`);
     return 0;
   } catch (error) {
     return failure(prompter, error);
