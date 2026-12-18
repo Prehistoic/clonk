@@ -369,10 +369,13 @@ async function offerToolInstall(
     leftOver = install !== true;
     if (install === true) {
       for (const { command, tools } of commands) {
-        prompter.info(`Installing ${tools.join(', ')}: ${command.join(' ')}`);
+        prompter.info(
+          tools.length === 0
+            ? `Running ${command.join(' ')}`
+            : `Installing ${tools.join(', ')}: ${command.join(' ')}`,
+        );
         const result = await runInstall(command, tools, root, exec);
-        if (result.ok) prompter.info(`Installed ${tools.join(', ')}`);
-        else {
+        if (!result.ok) {
           leftOver = true;
           prompter.warn(`${command.join(' ')} failed: ${result.detail}`);
         }
@@ -384,8 +387,7 @@ async function offerToolInstall(
           ...(exec === undefined ? {} : { exec }),
           ...download,
         });
-        if (result.ok) prompter.info(`Installed ${tool.id} in ${result.path}`);
-        else {
+        if (!result.ok) {
           leftOver = true;
           prompter.warn(`${tool.id} was not installed: ${result.detail}`);
         }
