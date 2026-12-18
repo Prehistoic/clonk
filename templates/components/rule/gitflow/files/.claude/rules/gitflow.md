@@ -6,4 +6,7 @@
 - The `release/<version>` branch name carries the version. Its last commit bumps the version in
   the project manifest and moves the `Unreleased` changelog entries under that version.
 - `main` only receives merges from `release/*` branches. A release is created when that merge lands.
+- Before opening the pull request, run the `code-simplifier` agent on the branch's changes against
+  the `release/<version>` branch, apply the findings worth keeping, and commit them as their own
+  small commit. (Claude Code's `/simplify` does a similar review where it is available.)
 - Check the current branch with `git branch --show-current` before committing.

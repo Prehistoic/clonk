@@ -9,7 +9,8 @@
 Describes the simplest branch model, feature/* to main: every change is made on a short-lived
 `feature/<topic>` branch that starts from `main` and merges back into it by pull request (or merge
 request). `main` is always releasable and is only changed through those merges. Releases are tags
-on `main`. The alternative model, with a release branch in between, is `rule/gitflow`; clonk
+on `main`. Before a pull request, the `code-simplifier` agent is run on the branch and its
+worthwhile findings are committed on their own. The alternative model, with a release branch in between, is `rule/gitflow`; clonk
 installs the one that matches the git flow chosen at init.
 
 ## When to use it

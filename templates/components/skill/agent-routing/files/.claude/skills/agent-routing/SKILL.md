@@ -11,7 +11,7 @@ the conclusion matters.
 | Task                                            | Use                                     |
 | ----------------------------------------------- | --------------------------------------- |
 | Unclear approach, change touching several files | `/plan`, then the `plan-reviewer` agent |
-| A feature works and tests pass                  | `code-simplifier` agent on the diff     |
+| A feature is finished, before its pull request  | `code-simplifier` agent on the branch   |
 | Before saying work is done: lint, types, build  | `build-validator` agent                 |
 | Run tests and explain failures                  | `test-runner` agent                     |
 | Write tests for code that has none              | `test-writer` agent                     |

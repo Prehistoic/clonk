@@ -7,8 +7,8 @@
 ## What it does
 
 Adds .github/PULL_REQUEST_TEMPLATE.md, which pre-fills every new pull request with sections for
-what and why, how it was checked, and notes for the reviewer, and a checklist: tests, lint and
-types, security scans, changelog, and no secrets.
+what and why, how it was checked, and notes for the reviewer, and a checklist: tests, lint
+and types, a simplifier review, security scans, changelog, and no secrets.
 
 ## When to use it
 
