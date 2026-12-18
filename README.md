@@ -32,10 +32,9 @@ cd your-project
 clonk init
 ```
 
-`init` is interactive. It looks at your project (stack, git host, existing Claude Code files),
-asks for a preset (`minimal`, `default` or `custom`) and the git flow (feature to main, or
-feature to release to main; the matching `rule/basic-gitflow` or `rule/gitflow` is installed
-except in `minimal`), then shows a
+`init` is interactive. It looks at your project (stack, git host, existing Claude Code files) and
+asks for a preset, the git flow (feature to main, or feature to release to main), for `custom`
+which components to keep, the git host and the stack, when it cannot detect them. It then shows a
 review of every file it will create, merge or leave alone. Nothing is written until you confirm,
 and Ctrl+C at any point writes nothing. Existing files are never overwritten silently: your
 `CLAUDE.md`, `.gitignore` and `settings.json` keep everything you wrote and only get clonk's
@@ -43,6 +42,19 @@ additions, and a differing file asks whether to keep yours or replace it (yours 
 If anything fails part-way, every change is rolled back.
 
 `clonk init` needs a terminal and refuses to run in a pipe or script.
+
+### Presets
+
+| Preset    | Components | What it includes                                                                                                                                        |
+| --------- | ---------: | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `minimal` |          4 | 3 core files (`CLAUDE.md`, permissions, `.gitignore`) and the `/review` command                                                                         |
+| `default` |         24 | 3 core files, 4 agents, 6 commands, 3 skills, 5 hooks and 3 rules                                                                                       |
+| `custom`  |  default + | Starts from `default`, then asks which agents, commands, skills, hooks, rules, MCP servers, CI workflows and repository files to keep (`a` selects all) |
+
+Outside `minimal`, `init` also installs the rule for the git flow you chose (`rule/basic-gitflow` or
+`rule/gitflow`), the toolchain for your stack, and the collaboration files for your host (GitHub or
+GitLab) that you leave ticked. Every component is described in the
+[component catalog](docs/components/README.md), with the presets it belongs to.
 
 ## Checking a project
 
@@ -114,7 +126,7 @@ clonk info                  # list everything clonk can install
 clonk info command/review   # what it does, when to use it, trade-offs, what it changes
 ```
 
-The same pages are in [docs/components](docs/components/README.md).
+The same pages are in the [component catalog](docs/components/README.md).
 
 ## Updating
 
@@ -139,16 +151,13 @@ turned off:
 source <(clonk completion bash)   # or zsh; fish: clonk completion fish | source
 ```
 
+See [docs/commands.md](docs/commands.md#shell-completion) to make it permanent.
+
 ## Development
 
-```sh
-npm ci
-npm run check   # lint, type check, format check, tests
-npm run docs    # regenerate docs/components from the templates
-npm run test:e2e  # drive the built CLI in a pseudo-terminal (needs python3)
-npm run build
-node dist/cli.js --version
-```
+- [docs/development.md](docs/development.md): setup, scripts, project layout, conventions and how to
+  add a component.
+- [docs/publishing.md](docs/publishing.md): how releases are published.
 
 ## License
 
