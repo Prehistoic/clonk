@@ -152,10 +152,10 @@ turned off:
 ## Shell completion
 
 ```sh
-source <(clonk completion bash)   # or zsh; fish: clonk completion fish | source
+clonk completion bash --install   # or zsh, or fish; run it once, then open a new shell
 ```
 
-See [docs/commands.md](docs/commands.md#shell-completion) to make it permanent.
+See [docs/commands.md](docs/commands.md#shell-completion) for what it changes.
 
 ## Development
 

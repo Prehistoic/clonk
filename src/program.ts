@@ -2,7 +2,14 @@ import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Command } from 'commander';
 import { loadCatalog } from './core/catalog.js';
-import { SHELLS, type Shell, renderCompletion } from './commands/completion.js';
+import { homedir } from 'node:os';
+import {
+  SHELLS,
+  type Shell,
+  installCompletion,
+  planInstall,
+  renderCompletion,
+} from './commands/completion.js';
 import { runDoctor } from './commands/doctor.js';
 import { runReport } from './commands/report.js';
 import { runBackup, runDelete, runRepair, runRestore } from './commands/maintenance.js';
@@ -248,9 +255,11 @@ export function buildProgram(): Command {
 
   program
     .command('completion <shell>')
-    .description(`print a shell completion script (${SHELLS.join(', ')})`)
+    .description(`print a shell completion script (${SHELLS.join(', ')}), or install it once`)
+    .option('--install', 'save the script and make new shells load it (prints what it changed)')
+    .option('--dry-run', 'with --install, show what would change without changing anything')
     .helpGroup('This machine:')
-    .action(async (shell: string) => {
+    .action(async (shell: string, options: { install?: boolean; dryRun?: boolean }) => {
       if (!(SHELLS as readonly string[]).includes(shell)) {
         process.stderr.write(
           `clonk: unknown shell '${shell}'. Use one of: ${SHELLS.join(', ')}.\n`,
@@ -258,8 +267,25 @@ export function buildProgram(): Command {
         process.exitCode = 1;
         return;
       }
+      if (options.dryRun === true && options.install !== true) {
+        process.stderr.write('clonk: --dry-run only applies together with --install.\n');
+        process.exitCode = 1;
+        return;
+      }
       const ids = (await loadCatalog()).components.map((c) => c.id);
-      process.stdout.write(renderCompletion(shell as Shell, program, ids));
+      const script = renderCompletion(shell as Shell, program, ids);
+      if (options.install !== true) {
+        process.stdout.write(script);
+        return;
+      }
+      const lines = installCompletion(
+        planInstall(shell as Shell, homedir(), process.env),
+        script,
+        options.dryRun === true,
+      );
+      process.stdout.write(
+        `${lines.join('\n')}\nOpen a new shell to use it; re-run this after \`clonk update\`.\n`,
+      );
     });
 
   const needTerminal = (name: string, hint: string): boolean => {

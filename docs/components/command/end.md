@@ -7,7 +7,8 @@
 ## What it does
 
 Checks that the working tree is in a sensible state, summarises what was done and what is left,
-and offers to record anything worth remembering for next time.
+and reminds you to run the `code-simplifier` agent on a finished feature, and offers to record anything
+worth remembering for next time.
 
 ## When to use it
 

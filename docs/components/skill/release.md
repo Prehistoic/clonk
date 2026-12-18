@@ -8,7 +8,7 @@
 
 A procedure for preparing a release that follows the repository's git flow. It bumps the version
 in the stack's manifest, moves the changelog entries under the new version, makes the final
-`chore: release <version>` commit and opens the pull request or merge request with `gh` or `glab`.
+`chore: release <version>` commit (after offering the `code-simplifier` agent on changes that skipped it) and opens the pull request or merge request with `gh` or `glab`.
 
 ## When to use it
 
