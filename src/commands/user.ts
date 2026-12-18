@@ -23,6 +23,7 @@ const USER_CONFIG: ProjectConfig = {
   preset: 'minimal',
   scm: 'none',
   stack: null,
+  gitFlow: 'main',
 };
 
 export function userComponents(catalog: Catalog): Component[] {

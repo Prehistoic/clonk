@@ -6,7 +6,9 @@
 
 Adds .gitlab-ci.yml with one job per language it finds (Python, Node.js, Go or Rust, chosen by
 marker files). Each job installs dependencies and betterleaks from a pinned, checksum-verified
-release, then runs every check through .claude/hooks/run-tool.sh.
+release, then runs every check through .claude/hooks/run-tool.sh. Pipelines run for merge requests and for
+pushes to main and release/* branches (the latter matter only for the feature to release to main
+git flow).
 
 ## When to use it
 

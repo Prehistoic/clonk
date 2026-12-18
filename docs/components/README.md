@@ -20,7 +20,9 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 | [agent/build-validator](agent/build-validator.md) | Runs the project build and checks, and reports failures precisely | - | yes | yes |
 | [agent/code-simplifier](agent/code-simplifier.md) | Suggests simplifications for recently changed code | - | yes | yes |
 | [agent/plan-reviewer](agent/plan-reviewer.md) | Reviews an implementation plan for gaps and risks before work starts | - | yes | yes |
+| [agent/security-auditor](agent/security-auditor.md) | Read-only security audit of the repository or a branch | - | - | yes |
 | [agent/test-runner](agent/test-runner.md) | Runs the tests and explains failures | - | yes | yes |
+| [agent/test-writer](agent/test-writer.md) | Writes tests that match the existing style | - | - | yes |
 
 ## Slash commands
 
@@ -50,8 +52,10 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 | [hook/commit-gate](hook/commit-gate.md) | Scans for secrets before Claude commits | - | - | yes |
 | [hook/guard-sensitive](hook/guard-sensitive.md) | Blocks Claude from reading, editing or shell-accessing secret files | - | yes | yes |
 | [hook/observe](hook/observe.md) | Logs which tools Claude uses, locally, for `clonk report` | - | - | yes |
+| [hook/prompt-secret-scan](hook/prompt-secret-scan.md) | Blocks a prompt that contains an API key, token or private key | - | yes | yes |
 | [hook/router](hook/router.md) | Suggests the right command or agent from your prompt | - | - | yes |
 | [hook/run-tool](hook/run-tool.md) | One wrapper that runs the stack's lint, format, test and security tools safely | - | - | - |
+| [hook/session-context](hook/session-context.md) | Starts every session with the branch, uncommitted work and recent commits in context | - | yes | yes |
 | [hook/statusline](hook/statusline.md) | A status line showing repo, branch, model, context bar, cost, lines changed and usage | - | yes | yes |
 
 ## Language toolchains
@@ -67,6 +71,7 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 
 | Component | Summary | minimal | default | custom |
 |---|---|---|---|---|
+| [rule/basic-gitflow](rule/basic-gitflow.md) | Feature branches merged straight into main | - | - | yes |
 | [rule/conventional-commits](rule/conventional-commits.md) | Conventional Commits and one-concern-per-commit conventions | - | yes | yes |
 | [rule/gitflow](rule/gitflow.md) | Feature, release and main branches with versioned releases | - | - | yes |
 | [rule/repo-hygiene](rule/repo-hygiene.md) | A few always-true repository invariants | - | - | yes |
@@ -78,11 +83,14 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 | Component | Summary | minimal | default | custom |
 |---|---|---|---|---|
 | [mcp/context7](mcp/context7.md) | Up-to-date library documentation for Claude (Context7) | - | - | - |
+| [mcp/playwright](mcp/playwright.md) | Browser automation for Claude (Playwright) | - | - | - |
+| [mcp/sequential-thinking](mcp/sequential-thinking.md) | Step-by-step reasoning tool for complex problems (Sequential Thinking) | - | - | - |
 
 ## CI workflows
 
 | Component | Summary | minimal | default | custom |
 |---|---|---|---|---|
+| [ci/github-branch-policy](ci/github-branch-policy.md) | GitHub Actions: pull requests into main must come from release/<version> | - | - | yes |
 | [ci/github-ci](ci/github-ci.md) | GitHub Actions: lint, types, tests, static analysis, dependency audit and secrets scan | - | - | yes |
 | [ci/github-claude-review](ci/github-claude-review.md) | GitHub Actions: a Claude review comment on every pull request | - | - | - |
 | [ci/gitlab-ci](ci/gitlab-ci.md) | GitLab CI: lint, types, tests, static analysis, dependency audit and secrets scan | - | - | yes |
@@ -91,6 +99,7 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 
 | Component | Summary | minimal | default | custom |
 |---|---|---|---|---|
+| [repo-file/adr](repo-file/adr.md) | Architecture decision records in the Nygard format | - | - | yes |
 | [repo-file/changelog](repo-file/changelog.md) | A CHANGELOG.md in Keep a Changelog format | - | - | yes |
 | [repo-file/contributing](repo-file/contributing.md) | A short CONTRIBUTING.md describing the workflow | - | - | yes |
 | [repo-file/pre-commit](repo-file/pre-commit.md) | A pre-commit configuration that runs the secrets scan and linter | - | - | yes |
