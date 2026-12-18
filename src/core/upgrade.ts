@@ -233,6 +233,7 @@ export async function planUpgrade(
   }
   const wanted = await planInstall(projectRoot, known);
   for (const change of wanted.changes) {
+    if (change.strategy === 'lines') continue;
     if (change.path in state.manifest.files || pinned.has(change.path)) continue;
     if (change.action === 'conflict') {
       plan.notes.push(

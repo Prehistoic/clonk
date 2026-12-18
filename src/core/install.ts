@@ -5,6 +5,7 @@ import type { Component } from './catalog.js';
 import { type ProjectConfig, saveProjectConfig } from './config.js';
 import { atomicWrite } from './fs-util.js';
 import { sha256 } from './hash.js';
+import { addLines } from './manifests.js';
 import {
   emptyManifest,
   loadManifest,
@@ -14,6 +15,7 @@ import {
 } from './manifest.js';
 import { type Json, mergeJsonAdditive, readManagedSection, upsertManagedSection } from './merge.js';
 import { resolveInsideReal } from './safe-path.js';
+import { fileDeclarations, type Toolchain } from './toolchain.js';
 
 /** The id of the one clonk-managed section in CLAUDE.md and .gitignore. */
 export const SECTION_ID = 'clonk';
@@ -33,9 +35,15 @@ export type ChangeAction =
   /** The path exists with different content and clonk will not overwrite it unless told to. */
   | 'conflict';
 
+/**
+ * How a planned change is written. `lines` adds lines to a dependency file the user owns
+ * (`requirements-dev.txt`); it is part of the transaction, but not tracked in the manifest.
+ */
+export type ChangeStrategy = Strategy | 'lines';
+
 export interface PlannedChange {
   path: string;
-  strategy: Strategy;
+  strategy: ChangeStrategy;
   components: string[];
   action: ChangeAction;
   /** What clonk contributes: file content, the JSON document, or the section body. */
@@ -85,7 +93,7 @@ function jsonText(value: Json | undefined): string {
 export async function planInstall(
   projectRoot: string,
   selected: readonly Component[],
-  options: { heading?: string | null } = {},
+  options: { heading?: string | null; toolchain?: Toolchain | null } = {},
 ): Promise<InstallPlan> {
   const components = [...selected].sort(byId);
   const changes: PlannedChange[] = [];
@@ -193,6 +201,27 @@ export async function planInstall(
     );
   }
 
+  // Dependency files clonk writes for the stack's tools: only when a line is missing.
+  if (options.toolchain !== undefined && options.toolchain !== null) {
+    for (const [path, lines] of await fileDeclarations(options.toolchain, projectRoot)) {
+      const target = await resolveInsideReal(projectRoot, path);
+      const old = await readIfExists(target);
+      const newContent = addLines(old, lines);
+      if (newContent === null) continue;
+      changes.push({
+        path,
+        strategy: 'lines',
+        components: [],
+        action: old === null ? 'create' : 'update',
+        artifact: lines.join('\n'),
+        newContent,
+        oldContent: old,
+        mode: undefined,
+        keptDifferences: [],
+      });
+    }
+  }
+
   changes.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   return { changes };
 }
@@ -255,7 +284,10 @@ export async function applyInstall(
   const overwrite = options.overwrite ?? new Set<string>();
   const active = plan.changes.filter((c) => isActive(c, overwrite));
   const adopted = plan.changes.filter((c) => c.action === 'unchanged');
-  const tracked = [...active, ...adopted];
+  // Dependency lines are the project's own file: written and backed up, but not tracked.
+  const tracked = [...active, ...adopted].flatMap((c) =>
+    c.strategy === 'lines' ? [] : [{ ...c, strategy: c.strategy }],
+  );
 
   const touched = [
     ...active.map((c) => c.path),

@@ -4,13 +4,13 @@ import { delimiter, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { STACKS } from '../src/core/detect.js';
 import { applyInstall, planInstall } from '../src/core/install.js';
+import { addLines } from '../src/core/manifests.js';
 import { loadCatalog } from '../src/core/catalog.js';
 import {
   type Exec,
   ROLES,
   ToolchainError,
   checkTool,
-  declareLines,
   fileDeclarations,
   findMissing,
   compareVersions,
@@ -268,25 +268,52 @@ describe('declaring tools for the whole team', () => {
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-  it('creates the file with a header and adds only the packages that are missing', async () => {
-    await declareLines(dir, 'requirements-dev.txt', ['ruff>=0.6.0', 'pytest>=8.0.0']);
-    writeFileSync(
-      join(dir, 'requirements-dev.txt'),
-      readFileSync(join(dir, 'requirements-dev.txt'), 'utf8').replace('ruff>=0.6.0', 'Ruff==0.9.0'),
-    );
-    await declareLines(dir, 'requirements-dev.txt', ['ruff>=0.6.0', 'mypy>=1.10.0']);
-    const text = readFileSync(join(dir, 'requirements-dev.txt'), 'utf8');
-    expect(text.startsWith('# Development tools, declared by clonk.')).toBe(true);
+  it('creates the content with a header and adds only the packages that are missing', () => {
+    const created = addLines(null, ['ruff>=0.6.0', 'pytest>=8.0.0']) ?? '';
+    expect(created.startsWith('# Development tools, declared by clonk.')).toBe(true);
+    const text = addLines(created.replace('ruff>=0.6.0', 'Ruff==0.9.0'), [
+      'ruff>=0.6.0',
+      'mypy>=1.10.0',
+    ]);
     expect(text).toContain('Ruff==0.9.0');
     expect(text).not.toContain('ruff>=0.6.0');
     expect(text).toContain('mypy>=1.10.0');
-    expect(text.match(/pytest/g)).toHaveLength(1);
+    expect(text?.match(/pytest/g)).toHaveLength(1);
+    expect(addLines('ruff\n', ['ruff>=0.6.0'])).toBeNull();
   });
 
-  it('keeps an existing file without a trailing newline intact', async () => {
-    writeFileSync(join(dir, 'requirements-dev.txt'), 'black');
-    await declareLines(dir, 'requirements-dev.txt', ['ruff>=0.6.0']);
-    expect(readFileSync(join(dir, 'requirements-dev.txt'), 'utf8')).toBe('black\nruff>=0.6.0\n');
+  it('keeps an existing file without a trailing newline intact', () => {
+    expect(addLines('black', ['ruff>=0.6.0'])).toBe('black\nruff>=0.6.0\n');
+  });
+
+  it('plans requirements-dev.txt as part of the install: backed up, merged, never tracked', async () => {
+    const tc = await loadToolchain('python');
+    writeFileSync(join(dir, 'requirements-dev.txt'), 'black\n');
+    const plan = await planInstall(dir, [], { toolchain: tc });
+    const [change] = plan.changes;
+    expect(change).toMatchObject({
+      path: 'requirements-dev.txt',
+      strategy: 'lines',
+      action: 'update',
+    });
+    expect(change?.newContent.startsWith('black\nruff>=0.6.0\n')).toBe(true);
+    const result = await applyInstall(dir, plan, {
+      clonkVersion: '1.0.0',
+      config: {
+        schemaVersion: 1,
+        preset: 'default',
+        scm: 'none',
+        stack: 'python',
+        gitFlow: 'main',
+      },
+    });
+    expect(result.written).toEqual(['requirements-dev.txt']);
+    expect(readFileSync(join(dir, 'requirements-dev.txt'), 'utf8')).toBe(change?.newContent);
+    expect(readFileSync(join(dir, '.clonk', 'manifest.json'), 'utf8')).not.toContain(
+      'requirements',
+    );
+    // Once every line is there, nothing is planned.
+    expect((await planInstall(dir, [], { toolchain: tc })).changes).toEqual([]);
   });
 
   it('plans go get -tool for each Go tool and one go install tool at the end', async () => {
@@ -324,7 +351,7 @@ describe('declaring tools for the whole team', () => {
   it('plans nothing for a declared, installed non-uv Python project, and only the install if missing', async () => {
     const tc = await loadToolchain('python');
     for (const [file, lines] of await fileDeclarations(tc, dir))
-      await declareLines(dir, file, lines);
+      writeFileSync(join(dir, file), addLines(null, lines) ?? '');
     const present = () => Promise.resolve({ code: 0, output: 'x 99.0.0' });
     expect((await findMissing(tc, dir, present)).commands).toEqual([]);
     const absent = () => Promise.resolve({ code: 127, output: '' });

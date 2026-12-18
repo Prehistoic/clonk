@@ -20,8 +20,6 @@ import { applyInstall, InstallError, isInitialised, planInstall } from '../core/
 import { CANCEL, type Choice, type Prompter } from '../ui/prompter.js';
 import { installDownload, type DownloadDeps } from '../core/download.js';
 import {
-  declareLines,
-  fileDeclarations,
   findMissing,
   manifestFiles,
   loadToolchain,
@@ -30,7 +28,7 @@ import {
   type Toolchain,
   isKnownStack,
 } from '../core/toolchain.js';
-import { type ExtraChange, renderReview, summariseChanges } from '../ui/review.js';
+import { type ExternalFile, renderReview, summariseChanges } from '../ui/review.js';
 
 export const EXIT_CANCELLED = 130;
 
@@ -264,7 +262,8 @@ export async function runInit(options: InitOptions): Promise<number> {
     }
   }
 
-  const plan = await planInstall(projectRoot, chosen);
+  const toolchainFor = stack !== null && isKnownStack(stack) ? await loadToolchain(stack) : null;
+  const plan = await planInstall(projectRoot, chosen, { toolchain: toolchainFor });
 
   const overwrite = new Set<string>();
   for (const change of plan.changes) {
@@ -291,28 +290,22 @@ export async function runInit(options: InitOptions): Promise<number> {
     if (answer === 'overwrite') overwrite.add(change.path);
   }
 
-  const toolchainFor = stack !== null && isKnownStack(stack) ? await loadToolchain(stack) : null;
-  const extra: ExtraChange[] = [];
+  const external: ExternalFile[] = [];
   if (toolchainFor !== null) {
     const planned = new Set(plan.changes.map((change) => change.path));
     for (const { file, writtenByClonk } of await manifestFiles(toolchainFor, projectRoot)) {
-      if (planned.has(file)) continue;
-      const exists = existsSync(join(projectRoot, file));
-      extra.push({
-        path: file,
-        kind: exists ? 'merge' : 'create',
-        detail: `manifest with required tools${writtenByClonk ? '' : ' (on install)'}`,
-      });
+      if (writtenByClonk || planned.has(file)) continue;
+      external.push({ path: file, exists: existsSync(join(projectRoot, file)) });
     }
   }
   prompter.note(
     renderReview(plan.changes, {
-      extra,
+      external,
       overwrite,
       ...(options.width === undefined ? {} : { width: options.width }),
       color: true,
     }),
-    summariseChanges(plan.changes, overwrite, extra),
+    summariseChanges(plan.changes, overwrite, external),
   );
   const proceed = await prompter.confirm({ message: 'Write these changes?', initial: true });
   if (proceed === CANCEL || !proceed) return cancel();
@@ -335,7 +328,6 @@ export async function runInit(options: InitOptions): Promise<number> {
       prompter.warn(`Left untouched: ${result.skipped.join(', ')}`);
     }
     if (toolchainFor !== null) {
-      await declareTools(prompter, projectRoot, toolchainFor);
       await offerToolInstall(prompter, projectRoot, toolchainFor, options.exec, options.download);
     }
     prompter.note(
@@ -354,17 +346,6 @@ export async function runInit(options: InitOptions): Promise<number> {
       error instanceof InstallError ? error.message : `Unexpected error: ${String(error)}`,
     );
     return 1;
-  }
-}
-
-/** Writes the dependency files clonk can create itself, listing every tool of the stack. */
-async function declareTools(prompter: Prompter, root: string, toolchain: Toolchain): Promise<void> {
-  try {
-    for (const [file, lines] of await fileDeclarations(toolchain, root)) {
-      await declareLines(root, file, lines);
-    }
-  } catch (error) {
-    prompter.warn(`Could not list the tools in a dependency file: ${String(error)}`);
   }
 }
 

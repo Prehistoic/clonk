@@ -2,10 +2,11 @@ import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter } from 'node:path';
-import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { STACKS } from './detect.js';
+import { requirementName } from './manifests.js';
 import { templatesDir } from './paths.js';
 
 export const ROLES = [
@@ -525,28 +526,4 @@ export async function runInstall(
     detail:
       result.code === 0 ? '' : result.code === 127 ? `${command[0] ?? ''} was not found` : last,
   };
-}
-
-/** The package name at the start of a requirements line (`ruff>=0.6` -> `ruff`). */
-function requirementName(line: string): string {
-  return /^[A-Za-z0-9._-]+/.exec(line.trim())?.[0].toLowerCase() ?? line.trim();
-}
-
-/**
- * Adds the lines that are not there yet to a dependency file, creating it when needed. A package
- * that is already listed, at any version, is left as the project has it.
- */
-export async function declareLines(
-  cwd: string,
-  file: string,
-  lines: readonly string[],
-): Promise<void> {
-  const path = join(cwd, file);
-  const current = (await readIfExists(path)) ?? '';
-  const have = new Set(current.split('\n').map(requirementName));
-  const missing = lines.filter((line) => !have.has(requirementName(line)));
-  if (missing.length === 0) return;
-  const header = current === '' ? '# Development tools, declared by clonk.\n' : '';
-  const sep = current === '' || current.endsWith('\n') ? '' : '\n';
-  await writeFile(path, `${current}${sep}${header}${missing.join('\n')}\n`);
 }
