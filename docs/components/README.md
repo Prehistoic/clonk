@@ -121,6 +121,10 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 
 | Component | Summary | minimal | default | custom |
 |---|---|---|---|---|
+| [user/attribution](user/attribution.md) | No Claude attribution in commits and pull requests | - | - | - |
 | [user/permissions](user/permissions.md) | Safe permission defaults for every project, in ~/.claude/settings.json | - | - | - |
 | [user/preferences](user/preferences.md) | Your working preferences in ~/.claude/CLAUDE.md, applied to every project | - | - | - |
+| [user/privacy](user/privacy.md) | Turn off telemetry, error reporting and other non-essential traffic | - | - | - |
+| [user/rtk](user/rtk.md) | Run Bash commands through rtk, which shortens their output | - | - | - |
 | [user/statusline](user/statusline.md) | The clonk status line in every project | - | - | - |
+| [user/voice](user/voice.md) | Voice dictation on, in tap mode | - | - | - |
