@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter } from 'node:path';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { STACKS } from './detect.js';
@@ -53,6 +53,8 @@ export interface Toolchain {
   tools: Tool[];
   /** Hand-written, always-loaded language rules (`rule.md` next to the toolchain), if any. */
   rule: string | null;
+  /** Config files for the stack's tools (`configs/` next to the toolchain), by project path. */
+  configs: { path: string; content: string }[];
 }
 
 export class ToolchainError extends Error {
@@ -155,6 +157,22 @@ async function readYaml(file: string): Promise<unknown> {
   return parse(await readFile(file, 'utf8')) as unknown;
 }
 
+async function readConfigs(dir: string): Promise<{ path: string; content: string }[]> {
+  let names: string[];
+  try {
+    names = await readdir(dir, { recursive: true });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw error;
+  }
+  const files: { path: string; content: string }[] = [];
+  for (const name of names.sort()) {
+    const info = await stat(join(dir, name));
+    if (info.isFile()) files.push({ path: name, content: await readFile(join(dir, name), 'utf8') });
+  }
+  return files;
+}
+
 async function readRule(file: string): Promise<string | null> {
   try {
     return await readFile(file, 'utf8');
@@ -187,7 +205,12 @@ export async function loadToolchain(
     seen.add(tool.id);
   }
   if (issues.length > 0) throw new ToolchainError(issues);
-  return { stack, tools, rule: await readRule(join(dir, stack, 'rule.md')) };
+  return {
+    stack,
+    tools,
+    rule: await readRule(join(dir, stack, 'rule.md')),
+    configs: await readConfigs(join(dir, stack, 'configs')),
+  };
 }
 
 export function isKnownStack(stack: string): boolean {

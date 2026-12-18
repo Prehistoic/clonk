@@ -10,6 +10,8 @@ description: |
   - betterleaks (secrets): Scans files and git history for committed secrets.
 
   Adds `.claude/toolchain/rust.tsv` (read by `.claude/hooks/run-tool.sh`), a short Commands section in CLAUDE.md, permission rules that allow exactly these commands. Installing it also installs the `hook/run-tool` wrapper. It also adds `.claude/rules/rust.md`, a short always-loaded rule file with Rust conventions.
+
+  It adds a starting configuration for the tools: `clippy.toml`, `rustfmt.toml`. A file you already have is never replaced unless you say so.
 whenToUse: |
   In a Rust project. Without it Claude guesses which linter or test runner to use, and nothing checks for vulnerable dependencies or committed secrets.
 tradeoffs: |

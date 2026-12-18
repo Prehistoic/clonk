@@ -9,6 +9,7 @@
 Declares the tools Claude and your CI use for TypeScript projects and wires them in:
 
 - eslint (lint): Linter for JavaScript and TypeScript, including security rules.
+- typescript-eslint (lint): Lets ESLint read TypeScript and adds TypeScript-aware rules.
 - prettier (format): Opinionated code formatter.
 - tsc (typecheck): The TypeScript compiler, used only to check types.
 - vitest (test): Test runner.
@@ -17,6 +18,8 @@ Declares the tools Claude and your CI use for TypeScript projects and wires them
 - betterleaks (secrets): Scans files and git history for committed secrets.
 
 Adds `.claude/toolchain/typescript.tsv` (read by `.claude/hooks/run-tool.sh`), a short Commands section in CLAUDE.md, permission rules that allow exactly these commands. Installing it also installs the `hook/run-tool` wrapper. It also adds `.claude/rules/typescript.md`, a short always-loaded rule file with TypeScript conventions.
+
+It adds a starting configuration for the tools: `.prettierignore`, `.prettierrc.json`, `eslint.config.js`, `tsconfig.json`. A file you already have is never replaced unless you say so.
 
 ## When to use it
 
@@ -29,6 +32,7 @@ At the end of `clonk init` it offers to install the missing tools that have an i
 ## Requires
 
 - `eslint`
+- `typescript-eslint`
 - `prettier`
 - `tsc`
 - `vitest`
@@ -49,4 +53,8 @@ At the end of `clonk init` it offers to install the missing tools that have an i
 - .claude/rules/typescript.md (created)
 - .claude/settings.json (merged: existing entries are kept)
 - .claude/toolchain/typescript.tsv (created)
+- .prettierignore (created)
+- .prettierrc.json (created)
 - CLAUDE.md (a clonk-managed section is added or updated; the rest is untouched)
+- eslint.config.js (created)
+- tsconfig.json (created)

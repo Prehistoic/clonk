@@ -83,7 +83,10 @@ function renderMeta(toolchain: Toolchain): string {
       '` (read by `.claude/hooks/run-tool.sh`), a short Commands section in CLAUDE.md, permission rules that allow exactly these commands. Installing it also installs the `hook/run-tool` wrapper.' +
       (toolchain.rule === null
         ? '\n'
-        : ` It also adds \`.claude/rules/${toolchain.stack}.md\`, a short always-loaded rule file with ${title} conventions.\n`),
+        : ` It also adds \`.claude/rules/${toolchain.stack}.md\`, a short always-loaded rule file with ${title} conventions.\n`) +
+      (toolchain.configs.length === 0
+        ? ''
+        : `\nIt adds a starting configuration for the tools: ${toolchain.configs.map((c) => `\`${c.path}\``).join(', ')}. A file you already have is never replaced unless you say so.\n`),
     whenToUse: `In a ${title} project. Without it Claude guesses which linter or test runner to use, and nothing checks for vulnerable dependencies or committed secrets.\n`,
     tradeoffs:
       'At the end of `clonk init` it offers to install the missing tools that have an install command (default yes); `clonk doctor` shows which are missing and how to install them. The permission rules allow only the exact commands listed here, so a tool you swap in needs its own rule.\n',
@@ -103,5 +106,6 @@ export function renderStackComponent(toolchain: Toolchain): Map<string, string> 
   ]);
   if (toolchain.rule !== null)
     files.set(`files/.claude/rules/${toolchain.stack}.md`, toolchain.rule);
+  for (const config of toolchain.configs) files.set(`files/${config.path}`, config.content);
   return files;
 }

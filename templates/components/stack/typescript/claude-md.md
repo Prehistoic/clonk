@@ -2,7 +2,7 @@
 
 Run checks through the wrapper. A missing lint, format or test tool is skipped with a warning; a missing security tool is reported loudly and must not be ignored.
 
-- `.claude/hooks/run-tool.sh lint`: `npx --no-install eslint .`
+- `.claude/hooks/run-tool.sh lint`: `npx --no-install eslint .`, `npx --no-install eslint .`
 - `.claude/hooks/run-tool.sh format`: `npx --no-install prettier --write .`
 - `.claude/hooks/run-tool.sh typecheck`: `npx --no-install tsc --noEmit`
 - `.claude/hooks/run-tool.sh test`: `npx --no-install vitest run`

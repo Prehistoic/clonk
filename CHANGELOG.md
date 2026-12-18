@@ -24,6 +24,12 @@ This release removes several commands and the profile concept. That is a breakin
   pushes to protected branches, which depend on the git flow), `prompt-secret-scan` (blocks a prompt
   that contains a secret, and fails open) and `session-context` (branch, changes and recent commits
   at session start). All three are in the default preset.
+- Each stack installs a starting configuration for its tools: `eslint.config.js` (with
+  `eslint-plugin-security`), `.prettierrc.json`, `.prettierignore` and `tsconfig.json` for TypeScript;
+  `ruff.toml` and `mypy.ini` for Python; `.golangci.yml` for Go; `rustfmt.toml` and `clippy.toml`
+  for Rust. A file you already have is kept unless you choose to replace it. The TypeScript
+  toolchain gains `typescript-eslint`, and `eslint` is installed with `@eslint/js`, which the
+  config imports.
 - MCP servers `sequential-thinking` and `playwright`, pinned to exact versions and opt-in.
 - Skills `tdd`, `debug` and `refactor` (default preset), and `release`, `docs-writer` and
   `create-issue` (custom). The `release` skill follows the project's git flow.
