@@ -71,6 +71,13 @@ describe('resolveInsideReal', () => {
     );
   });
 
+  it('allows a root that does not exist yet, such as a fresh user config folder', async () => {
+    const missing = join(dir, 'not-created-yet');
+    await expect(resolveInsideReal(missing, 'settings.json')).resolves.toBe(
+      join(missing, 'settings.json'),
+    );
+  });
+
   it('refuses a directory symlink that points outside the project', async () => {
     symlinkSync(outside, join(root, '.claude'));
     await expect(resolveInsideReal(root, '.claude/settings.json')).rejects.toThrow(

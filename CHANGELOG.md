@@ -7,6 +7,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-18
+
+This release removes `clonk delete` and the standard permission level. Both are breaking changes,
+shipped in a minor version on purpose; see Removed.
+
+### Added
+
+- `clonk add [component...]` and `clonk remove [component...] [--all] [--force]` add or remove single
+  components after `init`. They show the same review as `init`, take a backup first, and refuse
+  components that need or exclude each other (`--force` overrides a dependency check on remove).
+  Without an argument they offer a list.
+- `clonk init` asks which Python package manager to use when you pick the stack by hand: uv with
+  `pyproject.toml` (default), pip with `requirements-dev.txt`, or poetry with `pyproject.toml`. A
+  detected stack asks nothing and detects the manager. It is stored as `packageManager` in
+  `.clonk/config.json`, and tool installs, `clonk doctor`, the `run-tool` hook and the GitHub and
+  GitLab CI templates follow it.
+- User permissions now come in two levels, picked in `clonk user init` or switched with
+  `clonk user permissions [level]`; `clonk user doctor` shows the current one. `relaxed` sets
+  Claude Code's default mode to auto, asks before `sudo` and before merging a pull or merge
+  request, and denies force pushes and secret files. `relaxed` is preselected. `strict` keeps the default mode, asks before
+  push, reset, clean, web fetches and merges, and denies `rm -rf` and `sudo`. Each level also tells
+  the auto mode classifier what to allow and refuse (`autoMode`). See `docs/permissions.md`.
+- `clonk completion <shell> --install [--dry-run]` writes the completion script under
+  `~/.local/share/clonk` and adds one block to your shell startup file; fish gets a completions file.
+- The `code-simplifier` agent now reviews a finished feature for reuse, simplification, efficiency
+  and altitude, and accepts a base branch. Both git flow rules, the pull and merge request
+  templates, `/end` and the `release` skill mention it.
+
+### Changed
+
+- Shell completion registers reliably: the bash script falls back to default completion, and the zsh
+  script runs `compinit` itself when needed.
+- The `requirements-dev.txt` file is planned and written inside the install transaction, so a failed
+  write rolls everything back. Each tool resolves to one install recipe per package manager
+  (`installers` in a stack's `toolchain.yaml`), and the declared names are read per manifest kind
+  (`ruff-lsp` no longer counts as `ruff`).
+- Python projects without a package manager preference use pip with `python3 -m venv .venv` instead of
+  `uv venv` and `uv pip`.
+
+### Fixed
+
+- Tab no longer prints the help when a stale Click or Typer style completion file for clonk is
+  installed (for example `~/.zfunc/_clonk` running `_CLONK_COMPLETE=complete_zsh clonk`): clonk now
+  answers such a request with nothing. `clonk completion <shell> --install` also names any other
+  completion file for clonk it finds.
+- `clonk user init` no longer crashes when the Claude config folder does not exist yet.
+
+### Removed
+
+- `clonk delete`. Use `clonk remove --all`, which behaves the same. The backup label changed from
+  `delete` to `remove all`.
+- The standard permission level (`user/permissions`). An install from 1.1.0 keeps working; `clonk
+user doctor` warns, and `clonk user permissions relaxed|strict` replaces the old rules.
+
 ## [1.1.0] - 2026-12-18
 
 This release removes several commands and the profile concept. That is a breaking change under the

@@ -49,17 +49,37 @@ describe('renderReview', () => {
     );
   });
 
-  it('lists extra files with the others and counts them', () => {
-    const extra = [
-      { path: 'requirements-dev.txt', kind: 'create' as const, detail: 'the stack’s tools' },
+  it('lists files the install command writes after the planned ones and counts them', () => {
+    const external = [
+      { path: 'package.json', exists: true },
+      { path: 'go.mod', exists: false },
     ];
-    expect(renderReview(changes.slice(0, 1), { width: 100, extra })).toBe(
+    expect(renderReview(changes.slice(0, 1), { width: 100, external })).toBe(
       [
         'create     .claude/commands/review.md  command/review',
-        'create     requirements-dev.txt        the stack’s tools',
+        'merge      package.json                manifest with required tools (on install)',
+        'create     go.mod                      manifest with required tools (on install)',
       ].join('\n'),
     );
-    expect(summariseChanges(changes.slice(0, 1), new Set(), extra)).toBe('2 to create');
+    expect(summariseChanges(changes.slice(0, 1), new Set(), external)).toBe(
+      '2 to create, 1 to merge',
+    );
+  });
+
+  it('shows dependency lines clonk writes as a manifest to create or merge', () => {
+    const lines = (action: 'create' | 'update') => ({
+      ...changes[0],
+      path: 'requirements-dev.txt',
+      strategy: 'lines' as const,
+      components: [],
+      action,
+    });
+    expect(renderReview([lines('create') as never], { width: 100 })).toMatch(
+      /^create\s+requirements-dev\.txt\s+manifest with required tools$/,
+    );
+    expect(renderReview([lines('update') as never], { width: 100 })).toMatch(
+      /^merge\s+requirements-dev\.txt\s+manifest with required tools$/,
+    );
   });
 
   it('shows overwrites distinctly', () => {

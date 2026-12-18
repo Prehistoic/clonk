@@ -39,8 +39,14 @@ describe('userRoot', () => {
 });
 
 describe('clonk user init', () => {
+  it('sets up a folder that does not exist yet', async () => {
+    root = join(root, 'not-created-yet');
+    expect(await run(new FakePrompter([ALL, 'relaxed', true]))).toBe(0);
+    expect(existsSync(join(root, 'settings.json'))).toBe(true);
+  });
+
   it('installs settings, preferences and the status line into an empty folder', async () => {
-    const prompter = new FakePrompter([ALL, true]);
+    const prompter = new FakePrompter([ALL, 'strict', true]);
     expect(await run(prompter)).toBe(0);
     expect(prompter.remaining).toBe(0);
 
@@ -61,20 +67,20 @@ describe('clonk user init', () => {
       JSON.stringify({ model: 'opus', permissions: { allow: ['Bash(make *)'] } }),
     );
     writeFileSync(join(root, 'CLAUDE.md'), 'My own notes\n');
-    expect(await run(new FakePrompter([ALL, true]))).toBe(0);
+    expect(await run(new FakePrompter([ALL, 'strict', true]))).toBe(0);
     const settings = JSON.parse(read('settings.json')) as {
       model: string;
-      permissions: { allow: string[] };
+      permissions: { allow: string[]; deny: string[] };
     };
     expect(settings.model).toBe('opus');
     expect(settings.permissions.allow).toContain('Bash(make *)');
-    expect(settings.permissions.allow).toContain('Bash(git status)');
+    expect(settings.permissions.deny).toContain('Read(~/.ssh/**)');
     expect(read('CLAUDE.md')).toContain('My own notes');
   });
 
   it('leaves a differing statusline.sh alone when asked to keep it', async () => {
     writeFileSync(join(root, 'statusline.sh'), '#!/bin/sh\necho mine\n');
-    expect(await run(new FakePrompter([ALL, 'keep', true]))).toBe(0);
+    expect(await run(new FakePrompter([ALL, 'strict', 'keep', true]))).toBe(0);
     expect(read('statusline.sh')).toContain('echo mine');
   });
 
@@ -101,20 +107,20 @@ describe('clonk user init', () => {
 
   it('writes nothing when cancelled or declined', async () => {
     expect(await run(new FakePrompter([CANCEL]))).toBe(130);
-    expect(await run(new FakePrompter([ALL, false]))).toBe(130);
+    expect(await run(new FakePrompter([ALL, 'strict', false]))).toBe(130);
     expect(existsSync(join(root, 'settings.json'))).toBe(false);
     expect(existsSync(join(root, '.clonk'))).toBe(false);
   });
 
   it('refuses to run twice', async () => {
-    await run(new FakePrompter([ALL, true]));
+    await run(new FakePrompter([ALL, 'strict', true]));
     const again = new FakePrompter([]);
     expect(await run(again)).toBe(1);
     expect(again.shown('error').join()).toContain('already set up');
   });
 
   it('is checked by doctor without project-only warnings', async () => {
-    await run(new FakePrompter([ALL, true]));
+    await run(new FakePrompter([ALL, 'strict', true]));
     const out: string[] = [];
     const io = { out: (t: string) => out.push(t), err: (t: string) => out.push(t) };
     // Every command a component needs (such as rtk) counts as installed, so the result does not

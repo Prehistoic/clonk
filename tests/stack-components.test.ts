@@ -157,6 +157,24 @@ describe('run-tool.sh', () => {
     expect(result.stdout).toContain('from-venv');
   });
 
+  it('finds a tool in the virtualenv Poetry reports, outside the project', () => {
+    writeFileSync(
+      join(dir, '.clonk', 'config.json'),
+      JSON.stringify({ stack: 'demo', packageManager: 'poetry' }),
+    );
+    const venv = join(dir, 'elsewhere', 'bin');
+    mkdirSync(venv, { recursive: true });
+    const tool = join(venv, 'poetrytool');
+    writeFileSync(tool, '#!/bin/sh\necho from-poetry-env\n', { mode: 0o755 });
+    writeFileSync(join(bin, 'poetry'), `#!/bin/sh\necho ${join(dir, 'elsewhere')}\n`, {
+      mode: 0o755,
+    });
+    table('lint\tpoetrytool\t1\tpoetrytool --version\tpoetrytool .\tget poetrytool');
+    const result = run('lint');
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('from-poetry-env');
+  });
+
   it('skips a missing lint tool with one warning', () => {
     configure();
     table('lint\tnope-lint\t1\tnope-lint --version\tnope-lint .\tget nope-lint');

@@ -78,3 +78,36 @@ describe('refactor and code-simplifier', () => {
     expect(agent).toContain('refactor skill');
   });
 });
+
+describe('code-simplifier in the workflow', () => {
+  const text = (id: string): string => catalog.get(id)?.files[0]?.content ?? '';
+
+  it('is a read-only agent with four angles and a base branch', () => {
+    const agent = catalog.get('agent/code-simplifier')?.files[0]?.content ?? '';
+    const tools = /^tools: (.*)$/m.exec(agent)?.[1] ?? '';
+    expect(tools).not.toMatch(/Write|Edit/);
+    expect(tools).toContain('Bash(git merge-base:*)');
+    for (const angle of ['Reuse', 'Simplification', 'Efficiency', 'Altitude']) {
+      expect(agent).toContain(angle);
+    }
+    expect(agent).toMatch(/already clean/);
+  });
+
+  it.each([
+    ['rule/basic-gitflow', 'against\n  `main`'],
+    ['rule/gitflow', '`release/<version>` branch'],
+  ])('%s asks for it before the pull request', (id, target) => {
+    const rule = text(id);
+    expect(rule).toContain('code-simplifier');
+    expect(rule).toContain(target);
+  });
+
+  it.each([
+    'scm-file/github-pr-template',
+    'scm-file/gitlab-mr-template',
+    'command/end',
+    'skill/release',
+  ])('%s mentions it', (id) => {
+    expect(text(id)).toContain('code-simplifier');
+  });
+});

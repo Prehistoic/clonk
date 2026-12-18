@@ -22,12 +22,22 @@ export const FLOW_RENOVATE: Record<GitFlow, string> = {
   release: 'repo-file/renovate-release',
 };
 
+/**
+ * The package managers a stack can use, the first being the default. Stacks with a single way to
+ * install their tools are not listed.
+ */
+export const PACKAGE_MANAGERS: Record<string, readonly string[]> = {
+  python: ['uv', 'pip', 'poetry'],
+};
+
 export interface ProjectConfig {
   schemaVersion: typeof CONFIG_SCHEMA_VERSION;
   preset: Preset;
   scm: ScmHost;
   stack: string | null;
   gitFlow: GitFlow;
+  /** The package manager the stack's tools are installed with; absent means detect it. */
+  packageManager?: string;
 }
 
 export function configPath(projectRoot: string): string {
@@ -60,7 +70,10 @@ export async function loadProjectConfig(projectRoot: string): Promise<ConfigLoad
   if (typeof json !== 'object' || json === null)
     return { status: 'corrupt', reason: 'not an object' };
   // Configs written before 1.1 may still carry a `profile` field; it is ignored.
-  const { schemaVersion, preset, scm, stack, gitFlow } = json as Record<string, unknown>;
+  const { schemaVersion, preset, scm, stack, gitFlow, packageManager } = json as Record<
+    string,
+    unknown
+  >;
   if (schemaVersion !== CONFIG_SCHEMA_VERSION) {
     return { status: 'corrupt', reason: `unsupported schema version ${String(schemaVersion)}` };
   }
@@ -75,6 +88,12 @@ export async function loadProjectConfig(projectRoot: string): Promise<ConfigLoad
   if (typeof gitFlow !== 'string' || !(GIT_FLOWS as readonly string[]).includes(gitFlow)) {
     return { status: 'corrupt', reason: 'invalid gitFlow' };
   }
+  if (
+    packageManager !== undefined &&
+    !Object.values(PACKAGE_MANAGERS).some((managers) => managers.includes(packageManager as string))
+  ) {
+    return { status: 'corrupt', reason: 'invalid packageManager' };
+  }
   return {
     status: 'ok',
     config: {
@@ -83,6 +102,7 @@ export async function loadProjectConfig(projectRoot: string): Promise<ConfigLoad
       scm: scm as ScmHost,
       stack,
       gitFlow: gitFlow as GitFlow,
+      ...(packageManager === undefined ? {} : { packageManager: packageManager as string }),
     },
   };
 }

@@ -2,14 +2,24 @@ import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Command } from 'commander';
 import { loadCatalog } from './core/catalog.js';
-import { SHELLS, type Shell, renderCompletion } from './commands/completion.js';
+import { homedir } from 'node:os';
+import {
+  SHELLS,
+  type Shell,
+  foreignCompletions,
+  installCompletion,
+  planInstall,
+  renderCompletion,
+} from './commands/completion.js';
 import { runDoctor } from './commands/doctor.js';
 import { runReport } from './commands/report.js';
-import { runBackup, runDelete, runRepair, runRestore } from './commands/maintenance.js';
+import { runBackup, runRepair, runRestore } from './commands/maintenance.js';
 import { runInfo } from './commands/info.js';
+import { runAdd } from './commands/add.js';
 import { runInit } from './commands/init.js';
+import { runRemove } from './commands/remove.js';
 import { createClackPrompter } from './ui/clack-prompter.js';
-import { runUserInit, userRoot } from './commands/user.js';
+import { runUserInit, runUserPermissions, userRoot } from './commands/user.js';
 import { runUpgrade } from './commands/upgrade.js';
 import { runUpdate } from './commands/update.js';
 import { getVersion } from './version.js';
@@ -39,6 +49,39 @@ export function buildProgram(): Command {
         prompter: createClackPrompter(),
         clonkVersion: getVersion(),
         width: process.stdout.columns,
+      });
+    });
+
+  program
+    .command('add [component...]')
+    .description('add components to this project (asks which when none is given)')
+    .helpGroup('Your project:')
+    .action(async (components: string[]) => {
+      if (!needTerminal('add', 'Run it directly in a terminal.')) return;
+      process.exitCode = await runAdd({
+        projectRoot: process.cwd(),
+        prompter: createClackPrompter(),
+        clonkVersion: getVersion(),
+        ids: components,
+        width: process.stdout.columns,
+      });
+    });
+
+  program
+    .command('remove [component...]')
+    .description('remove components, or everything with --all; your edits and the backups stay')
+    .helpGroup('Your project:')
+    .option('--all', 'remove everything clonk installed')
+    .option('--force', 'remove a component even when another installed one needs it')
+    .action(async (components: string[], options: { all?: boolean; force?: boolean }) => {
+      if (!needTerminal('remove', 'Run it directly in a terminal.')) return;
+      process.exitCode = await runRemove({
+        projectRoot: process.cwd(),
+        prompter: createClackPrompter(),
+        clonkVersion: getVersion(),
+        ids: components,
+        all: options.all === true,
+        force: options.force === true,
       });
     });
 
@@ -138,19 +181,6 @@ export function buildProgram(): Command {
       });
     });
 
-  program
-    .command('delete')
-    .description('remove what clonk installed, keeping your changes and the backups')
-    .helpGroup('Backups and repair:')
-    .action(async () => {
-      if (!needTerminal('delete', 'Run it directly in a terminal.')) return;
-      process.exitCode = await runDelete({
-        projectRoot: process.cwd(),
-        clonkVersion: getVersion(),
-        prompter: createClackPrompter(),
-      });
-    });
-
   const user = program
     .command('user')
     .description('manage your user-level Claude Code setup (~/.claude)')
@@ -166,6 +196,20 @@ export function buildProgram(): Command {
         prompter: createClackPrompter(),
         clonkVersion: getVersion(),
         width: process.stdout.columns,
+      });
+    });
+
+  user
+    .command('permissions [level]')
+    .description('show the permission level, or switch it (relaxed or strict)')
+    .action(async (level: string | undefined) => {
+      if (!needTerminal('user permissions', 'Run it directly in a terminal.')) return;
+      process.exitCode = await runUserPermissions({
+        root: userRoot(),
+        prompter: createClackPrompter(),
+        clonkVersion: getVersion(),
+        width: process.stdout.columns,
+        ...(level === undefined ? {} : { level }),
       });
     });
 
@@ -234,9 +278,11 @@ export function buildProgram(): Command {
 
   program
     .command('completion <shell>')
-    .description(`print a shell completion script (${SHELLS.join(', ')})`)
+    .description(`print a shell completion script (${SHELLS.join(', ')}), or install it once`)
+    .option('--install', 'save the script and make new shells load it (prints what it changed)')
+    .option('--dry-run', 'with --install, show what would change without changing anything')
     .helpGroup('This machine:')
-    .action(async (shell: string) => {
+    .action(async (shell: string, options: { install?: boolean; dryRun?: boolean }) => {
       if (!(SHELLS as readonly string[]).includes(shell)) {
         process.stderr.write(
           `clonk: unknown shell '${shell}'. Use one of: ${SHELLS.join(', ')}.\n`,
@@ -244,8 +290,30 @@ export function buildProgram(): Command {
         process.exitCode = 1;
         return;
       }
+      if (options.dryRun === true && options.install !== true) {
+        process.stderr.write('clonk: --dry-run only applies together with --install.\n');
+        process.exitCode = 1;
+        return;
+      }
       const ids = (await loadCatalog()).components.map((c) => c.id);
-      process.stdout.write(renderCompletion(shell as Shell, program, ids));
+      const script = renderCompletion(shell as Shell, program, ids);
+      if (options.install !== true) {
+        process.stdout.write(script);
+        return;
+      }
+      const lines = installCompletion(
+        planInstall(shell as Shell, homedir(), process.env),
+        script,
+        options.dryRun === true,
+      );
+      for (const file of foreignCompletions(shell as Shell, homedir(), process.env)) {
+        lines.push(
+          `${file} is another completion for clonk, not written by clonk. Remove it if Tab misbehaves: rm ${file}`,
+        );
+      }
+      process.stdout.write(
+        `${lines.join('\n')}\nOpen a new shell to use it; re-run this after \`clonk update\`.\n`,
+      );
     });
 
   const needTerminal = (name: string, hint: string): boolean => {

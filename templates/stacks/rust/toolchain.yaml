@@ -7,10 +7,10 @@ tools:
     check: [cargo, clippy, --version]
     required: true
     install: rustup component add clippy
-    installRun: [rustup, component, add, clippy]
-    declaredIn:
-      file: rust-toolchain.toml
-      contains: '"clippy"'
+    installers:
+      default:
+        run: [rustup, component, add, clippy]
+        declare: { file: rust-toolchain.toml, name: clippy }
   - id: rustfmt
     role: format
     summary: The standard Rust formatter.
@@ -19,10 +19,10 @@ tools:
     check: [cargo, fmt, --version]
     required: true
     install: rustup component add rustfmt
-    installRun: [rustup, component, add, rustfmt]
-    declaredIn:
-      file: rust-toolchain.toml
-      contains: '"rustfmt"'
+    installers:
+      default:
+        run: [rustup, component, add, rustfmt]
+        declare: { file: rust-toolchain.toml, name: rustfmt }
   - id: cargo-check
     role: typecheck
     summary: Type-checks without producing binaries.
@@ -50,4 +50,6 @@ tools:
     minVersion: '0.20.0'
     required: true
     install: cargo install cargo-audit --locked
-    installRun: [cargo, install, cargo-audit, --locked]
+    installers:
+      default:
+        run: [cargo, install, cargo-audit, --locked]

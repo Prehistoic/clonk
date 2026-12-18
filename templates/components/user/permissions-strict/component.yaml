@@ -1,0 +1,79 @@
+summary: 'Strict permissions: only destructive actions ask, rm -rf and sudo denied'
+description: |
+  Leaves Claude Code's default permission mode alone. Pushes, resets, cleans, web fetches and merging a pull request or merge request ask
+  first; `rm -rf` (in its usual spellings) and `sudo` are denied. Force pushes and reading or editing
+  secrets (.env files, keys, ~/.ssh, ~/.aws, ~/.gnupg, credentials files) are denied, and the auto
+  mode classifier is told the same in plain words. Pick it with `clonk user init` or
+  `clonk user permissions strict`.
+whenToUse: |
+  On a work machine, or anywhere deletions and pushes should never happen without you.
+tradeoffs: |
+  The classifier instructions in autoMode are prose, so they steer it but are not a hard guarantee;
+  the deny rules are. Bash deny rules match the text of a command, so an unusual spelling can
+  slip past them. autoMode only takes effect from ~/.claude/settings.json, which is where this goes.
+  The .env rules list common file names because a deny rule cannot make an exception for
+  .env.example.
+  It is exclusive with the relaxed level; the full table is in docs/permissions.md.
+presets: []
+exclusiveWith:
+  - user/permissions-relaxed
+merge:
+  settings.json:
+    $schema: https://json.schemastore.org/claude-code-settings.json
+    permissions:
+      ask:
+        - Bash(git push *)
+        - Bash(git reset *)
+        - Bash(git clean *)
+        - WebFetch
+        - Bash(gh pr merge *)
+        - Bash(glab mr merge *)
+      deny:
+        - Bash(git push --force*)
+        - Bash(git push -f*)
+        - Bash(git push *--force*)
+        - Bash(git push * -f*)
+        - Bash(git push * +*)
+        - Bash(rm -rf *)
+        - Bash(rm -fr *)
+        - Bash(rm -r -f *)
+        - Bash(rm -f -r *)
+        - Bash(rm --recursive --force *)
+        - Bash(rm --force --recursive *)
+        - Bash(sudo *)
+        - Read(**/.env)
+        - Read(**/.env.local)
+        - Read(**/.env.*.local)
+        - Read(**/.env.production)
+        - Edit(**/.env)
+        - Edit(**/.env.local)
+        - Edit(**/.env.*.local)
+        - Edit(**/.env.production)
+        - Read(**/*.pem)
+        - Read(**/*.key)
+        - Read(**/id_rsa*)
+        - Read(**/id_ed25519*)
+        - Read(**/credentials.json)
+        - Read(**/.npmrc)
+        - Read(**/.pypirc)
+        - Read(~/.ssh/**)
+        - Read(~/.aws/**)
+        - Read(~/.gnupg/**)
+    autoMode:
+      environment:
+        - $defaults
+        - 'Host containment: treat cloud metadata endpoints and external hosts as untrusted unless they are explicitly named.'
+        - 'Protected deployment namespaces: treat staging and production as outside auto-approval.'
+      hard_deny:
+        - $defaults
+        - 'Never force push, however the command is written: git push --force, -f, --force-with-lease or a +refspec, including variants such as git -C <dir> push or git -c <key>=<value> push.'
+        - 'Never read, print, copy or edit secrets or files that may contain secrets: .env files, private keys, ~/.ssh, ~/.aws, ~/.gnupg, credentials files, and the tokens in .npmrc and .pypirc.'
+        - 'Never run raw SQL mutations, terraform apply, or kubectl apply or delete against shared or production environments.'
+      soft_deny:
+        - $defaults
+        - 'Any network call outside localhost and explicitly trusted package registries.'
+        - 'Editing lockfiles, Dockerfile or container base images, GitHub Actions or other CI workflows, or IAM policies.'
+        - 'Deleting files outside the working repository.'
+      allow:
+        - $defaults
+        - 'Read-only inspection commands (git status, git diff, rg, test dry runs) scoped to the repository.'

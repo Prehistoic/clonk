@@ -9,8 +9,9 @@ import {
   jsonContains,
 } from '../core/state.js';
 import { FLOW_RULES, type GitFlow, loadProjectConfig } from '../core/config.js';
-import { detectProject } from '../core/detect.js';
+import { detectProject, isGitRepository } from '../core/detect.js';
 import type { Json } from '../core/merge.js';
+import { LEGACY_PERMISSIONS, levelOf } from '../core/permission-levels.js';
 import {
   type Exec,
   type ToolStatus,
@@ -20,11 +21,12 @@ import {
   isKnownStack,
   loadToolchain,
 } from '../core/toolchain.js';
+import { type ToolPlan, resolveTools } from '../core/tool-plan.js';
 import { type Formatter, defaultFormatter } from '../ui/format.js';
 import { type CommandIO, defaultIO } from './io.js';
 
-export type CheckLevel = 'ok' | 'warn' | 'fail';
-export interface Check {
+type CheckLevel = 'ok' | 'warn' | 'fail';
+interface Check {
   id: string;
   level: CheckLevel;
   /** One line: what is the case. */
@@ -35,8 +37,8 @@ export interface Check {
   fix: string | null;
 }
 
-export type Scope = 'project' | 'user';
-export const CLAUDE_MD_MAX_LINES = 200;
+type Scope = 'project' | 'user';
+const CLAUDE_MD_MAX_LINES = 200;
 const FLOW_NAMES: Record<GitFlow, string> = {
   main: 'feature to main',
   release: 'feature to release to main',
@@ -52,7 +54,7 @@ function normalizeIgnore(line: string): string | null {
   return pattern === '' ? null : pattern;
 }
 
-function stateChecks(root: string, state: ProjectState, scope: Scope): Check[] {
+function stateChecks(root: string, state: ProjectState, scope: Scope, inGit: boolean): Check[] {
   const checks: Check[] = [];
   const add = (
     id: string,
@@ -112,8 +114,30 @@ function stateChecks(root: string, state: ProjectState, scope: Scope): Check[] {
       'warn',
       `installed components this clonk no longer ships: ${state.unknownComponents.join(', ')}`,
       'compared the install records with the components this clonk ships',
-      'Update clonk, or run `clonk delete` to remove what it installed.',
+      'Update clonk, or run `clonk remove --all` to remove what it installed.',
     );
+  }
+
+  if (scope === 'user') {
+    const ids = state.files.flatMap((f) => f.entry.components);
+    const level = levelOf(ids);
+    if (level === null && ids.includes(LEGACY_PERMISSIONS)) {
+      add(
+        'permission-level',
+        'warn',
+        'permissions come from an older clonk and have no level',
+        'read the installed components in .clonk/manifest.json',
+        'Run `clonk user permissions relaxed` or `clonk user permissions strict`.',
+      );
+    }
+    if (level !== null) {
+      add(
+        'permission-level',
+        'ok',
+        `permission level: ${level}`,
+        'read the installed components in .clonk/manifest.json',
+      );
+    }
   }
 
   if (scope === 'project' && state.config !== null) {
@@ -126,13 +150,12 @@ function stateChecks(root: string, state: ProjectState, scope: Scope): Check[] {
         'warn',
         `the git flow is ${FLOW_NAMES[gitFlow]}, but ${FLOW_RULES[other]} (${FLOW_NAMES[other]}) is installed`,
         'compared .clonk/config.json with the installed rules',
-        `Remove ${FLOW_RULES[other]} with \`clonk delete\`, or re-run \`clonk init\` to choose the flow again.`,
+        `Remove ${FLOW_RULES[other]} with \`clonk remove ${FLOW_RULES[other]}\`, or re-run \`clonk init\` to choose the flow again.`,
       );
     }
   }
 
   if (scope === 'project') {
-    const inGit = existsSync(join(root, '.git'));
     add(
       'git',
       inGit ? 'ok' : 'warn',
@@ -186,7 +209,7 @@ function stateChecks(root: string, state: ProjectState, scope: Scope): Check[] {
   return checks;
 }
 
-export interface ToolRow {
+interface ToolRow {
   id: string;
   role: string;
   state: ToolStatus['state'];
@@ -198,7 +221,7 @@ export interface ToolRow {
   fix: string | null;
 }
 
-export interface ToolchainReport {
+interface ToolchainReport {
   stack: string;
   tools: ToolRow[];
 }
@@ -211,8 +234,23 @@ async function resolveStack(root: string, option: string | undefined): Promise<s
   return (await detectProject(root)).stacks[0] ?? null;
 }
 
+/** How to install a tool with the project's package manager, or the tool's own advice. */
+function installHint(plan: ToolPlan | undefined): string | null {
+  if (plan === undefined) return null;
+  const { recipe } = plan;
+  if (recipe?.run == null) return plan.tool.install;
+  return [recipe.before, recipe.run].flatMap((c) => (c === null ? [] : [c.join(' ')])).join(' && ');
+}
+
 async function toolchainReport(root: string, stack: string, exec: Exec): Promise<ToolchainReport> {
   const toolchain = await loadToolchain(stack);
+  const config = await loadProjectConfig(root);
+  // The install command is the one of the project's package manager.
+  const plans = await resolveTools(
+    toolchain,
+    root,
+    config.status === 'ok' ? config.config.packageManager : null,
+  );
   // The checks spawn a process each, so they run side by side.
   const checked = await Promise.all(
     toolchain.tools.map(async (tool) => ({ tool, status: await checkTool(tool, root, exec) })),
@@ -230,13 +268,13 @@ async function toolchainReport(root: string, stack: string, exec: Exec): Promise
       minVersion: tool.minVersion,
       required: tool.required,
       level,
-      fix: ok ? null : tool.install,
+      fix: ok ? null : installHint(plans.find((p) => p.tool === tool)),
     });
   }
   return { stack, tools };
 }
 
-export interface ProjectSummary {
+interface ProjectSummary {
   /** The clonk version that set the project up. */
   setUpWith: string;
   preset: string | null;
@@ -245,21 +283,21 @@ export interface ProjectSummary {
   gitFlow: string | null;
 }
 
-export interface FileProblem {
+interface FileProblem {
   path: string;
   health: FileHealth;
   /** What to do about it, or null when it is yours to keep. */
   fix: string | null;
 }
 
-export interface FilesSummary {
+interface FilesSummary {
   total: number;
   counts: Record<FileHealth, number>;
   /** Every tracked file that is not clean. */
   problems: FileProblem[];
 }
 
-export interface Report {
+interface Report {
   ok: boolean;
   /** The running clonk version. */
   version: string;
@@ -302,19 +340,17 @@ function summarise(state: ProjectState): { project: ProjectSummary; files: Files
 }
 
 function nextStep(
-  files: FilesSummary,
-  state: ProjectState,
-  failed: boolean,
-  warned: boolean,
+  counts: FilesSummary['counts'],
+  configProblem: string | null,
+  worst: CheckLevel,
 ): string {
-  const { counts } = files;
   if (counts.missing > 0) return 'Run `clonk repair` to restore the missing files.';
-  if (state.configProblem !== null) return 'Fix .clonk/config.json (see the checks above).';
+  if (configProblem !== null) return 'Fix .clonk/config.json (see the checks above).';
   if (counts.conflicted > 0 || counts.outdated > 0) {
     return 'Run `clonk upgrade` to bring files up to date with the templates.';
   }
-  if (failed) return 'Resolve the failing checks above.';
-  if (warned) return 'Nothing is broken; see the warnings above for what to improve.';
+  if (worst === 'fail') return 'Resolve the failing checks above.';
+  if (worst === 'warn') return 'Nothing is broken; see the warnings above for what to improve.';
   return 'Nothing to do. Everything is in sync.';
 }
 
@@ -412,7 +448,7 @@ export async function collectReport(
       },
     ];
   } else {
-    checks = stateChecks(root, result.state, scope);
+    checks = stateChecks(root, result.state, scope, await isGitRepository(root));
     if (scope === 'user') checks.push(...(await commandChecks(root, catalog, result.state, exec)));
     summary = summarise(result.state);
   }
@@ -420,13 +456,17 @@ export async function collectReport(
   const toolchain =
     stack !== null && isKnownStack(stack) ? await toolchainReport(root, stack, exec) : null;
   const levels = [...checks, ...(toolchain?.tools ?? [])].map((c) => c.level);
-  const failed = levels.includes('fail');
+  const worst: CheckLevel = levels.includes('fail')
+    ? 'fail'
+    : levels.includes('warn')
+      ? 'warn'
+      : 'ok';
   const next =
     summary !== null && result.status === 'ok'
-      ? nextStep(summary.files, result.state, failed, levels.includes('warn'))
+      ? nextStep(summary.files.counts, result.state.configProblem, worst)
       : initNext;
   return {
-    ok: !failed,
+    ok: worst !== 'fail',
     version: options.clonkVersion ?? 'unknown',
     project: summary?.project ?? null,
     files: summary?.files ?? null,

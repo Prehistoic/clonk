@@ -6,16 +6,18 @@
 
 ## What it does
 
-A read-only subagent that looks at a diff and points out needless complexity: dead code,
-duplication, over-abstraction and unclear names.
+A read-only subagent that reviews a branch against a base branch (main, or the release branch) from
+four angles: reuse, simplification, efficiency and altitude. It reports each finding as file, line,
+a one-line summary and the simpler form, and says when the code is already clean. The git flow
+rules and the pull request template ask for it before a feature is merged.
 
 ## When to use it
 
-After a feature works and its tests pass, before review.
+When a feature works and its tests pass, as the last step before its pull request is opened.
 
 ## Trade-offs
 
-It only suggests; you or Claude apply the changes. It can miss context that is outside the diff.
+It only suggests (it can read git history but not write); you or Claude apply the changes. It can miss context that is outside the diff.
 
 ## Requires
 

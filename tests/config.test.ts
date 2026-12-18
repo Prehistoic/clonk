@@ -52,6 +52,34 @@ describe('project config', () => {
     expect(readFileSync(join(dir, '.clonk', 'config.json'), 'utf8')).not.toContain('profile');
   });
 
+  it.each(['uv', 'pip', 'poetry'])('round trips the %s package manager', async (packageManager) => {
+    const config = {
+      schemaVersion: 1 as const,
+      preset: 'default' as const,
+      scm: 'github' as const,
+      stack: 'python',
+      gitFlow: 'main' as const,
+      packageManager,
+    };
+    await saveProjectConfig(dir, config);
+    expect(await loadProjectConfig(dir)).toEqual({ status: 'ok', config });
+  });
+
+  it.each(['npm', 7, null])('rejects the package manager %s', async (packageManager) => {
+    write({
+      schemaVersion: 1,
+      preset: 'default',
+      scm: 'github',
+      stack: 'python',
+      gitFlow: 'main',
+      packageManager,
+    });
+    expect(await loadProjectConfig(dir)).toEqual({
+      status: 'corrupt',
+      reason: 'invalid packageManager',
+    });
+  });
+
   it.each(['main', 'release'] as const)('round trips the %s git flow', async (gitFlow) => {
     const config = {
       schemaVersion: 1 as const,

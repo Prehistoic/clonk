@@ -26,6 +26,14 @@ export function installDir(env: Env = process.env, home: string = homedir()): st
   return join(xdg(env['XDG_DATA_HOME'], join(home, '.local', 'share')), 'clonk');
 }
 
+/** Where tools that clonk downloads are put, and where user-level binaries usually live. */
+export function localBinDir(home: string = homedir()): string {
+  return join(home, '.local', 'bin');
+}
+
+/** `localBinDir` as shown to the user. */
+export const LOCAL_BIN_LABEL = '~/.local/bin';
+
 /** Directory holding clonk's own state inside a scaffolded project. */
 export function clonkDir(projectRoot: string): string {
   return join(projectRoot, '.clonk');

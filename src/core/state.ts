@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readIfExists } from './fs-util.js';
 import type { Catalog, Component } from './catalog.js';
 import { type ProjectConfig, loadProjectConfig } from './config.js';
 import { sha256 } from './hash.js';
@@ -56,15 +56,6 @@ export function jsonContains(actual: Json | undefined, wanted: Json | undefined)
     return Object.entries(wanted).every(([key, value]) => jsonContains(actual[key], value));
   }
   return actual === wanted;
-}
-
-async function readIfExists(path: string): Promise<string | null> {
-  try {
-    return await readFile(path, 'utf8');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
-    throw error;
-  }
 }
 
 async function readBase(projectRoot: string, path: string): Promise<string | null> {

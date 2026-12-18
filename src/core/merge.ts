@@ -95,6 +95,11 @@ function mergeValue(
   if (jsonEqual(local, base)) return next; // the user did not touch it
   if (jsonEqual(next, base)) return local; // the template did not change it
 
+  if (next === undefined && Array.isArray(local) && Array.isArray(base)) {
+    // The template dropped the whole list: remove what it had added, keep what you added.
+    const rest = mergeArrays(base, local, []);
+    return rest.length === 0 ? undefined : rest;
+  }
   if (isObject(local) && isObject(next)) {
     const baseObject = isObject(base) ? base : {};
     const keys = [...Object.keys(local), ...Object.keys(next).filter((k) => !(k in local))];
