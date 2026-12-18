@@ -42,66 +42,44 @@ These work on `~/.claude`, or `$CLAUDE_CONFIG_DIR` when it is set.
 | Command                              | What it does                                               |
 | ------------------------------------ | ---------------------------------------------------------- |
 | `clonk update [--check]`             | Install the latest release (installer-managed copies only) |
-| `clonk completion <bash\|zsh\|fish>` | Print a shell completion script                            |
+| `clonk completion <bash\|zsh\|fish>` | Print a shell completion script, or `--install` it once    |
 | `clonk --version`                    | Print the installed version                                |
 
 ## Shell completion
 
-`clonk completion <shell>` prints a completion script on standard output. It completes command
-names, each command's flags, and component ids after `clonk info`. Any other shell name fails with
-`unknown shell`. The script is generated from the installed version, so regenerate it after
-`clonk update` when you save it to a file.
+It completes command names, each command's flags, and component ids after `clonk info`. Other
+arguments fall back to file completion, and without the completion Tab behaves as for any command.
 
-### bash
-
-For the current session:
+Run this once for your shell, then open a new shell:
 
 ```sh
-source <(clonk completion bash)
+clonk completion <bash|zsh|fish> --install
 ```
 
-To keep it, add that line to `~/.bashrc`, or save the script where the `bash-completion` package
-looks for user completions:
+It prints every change it makes. Add `--dry-run` to see them without changing anything. Running it
+again changes nothing, except that it refreshes the script, so run it again after `clonk update`
+(the saved script is generated from the installed version).
+
+| Shell | Script written to                                                         | Startup file edited                    |
+| ----- | ------------------------------------------------------------------------- | -------------------------------------- |
+| bash  | `$XDG_DATA_HOME/clonk/completion.bash` (default `~/.local/share/clonk/`)  | `~/.bashrc`                            |
+| zsh   | `$XDG_DATA_HOME/clonk/completion.zsh` (default `~/.local/share/clonk/`)   | `$ZDOTDIR/.zshrc` (default `~/.zshrc`) |
+| fish  | `$XDG_CONFIG_HOME/fish/completions/clonk.fish` (default `~/.config/fish`) | none, fish loads that folder itself    |
+
+The startup file gets one marked block, which you can delete to undo it:
 
 ```sh
-mkdir -p ~/.local/share/bash-completion/completions
-clonk completion bash > ~/.local/share/bash-completion/completions/clonk
+# >>> clonk completion >>>
+[ -f '/home/you/.local/share/clonk/completion.bash' ] && . '/home/you/.local/share/clonk/completion.bash'
+# <<< clonk completion <<<
 ```
 
-Open a new shell, then check it: `complete -p clonk` prints `complete -F _clonk clonk`, and
-`clonk d<Tab>` completes to `doctor`.
+The zsh script runs `compinit` itself when your `~/.zshrc` has not, so the order of lines in it does
+not matter. Check it in a new shell: `clonk d<Tab>` completes to `doctor`.
 
-### zsh
-
-Save the script as `_clonk` in a directory on your `fpath`, before `compinit` runs in `~/.zshrc`:
-
-```sh
-mkdir -p ~/.zfunc
-clonk completion zsh > ~/.zfunc/_clonk
-```
-
-```sh
-# in ~/.zshrc
-fpath=(~/.zfunc $fpath)
-autoload -Uz compinit && compinit
-```
-
-Or, for a quick start without a file, put `source <(clonk completion zsh)` in `~/.zshrc` after
-`compinit`. Open a new shell (or run `rm -f ~/.zcompdump*; exec zsh` if a stale cache hides it),
-then check it: `whence -w _clonk` should report a function, and `clonk d<Tab>` completes to
-`doctor`.
-
-### fish
-
-Save the script in fish's user completions directory, which fish loads on demand:
-
-```sh
-mkdir -p ~/.config/fish/completions
-clonk completion fish > ~/.config/fish/completions/clonk.fish
-```
-
-For the current session only: `clonk completion fish | source`. Check it with
-`complete -c clonk`, which lists the registered completions, or type `clonk d<Tab>`.
+To do it by hand instead, `clonk completion <shell>` prints the script on standard output. Any other
+shell name fails with `unknown shell`. Save it as `_clonk` in a directory of your zsh `fpath`, or
+as `clonk.fish` in fish's completions folder, or `source` it from your startup file.
 
 ## Files clonk keeps
 
