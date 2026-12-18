@@ -93,6 +93,7 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 
 | Component | Summary | minimal | default | custom |
 |---|---|---|---|---|
+| [repo-file/adr](repo-file/adr.md) | Architecture decision records in the Nygard format | - | - | yes |
 | [repo-file/changelog](repo-file/changelog.md) | A CHANGELOG.md in Keep a Changelog format | - | - | yes |
 | [repo-file/contributing](repo-file/contributing.md) | A short CONTRIBUTING.md describing the workflow | - | - | yes |
 | [repo-file/pre-commit](repo-file/pre-commit.md) | A pre-commit configuration that runs the secrets scan and linter | - | - | yes |

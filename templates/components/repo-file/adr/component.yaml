@@ -1,0 +1,13 @@
+summary: 'Architecture decision records in the Nygard format'
+description: |
+  Adds docs/adr/ with an ADR template and a first record that adopts the practice. A CLAUDE.md
+  section tells Claude to propose an ADR for significant architectural decisions and to wait for
+  your approval before recording one.
+whenToUse: |
+  In projects where design decisions need a durable record of why, such as long-lived or
+  multi-contributor codebases.
+tradeoffs: |
+  ADRs only help if they are maintained. Stale or missing records are worse than none, and Claude
+  only proposes a record: you still review and approve each one.
+presets:
+  - custom
