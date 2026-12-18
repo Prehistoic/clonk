@@ -25,7 +25,7 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 - [CI workflows](#ci-workflows) (4)
 - [Repository files](#repository-files) (6)
 - [Collaboration files](#collaboration-files) (5)
-- [User-level setup (~/.claude)](#user-level-setup-claude) (7)
+- [User-level setup (~/.claude)](#user-level-setup-claude) (9)
 
 ## Core setup
 
@@ -151,6 +151,8 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 |---|---|:---:|:---:|:---:|
 | [user/attribution](user/attribution.md) | No Claude attribution in commits and pull requests | – | – | – |
 | [user/permissions](user/permissions.md) | Safe permission defaults for every project, in ~/.claude/settings.json | – | – | – |
+| [user/permissions-relaxed](user/permissions-relaxed.md) | Relaxed permissions for personal projects: fewer prompts, secrets still blocked | – | – | – |
+| [user/permissions-strict](user/permissions-strict.md) | Strict permissions for work: more prompts, more secrets and risky commands blocked | – | – | – |
 | [user/preferences](user/preferences.md) | Your working preferences in ~/.claude/CLAUDE.md, applied to every project | – | – | – |
 | [user/privacy](user/privacy.md) | Turn off telemetry, error reporting and other non-essential traffic | – | – | – |
 | [user/rtk](user/rtk.md) | Run Bash commands through rtk, which shortens their output | – | – | – |

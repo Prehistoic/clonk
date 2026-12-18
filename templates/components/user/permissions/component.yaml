@@ -2,7 +2,8 @@ summary: 'Safe permission defaults for every project, in ~/.claude/settings.json
 description: |
   Adds user-level permission rules that apply in all your projects: read-only git commands are
   allowed without prompting, hard-to-undo commands ask first, and reading or editing common secret
-  files is denied.
+  files is denied. This is the standard level; `clonk user init` also offers a relaxed and a strict
+  one, see docs/permissions.md.
 whenToUse: |
   Once per machine, so the protection does not depend on each project remembering to add it.
 tradeoffs: |
@@ -10,6 +11,9 @@ tradeoffs: |
   Existing entries in your settings.json are kept. The .env rules list common names because a deny
   rule cannot make an exception for .env.example.
 presets: []
+exclusiveWith:
+  - user/permissions-relaxed
+  - user/permissions-strict
 merge:
   settings.json:
     $schema: https://json.schemastore.org/claude-code-settings.json

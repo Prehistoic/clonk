@@ -8,7 +8,8 @@
 
 Adds user-level permission rules that apply in all your projects: read-only git commands are
 allowed without prompting, hard-to-undo commands ask first, and reading or editing common secret
-files is denied.
+files is denied. This is the standard level; `clonk user init` also offers a relaxed and a strict
+one, see docs/permissions.md.
 
 ## When to use it
 

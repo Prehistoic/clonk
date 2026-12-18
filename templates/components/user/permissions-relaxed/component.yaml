@@ -1,0 +1,80 @@
+summary: 'Relaxed permissions for personal projects: fewer prompts, secrets still blocked'
+description: |
+  The relaxed level of the user-level permissions. Edits in the working folder are accepted without
+  asking, everyday git and test/lint/build commands are allowed, and what is hard to undo (push,
+  reset, clean, rm -rf, sudo) still asks first. It denies exactly what the standard level denies
+  (secret files, ~/.ssh, ~/.aws, ~/.gnupg) and, on top, every force push. Pick it with
+  `clonk user init` or `clonk user permissions relaxed`.
+whenToUse: |
+  On a machine where you work on personal projects and the standard prompts get in the way.
+tradeoffs: |
+  Claude Code can change files in the working folder and commit without asking. Bash rules match
+  command text, so they reduce risk but are not a sandbox. It is exclusive with the standard and
+  strict levels; the full table is in docs/permissions.md.
+presets: []
+exclusiveWith:
+  - user/permissions
+  - user/permissions-strict
+merge:
+  settings.json:
+    $schema: https://json.schemastore.org/claude-code-settings.json
+    permissions:
+      defaultMode: acceptEdits
+      allow:
+        - Bash(git status)
+        - Bash(git diff *)
+        - Bash(git log *)
+        - Bash(git show *)
+        - Bash(git blame *)
+        - Bash(git add *)
+        - Bash(git commit *)
+        - Bash(git switch *)
+        - Bash(git checkout *)
+        - Bash(git branch *)
+        - Bash(git fetch *)
+        - Bash(git pull *)
+        - Bash(git stash *)
+        - Bash(ls *)
+        - Bash(pwd)
+        - Bash(npm test*)
+        - Bash(npm run test*)
+        - Bash(npm run lint*)
+        - Bash(npm run build*)
+        - Bash(npm run typecheck*)
+        - Bash(npm run check*)
+        - Bash(pytest*)
+        - Bash(cargo test*)
+        - Bash(cargo build*)
+        - Bash(cargo check*)
+        - Bash(go test *)
+        - Bash(go build *)
+      ask:
+        - Bash(git push *)
+        - Bash(git reset *)
+        - Bash(git clean *)
+        - Bash(rm -rf *)
+        - Bash(sudo *)
+      deny:
+        - Bash(git push --force*)
+        - Bash(git push -f*)
+        - Bash(git push *--force*)
+        - Bash(git push * -f*)
+        - Bash(git push * +*)
+        - Read(**/.env)
+        - Read(**/.env.local)
+        - Read(**/.env.*.local)
+        - Read(**/.env.production)
+        - Edit(**/.env)
+        - Edit(**/.env.local)
+        - Edit(**/.env.*.local)
+        - Edit(**/.env.production)
+        - Read(**/*.pem)
+        - Read(**/*.key)
+        - Read(**/id_rsa*)
+        - Read(**/id_ed25519*)
+        - Read(**/credentials.json)
+        - Read(**/.npmrc)
+        - Read(**/.pypirc)
+        - Read(~/.ssh/**)
+        - Read(~/.aws/**)
+        - Read(~/.gnupg/**)

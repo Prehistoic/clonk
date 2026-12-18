@@ -1,0 +1,98 @@
+summary: 'Strict permissions for work: more prompts, more secrets and risky commands blocked'
+description: |
+  The strict level of the user-level permissions. Starts from the standard level and adds: commits,
+  merges, rebases and other git changes ask first; installing packages, network tools, containers
+  and cluster tools ask first; every force push, recursive deletion of home or root, and reading or
+  editing of more credential files (every .env variant, cloud and cluster credentials, keystores)
+  is denied; bypass-permissions mode is disabled and Claude cannot edit the user settings file.
+  Pick it with `clonk user init` or `clonk user permissions strict`.
+whenToUse: |
+  On a work machine, or anywhere credentials and production access are within reach.
+tradeoffs: |
+  Many more prompts than the standard level. The .env rules also hide .env.example, because a deny
+  rule cannot make an exception. Bash rules match command text, so they reduce risk but are not a
+  sandbox. It is exclusive with the standard and relaxed levels; the full table is in
+  docs/permissions.md.
+presets: []
+exclusiveWith:
+  - user/permissions
+  - user/permissions-relaxed
+merge:
+  settings.json:
+    $schema: https://json.schemastore.org/claude-code-settings.json
+    permissions:
+      disableBypassPermissionsMode: disable
+      allow:
+        - Bash(git status)
+        - Bash(git diff *)
+        - Bash(git log *)
+        - Bash(git show *)
+        - Bash(git blame *)
+      ask:
+        - Bash(git push *)
+        - Bash(git reset *)
+        - Bash(git clean *)
+        - Bash(rm -rf *)
+        - Bash(sudo *)
+        - Bash(git commit *)
+        - Bash(git merge *)
+        - Bash(git rebase *)
+        - Bash(git checkout *)
+        - Bash(git restore *)
+        - Bash(git stash *)
+        - Bash(git branch -D *)
+        - Bash(rm *)
+        - Bash(chmod *)
+        - Bash(chown *)
+        - Bash(curl *)
+        - Bash(wget *)
+        - Bash(ssh *)
+        - Bash(scp *)
+        - Bash(docker *)
+        - Bash(kubectl *)
+        - Bash(npm install *)
+        - Bash(npm publish*)
+        - Bash(pip install *)
+        - WebFetch
+      deny:
+        - Bash(git push --force*)
+        - Bash(git push -f*)
+        - Bash(git push *--force*)
+        - Bash(git push * -f*)
+        - Bash(git push * +*)
+        - Bash(rm -rf /*)
+        - Bash(rm -rf ~*)
+        - Read(**/.env*)
+        - Edit(**/.env*)
+        - Edit(**/*.pem)
+        - Edit(**/*.key)
+        - Edit(~/.ssh/**)
+        - Edit(~/.aws/**)
+        - Edit(~/.gnupg/**)
+        - Edit(~/.claude/settings.json)
+        - Read(**/*.p12)
+        - Read(**/*.pfx)
+        - Read(**/*.keystore)
+        - Read(**/.netrc)
+        - Read(**/.git-credentials)
+        - Read(~/.kube/**)
+        - Read(~/.docker/config.json)
+        - Read(**/secrets/**)
+        - Read(**/.env)
+        - Read(**/.env.local)
+        - Read(**/.env.*.local)
+        - Read(**/.env.production)
+        - Edit(**/.env)
+        - Edit(**/.env.local)
+        - Edit(**/.env.*.local)
+        - Edit(**/.env.production)
+        - Read(**/*.pem)
+        - Read(**/*.key)
+        - Read(**/id_rsa*)
+        - Read(**/id_ed25519*)
+        - Read(**/credentials.json)
+        - Read(**/.npmrc)
+        - Read(**/.pypirc)
+        - Read(~/.ssh/**)
+        - Read(~/.aws/**)
+        - Read(~/.gnupg/**)
