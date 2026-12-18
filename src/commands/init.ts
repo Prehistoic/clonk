@@ -1,5 +1,4 @@
-import { existsSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename } from 'node:path';
 import {
   type Catalog,
   type Component,
@@ -19,15 +18,15 @@ import { type Detection, detectProject } from '../core/detect.js';
 import { applyInstall, InstallError, isInitialised, planInstall } from '../core/install.js';
 import { CANCEL, type Choice, type Prompter } from '../ui/prompter.js';
 import {
-  fileDeclarations,
-  findMissing,
-  manifestFiles,
-  resolveTools,
-  type ToolPlan,
-} from '../core/tool-plan.js';
-import { installDownload, type DownloadDeps } from '../core/download.js';
-import { loadToolchain, runInstall, type Exec, isKnownStack } from '../core/toolchain.js';
-import { type ExternalFile, renderReview, summariseChanges } from '../ui/review.js';
+  applyToolInstall,
+  externalManifests,
+  planToolInstall,
+  planToolSetup,
+  type ToolSetup,
+} from '../core/tool-setup.js';
+import type { DownloadDeps } from '../core/download.js';
+import { loadToolchain, type Exec, isKnownStack } from '../core/toolchain.js';
+import { renderReview, summariseChanges } from '../ui/review.js';
 
 export const EXIT_CANCELLED = 130;
 
@@ -262,8 +261,8 @@ export async function runInit(options: InitOptions): Promise<number> {
   }
 
   const toolchainFor = stack !== null && isKnownStack(stack) ? await loadToolchain(stack) : null;
-  const tools = toolchainFor === null ? [] : await resolveTools(toolchainFor, projectRoot);
-  const plan = await planInstall(projectRoot, chosen, { declarations: fileDeclarations(tools) });
+  const setup = await planToolSetup(toolchainFor, projectRoot);
+  const plan = await planInstall(projectRoot, chosen, { declarations: setup.declarations });
 
   const overwrite = new Set<string>();
   for (const change of plan.changes) {
@@ -290,12 +289,11 @@ export async function runInit(options: InitOptions): Promise<number> {
     if (answer === 'overwrite') overwrite.add(change.path);
   }
 
-  const external: ExternalFile[] = [];
-  const planned = new Set(plan.changes.map((change) => change.path));
-  for (const { file, writtenByClonk } of manifestFiles(tools)) {
-    if (writtenByClonk || planned.has(file)) continue;
-    external.push({ path: file, exists: existsSync(join(projectRoot, file)) });
-  }
+  const external = externalManifests(
+    setup,
+    projectRoot,
+    new Set(plan.changes.map((change) => change.path)),
+  );
   prompter.note(
     renderReview(plan.changes, {
       external,
@@ -326,7 +324,7 @@ export async function runInit(options: InitOptions): Promise<number> {
       prompter.warn(`Left untouched: ${result.skipped.join(', ')}`);
     }
     if (toolchainFor !== null) {
-      await offerToolInstall(prompter, projectRoot, tools, options.exec, options.download);
+      await offerToolInstall(prompter, projectRoot, setup, options.exec, options.download);
     }
     prompter.note(
       [
@@ -348,60 +346,39 @@ export async function runInit(options: InitOptions): Promise<number> {
 }
 
 /**
- * After the files are written: checks the stack's tools and offers to install the missing ones
- * that have an install command. A failure here never undoes the setup.
+ * After the files are written: offers to install the missing tools that have an install command.
+ * A failure here never undoes the setup.
  */
 async function offerToolInstall(
   prompter: Prompter,
   root: string,
-  tools: readonly ToolPlan[],
+  setup: ToolSetup,
   exec: Exec | undefined,
   download: DownloadDeps | undefined,
 ): Promise<void> {
-  const { missing, commands } = await findMissing(tools, root, exec);
-  if (missing.length === 0 && commands.length === 0) return;
-  const manual = missing.filter((plan) => plan.recipe === null);
-  const downloads = missing.flatMap(({ tool, recipe }) =>
-    recipe?.download == null ? [] : [{ id: tool.id, download: recipe.download }],
-  );
+  const plan = await planToolInstall(setup, root, exec);
+  if (plan.nothingToDo) return;
   let leftOver = false;
-  if (commands.length > 0 || downloads.length > 0) {
-    const lines = [
-      ...commands.map((c) => `  ${c.command.join(' ')}`),
-      ...downloads.map((d) => `  download ${d.id} (SHA-256 checked) into ~/.local/bin`),
-    ];
+  if (plan.preview.length > 0) {
     const install = await prompter.confirm({
-      message: `Install the missing tools now? This runs:\n${lines.join('\n')}`,
+      message: `Install the missing tools now? This runs:\n${plan.preview.join('\n')}`,
       initial: true,
     });
     leftOver = install !== true;
     if (install === true) {
-      for (const { command, tools } of commands) {
-        prompter.info(
-          tools.length === 0
-            ? `Running ${command.join(' ')}`
-            : `Installing ${tools.join(', ')}: ${command.join(' ')}`,
-        );
-        const result = await runInstall(command, tools, root, exec);
-        if (!result.ok) {
-          leftOver = true;
-          prompter.warn(`${command.join(' ')} failed: ${result.detail}`);
-        }
-      }
-      for (const { id, download: archive } of downloads) {
-        prompter.info(`Downloading ${id}`);
-        const result = await installDownload(archive, {
+      const results = await applyToolInstall(
+        plan,
+        root,
+        {
           ...(exec === undefined ? {} : { exec }),
-          ...download,
-        });
-        if (!result.ok) {
-          leftOver = true;
-          prompter.warn(`${id} was not installed: ${result.detail}`);
-        }
-      }
+          ...(download === undefined ? {} : { download }),
+        },
+        ({ level, text }) => prompter[level](text),
+      );
+      leftOver = results.some((result) => !result.ok);
     }
   }
-  if (manual.length > 0 || leftOver) {
+  if (plan.manual.length > 0 || leftOver) {
     prompter.info(
       'Run `clonk doctor` to see which tools are still missing and how to install them.',
     );
