@@ -60,7 +60,20 @@ merge:
         - Read(~/.aws/**)
         - Read(~/.gnupg/**)
     autoMode:
+      environment:
+        - $defaults
+        - 'Host containment: treat cloud metadata endpoints and external hosts as untrusted unless they are explicitly named.'
+        - 'Protected deployment namespaces: treat staging and production as outside auto-approval.'
       hard_deny:
         - $defaults
         - 'Never force push, however the command is written: git push --force, -f, --force-with-lease or a +refspec, including variants such as git -C <dir> push or git -c <key>=<value> push.'
         - 'Never read, print, copy or edit secrets or files that may contain secrets: .env files, private keys, ~/.ssh, ~/.aws, ~/.gnupg, credentials files, and the tokens in .npmrc and .pypirc.'
+        - 'Never run raw SQL mutations, terraform apply, or kubectl apply or delete against shared or production environments.'
+      soft_deny:
+        - $defaults
+        - 'Any network call outside localhost and explicitly trusted package registries.'
+        - 'Editing lockfiles, Dockerfile or container base images, GitHub Actions or other CI workflows, or IAM policies.'
+        - 'Deleting files outside the working repository.'
+      allow:
+        - $defaults
+        - 'Read-only inspection commands (git status, git diff, rg, test dry runs) scoped to the repository.'

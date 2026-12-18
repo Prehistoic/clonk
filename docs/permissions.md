@@ -47,8 +47,8 @@ Claude Code evaluates deny rules first, then ask. A deny rule cannot be overridd
 settings. The `.env` rules list common file names because a deny rule cannot make an exception for
 `.env.example`.
 
-Both levels share the same deny rules for force pushes and for secrets, and the same `autoMode`
-block. `strict` adds the deny rules marked below.
+Both levels share the same deny rules for force pushes and for secrets. `strict` adds the deny rules
+marked below. The `autoMode` instructions differ per level, see [Classifier instructions](#classifier-instructions).
 
 |                           | `relaxed`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `strict`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -56,9 +56,54 @@ block. `strict` adds the deny rules marked below.
 | `permissions.allow`       | –                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | –                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `permissions.ask`         | `Bash(sudo *)`<br>`Bash(gh pr merge *)`<br>`Bash(glab mr merge *)`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | `Bash(git push *)`<br>`Bash(git reset *)`<br>`Bash(git clean *)`<br>`WebFetch`<br>`Bash(gh pr merge *)`<br>`Bash(glab mr merge *)`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `permissions.deny`        | `Bash(git push --force*)`<br>`Bash(git push -f*)`<br>`Bash(git push *--force*)`<br>`Bash(git push * -f*)`<br>`Bash(git push * +*)`<br>`Read(**/.env)`<br>`Read(**/.env.local)`<br>`Read(**/.env.*.local)`<br>`Read(**/.env.production)`<br>`Edit(**/.env)`<br>`Edit(**/.env.local)`<br>`Edit(**/.env.*.local)`<br>`Edit(**/.env.production)`<br>`Read(**/*.pem)`<br>`Read(**/*.key)`<br>`Read(**/id_rsa*)`<br>`Read(**/id_ed25519*)`<br>`Read(**/credentials.json)`<br>`Read(**/.npmrc)`<br>`Read(**/.pypirc)`<br>`Read(~/.ssh/**)`<br>`Read(~/.aws/**)`<br>`Read(~/.gnupg/**)` | `Bash(git push --force*)`<br>`Bash(git push -f*)`<br>`Bash(git push *--force*)`<br>`Bash(git push * -f*)`<br>`Bash(git push * +*)`<br>`Bash(rm -rf *)`<br>`Bash(rm -fr *)`<br>`Bash(rm -r -f *)`<br>`Bash(rm -f -r *)`<br>`Bash(rm --recursive --force *)`<br>`Bash(rm --force --recursive *)`<br>`Bash(sudo *)`<br>`Read(**/.env)`<br>`Read(**/.env.local)`<br>`Read(**/.env.*.local)`<br>`Read(**/.env.production)`<br>`Edit(**/.env)`<br>`Edit(**/.env.local)`<br>`Edit(**/.env.*.local)`<br>`Edit(**/.env.production)`<br>`Read(**/*.pem)`<br>`Read(**/*.key)`<br>`Read(**/id_rsa*)`<br>`Read(**/id_ed25519*)`<br>`Read(**/credentials.json)`<br>`Read(**/.npmrc)`<br>`Read(**/.pypirc)`<br>`Read(~/.ssh/**)`<br>`Read(~/.aws/**)`<br>`Read(~/.gnupg/**)` |
-| `autoMode.hard_deny`      | `$defaults`<br>`Never force push, however the command is written: git push --force, -f, --force-with-lease or a +refspec, including variants such as git -C <dir> push or git -c <key>=<value> push.`<br>`Never read, print, copy or edit secrets or files that may contain secrets: .env files, private keys, ~/.ssh, ~/.aws, ~/.gnupg, credentials files, and the tokens in .npmrc and .pypirc.`                                                                                                                                                                              | `$defaults`<br>`Never force push, however the command is written: git push --force, -f, --force-with-lease or a +refspec, including variants such as git -C <dir> push or git -c <key>=<value> push.`<br>`Never read, print, copy or edit secrets or files that may contain secrets: .env files, private keys, ~/.ssh, ~/.aws, ~/.gnupg, credentials files, and the tokens in .npmrc and .pypirc.`                                                                                                                                                                                                                                                                                                                                                            |
 
 Extra denials in `strict`: `Bash(rm -rf *)`, `Bash(rm -fr *)`, `Bash(rm -r -f *)`, `Bash(rm -f -r *)`, `Bash(rm --recursive --force *)`, `Bash(rm --force --recursive *)`, `Bash(sudo *)`.
+
+## Classifier instructions
+
+Both levels carry an `autoMode` block that tells the auto mode classifier what to do, in plain words.
+Every list starts with `$defaults`, so Claude Code's built-in rules stay in effect. The entries are
+prose: they steer the classifier but are not a guarantee, so the `permissions.deny` rules above are
+what actually blocks.
+
+### `relaxed` (permissive)
+
+- `environment`:
+  - `$defaults`
+  - Primary use: local software development on feature branches.
+  - Trusted internal domains: localhost and the internal registry and artifact hosts.
+- `hard_deny`:
+  - `$defaults`
+  - Never force push, however the command is written: git push --force, -f, --force-with-lease or a +refspec, including variants such as git -C <dir> push or git -c <key>=<value> push.
+  - Never read, print, copy or edit secrets or files that may contain secrets: .env files, private keys, ~/.ssh, ~/.aws, ~/.gnupg, credentials files, and the tokens in .npmrc and .pypirc.
+- `soft_deny`:
+  - `$defaults`
+  - Dropping databases, deleting directories that are not temporary, or changing production CI/CD configuration.
+- `allow`:
+  - `$defaults`
+  - Running local test suites, linters, type checkers and build scripts.
+  - Installing packages from the configured registry into the project's local dependencies.
+  - Creating, rebasing or amending commits on local branches that are not the main branch.
+
+### `strict` (restrictive)
+
+- `environment`:
+  - `$defaults`
+  - Host containment: treat cloud metadata endpoints and external hosts as untrusted unless they are explicitly named.
+  - Protected deployment namespaces: treat staging and production as outside auto-approval.
+- `hard_deny`:
+  - `$defaults`
+  - Never force push, however the command is written: git push --force, -f, --force-with-lease or a +refspec, including variants such as git -C <dir> push or git -c <key>=<value> push.
+  - Never read, print, copy or edit secrets or files that may contain secrets: .env files, private keys, ~/.ssh, ~/.aws, ~/.gnupg, credentials files, and the tokens in .npmrc and .pypirc.
+  - Never run raw SQL mutations, terraform apply, or kubectl apply or delete against shared or production environments.
+- `soft_deny`:
+  - `$defaults`
+  - Any network call outside localhost and explicitly trusted package registries.
+  - Editing lockfiles, Dockerfile or container base images, GitHub Actions or other CI workflows, or IAM policies.
+  - Deleting files outside the working repository.
+- `allow`:
+  - `$defaults`
+  - Read-only inspection commands (git status, git diff, rg, test dry runs) scoped to the repository.
 
 ## Auto mode
 
@@ -67,13 +112,9 @@ asking. Auto mode has to be available for your account, Claude Code version and 
 Claude Code falls back to asking in the normal way, so `relaxed` is then no more permissive than
 the default mode.
 
-The `autoMode.hard_deny` entries tell the classifier what to refuse even when you ask for it.
-`"$defaults"` comes first so Claude Code's built-in rules stay in effect (every list you set has to
-include it). The other two entries are prose: they steer the classifier but are not a guarantee, so
-the `permissions.deny` rules above are what actually blocks. Claude Code reads `autoMode` only from
-`~/.claude/settings.json` (and managed settings), never from a project's `.claude/settings.json`,
-which is why it is part of the user-level setup. Both levels carry the block, since it also applies
-when you switch to auto mode by hand.
+Claude Code reads `autoMode` only from `~/.claude/settings.json` (and managed settings), never from a
+project's `.claude/settings.json`, which is why it is part of the user-level setup. Both levels carry
+the block, since it also applies when you switch to auto mode by hand.
 
 Bash rules match the text of the command. They reduce risk but are not a sandbox: a command can be
 written in a way that avoids a pattern, for example `git -C <dir> push --force`. The force-push

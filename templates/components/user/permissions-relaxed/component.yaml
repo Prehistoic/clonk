@@ -52,7 +52,19 @@ merge:
         - Read(~/.aws/**)
         - Read(~/.gnupg/**)
     autoMode:
+      environment:
+        - $defaults
+        - 'Primary use: local software development on feature branches.'
+        - 'Trusted internal domains: localhost and the internal registry and artifact hosts.'
       hard_deny:
         - $defaults
         - 'Never force push, however the command is written: git push --force, -f, --force-with-lease or a +refspec, including variants such as git -C <dir> push or git -c <key>=<value> push.'
         - 'Never read, print, copy or edit secrets or files that may contain secrets: .env files, private keys, ~/.ssh, ~/.aws, ~/.gnupg, credentials files, and the tokens in .npmrc and .pypirc.'
+      soft_deny:
+        - $defaults
+        - 'Dropping databases, deleting directories that are not temporary, or changing production CI/CD configuration.'
+      allow:
+        - $defaults
+        - 'Running local test suites, linters, type checkers and build scripts.'
+        - "Installing packages from the configured registry into the project's local dependencies."
+        - 'Creating, rebasing or amending commits on local branches that are not the main branch.'

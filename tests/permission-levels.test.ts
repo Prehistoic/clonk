@@ -36,7 +36,12 @@ interface Permissions {
 }
 interface Settings extends Record<string, unknown> {
   permissions: Permissions;
-  autoMode?: { hard_deny?: string[]; environment?: string[] };
+  autoMode?: {
+    hard_deny?: string[];
+    environment?: string[];
+    soft_deny?: string[];
+    allow?: string[];
+  };
 }
 const templateOf = (level: PermissionLevel): Settings =>
   catalog.get(LEVEL_COMPONENTS[level])?.merge['settings.json'] as unknown as Settings;
@@ -98,12 +103,18 @@ describe('the two levels', () => {
     expect(permissions.deny?.filter((r) => permissions.ask?.includes(r))).toEqual([]);
   });
 
-  it('both deny force pushes and secrets, and tell the classifier the same, keeping its defaults', () => {
+  it('both deny force pushes and secrets and tell the classifier, keeping its defaults', () => {
     const relaxed = templateOf('relaxed');
     const strict = templateOf('strict');
-    expect(strict.autoMode).toEqual(relaxed.autoMode);
-    expect(relaxed.autoMode?.hard_deny?.[0]).toBe('$defaults');
+    for (const level of [relaxed, strict]) {
+      for (const list of ['environment', 'hard_deny', 'soft_deny', 'allow'] as const) {
+        expect(level.autoMode?.[list]?.[0]).toBe('$defaults');
+      }
+    }
     expect(relaxed.autoMode?.hard_deny).toHaveLength(3);
+    expect(strict.autoMode?.hard_deny?.slice(0, 3)).toEqual(relaxed.autoMode?.hard_deny);
+    expect(strict.autoMode?.hard_deny).toHaveLength(4);
+    expect(strict.autoMode?.soft_deny).not.toEqual(relaxed.autoMode?.soft_deny);
     for (const level of [relaxed, strict]) {
       expect(level.permissions.deny).toEqual(
         expect.arrayContaining([
@@ -161,7 +172,8 @@ describe('clonk user init', () => {
     write({ autoMode: { environment: ['Org: acme'], hard_deny: ['$defaults', 'Mine'] } });
     expect(await init('relaxed')).toBe(0);
     const { autoMode } = settings();
-    expect(autoMode?.environment).toEqual(['Org: acme']);
+    expect(autoMode?.environment).toContain('Org: acme');
+    expect(autoMode?.environment?.filter((e) => e === '$defaults')).toHaveLength(1);
     expect(autoMode?.hard_deny?.filter((e) => e === '$defaults')).toHaveLength(1);
     expect(autoMode?.hard_deny).toContain('Mine');
     expect(autoMode?.hard_deny).toHaveLength(4);
@@ -185,7 +197,10 @@ describe('clonk user permissions', () => {
     expect(strict.permissions.allow).toEqual(['Bash(make *)']);
     expect(strict['model']).toBe('opus');
     expect(strict['env']).toBeDefined();
-    expect(strict.autoMode?.environment).toEqual(['Org: acme']);
+    expect(strict.autoMode?.environment).toEqual([
+      'Org: acme',
+      ...(templateOf('strict').autoMode?.environment ?? []).slice(1), // $defaults was removed by the user
+    ]);
     expect(strict.autoMode?.hard_deny).toEqual(templateOf('strict').autoMode?.hard_deny);
     expect(await currentLevel(root)).toBe('strict');
 
