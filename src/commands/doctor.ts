@@ -8,7 +8,7 @@ import {
   inspectProject,
   jsonContains,
 } from '../core/state.js';
-import { loadProjectConfig } from '../core/config.js';
+import { FLOW_RULES, type GitFlow, loadProjectConfig } from '../core/config.js';
 import { detectProject } from '../core/detect.js';
 import type { Json } from '../core/merge.js';
 import {
@@ -37,6 +37,10 @@ export interface Check {
 
 export type Scope = 'project' | 'user';
 export const CLAUDE_MD_MAX_LINES = 200;
+const FLOW_NAMES: Record<GitFlow, string> = {
+  main: 'feature to main',
+  release: 'feature to release to main',
+};
 const SENSITIVE_IGNORES = ['.env', '*.pem', '*.key'];
 
 /** Reduces a .gitignore line to a comparable pattern, or null for blanks, comments and negations. */
@@ -110,6 +114,21 @@ function stateChecks(root: string, state: ProjectState, scope: Scope): Check[] {
       'compared the install records with the components this clonk ships',
       'Update clonk, or run `clonk delete` to remove what it installed.',
     );
+  }
+
+  if (scope === 'project' && state.config !== null) {
+    const { gitFlow } = state.config;
+    const other: GitFlow = gitFlow === 'main' ? 'release' : 'main';
+    const installed = new Set(state.files.flatMap((f) => f.entry.components));
+    if (installed.has(FLOW_RULES[other])) {
+      add(
+        'git-flow',
+        'warn',
+        `the git flow is ${FLOW_NAMES[gitFlow]}, but ${FLOW_RULES[other]} (${FLOW_NAMES[other]}) is installed`,
+        'compared .clonk/config.json with the installed rules',
+        `Remove ${FLOW_RULES[other]} with \`clonk delete\`, or re-run \`clonk init\` to choose the flow again.`,
+      );
+    }
   }
 
   if (scope === 'project') {
@@ -220,6 +239,7 @@ export interface ProjectSummary {
   preset: string | null;
   stack: string | null;
   scm: string | null;
+  gitFlow: string | null;
 }
 
 export interface FileProblem {
@@ -266,6 +286,7 @@ function summarise(state: ProjectState): { project: ProjectSummary; files: Files
       preset: state.config?.preset ?? null,
       stack: state.config?.stack ?? null,
       scm: state.config?.scm ?? null,
+      gitFlow: state.config?.gitFlow ?? null,
     },
     files: {
       total: state.files.length,
@@ -443,6 +464,10 @@ export function renderReport(report: Report, fmt: Formatter): string {
             [fmt.label('preset'), project.preset ?? 'unknown'],
             [fmt.label('stack'), project.stack ?? 'none'],
             [fmt.label('scm'), project.scm ?? 'unknown'],
+            [
+              fmt.label('git flow'),
+              project.gitFlow === null ? 'unknown' : FLOW_NAMES[project.gitFlow as GitFlow],
+            ],
           ],
           { width: 76 },
         ),

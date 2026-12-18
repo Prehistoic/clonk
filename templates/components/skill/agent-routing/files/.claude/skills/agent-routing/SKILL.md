@@ -14,6 +14,8 @@ the conclusion matters.
 | A feature works and tests pass                  | `code-simplifier` agent on the diff     |
 | Before saying work is done: lint, types, build  | `build-validator` agent                 |
 | Run tests and explain failures                  | `test-runner` agent                     |
+| Write tests for code that has none              | `test-writer` agent                     |
+| Audit the repo or a branch for security issues  | `security-auditor` agent                |
 | Review the branch before a pull request         | `/review`                               |
 | Work is finished and checked                    | `/commit`                               |
 | Something cost time or surprised you            | `/learn`                                |
