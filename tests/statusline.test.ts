@@ -63,6 +63,21 @@ describe.skipIf(!hasJq)('statusline.sh', () => {
     expect(result.stdout.trim().split('\n')).toHaveLength(1);
   });
 
+  it('separates the model from a labelled context bar', () => {
+    const line = strip(run(session()).stdout);
+    expect(line).toMatch(/Opus 4\.5 \| ctx [█░]{10} 8%/);
+  });
+
+  it('draws bars of whole cells with no gap, at any percentage', () => {
+    for (const pct of [0, 3, 37, 50, 92, 100]) {
+      const line = strip(run(session({ context_window: { used_percentage: pct } })).stdout);
+      expect(line).toMatch(/ctx (█*)(░*) /);
+      const bar = /ctx ([█░]+) /.exec(line)?.[1] ?? '';
+      expect(bar).toHaveLength(10);
+      expect(bar).toMatch(/^█*░*$/);
+    }
+  });
+
   it('omits rate limits when there are none', () => {
     const line = strip(run(session()).stdout);
     expect(line).toContain('Opus 4.5');

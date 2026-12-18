@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # clonk status line. Reads Claude Code's status JSON on stdin; prints ONE row:
-# repo (branch) | model + context bar | cost | +added/-removed | 5h | weekly (usage only for subscribers)
+# repo (branch) | model | ctx bar | cost | +added/-removed | 5h | weekly (usage only for subscribers)
 input=$(cat)
 j() { jq -r "$1 // empty" <<<"$input" 2>/dev/null; }
 
@@ -32,30 +32,25 @@ color_for() { # percentage -> ANSI colour
   local p=${1%.*}; p=${p:-0}
   if [ "$p" -ge 80 ]; then printf '\033[31m'; elif [ "$p" -ge 50 ]; then printf '\033[33m'; else printf '\033[32m'; fi
 }
-bar() { # percentage, width -> smooth bar (eighth-block precision), filled part coloured, rest dim
-  local p=${1%.*}; p=${p:-0}; local w=$2 i out="" eighths full part
+bar() { # percentage, width -> whole-cell bar: filled part coloured, rest dim (no half cells, no gaps)
+  local p=${1%.*}; p=${p:-0}; local w=$2 i out="" filled
   [ "$p" -gt 100 ] && p=100; [ "$p" -lt 0 ] && p=0
-  eighths=$(( p * w * 8 / 100 )); full=$(( eighths / 8 )); part=$(( eighths % 8 ))
-  local partial=("" "▏" "▎" "▍" "▌" "▋" "▊" "▉")
+  filled=$(( (p * w + 50) / 100 ))
+  [ "$p" -gt 0 ] && [ "$filled" -lt 1 ] && filled=1
   out+="$(color_for "$p")"
-  for ((i=0; i<full; i++)); do out+="█"; done
-  local used=$full
-  if [ "$part" -gt 0 ]; then out+="${partial[$part]}"; used=$((full+1)); fi
+  for ((i=0; i<filled; i++)); do out+="█"; done
   out+="${RESET}${DIM}"
-  for ((i=used; i<w; i++)); do out+="░"; done
+  for ((i=filled; i<w; i++)); do out+="░"; done
   printf '%s' "${out}${RESET}"
 }
 sep=" ${DIM}|${RESET} "
 
-# Everything goes on ONE row: repo (branch) | model ctx-bar | cost | +/- | 5h | wk
+# Everything goes on ONE row: repo (branch) | model | ctx bar | cost | +/- | 5h | wk
 row="${BOLD}\033[33m$(clean "$repo")${RESET}"
 row=$(printf '%b' "$row")
 [ -n "$branch" ] && row+=" $(printf '\033[36m')($(clean "$branch"))${RESET}"
-if [ -n "$model" ] || [ -n "$ctx" ]; then
-  row+="${sep}"
-  [ -n "$model" ] && row+="$(printf '\033[35m')$(clean "$model")${RESET}"
-  [ -n "$ctx" ] && row+="${model:+ }$(bar "$ctx" 10) $(color_for "$ctx")${ctx%.*}%${RESET}"
-fi
+[ -n "$model" ] && row+="${sep}$(printf '\033[35m')$(clean "$model")${RESET}"
+[ -n "$ctx" ] && row+="${sep}ctx $(bar "$ctx" 10) $(color_for "$ctx")${ctx%.*}%${RESET}"
 if [ -n "$cost" ]; then
   c=$(LC_ALL=C printf '%.2f' "$cost" 2>/dev/null) || c=$cost
   row+="${sep}\$${c}"
