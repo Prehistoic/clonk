@@ -159,6 +159,8 @@ See [docs/commands.md](docs/commands.md#shell-completion) to make it permanent.
 
 ## Development
 
+- [docs/permissions.md](docs/permissions.md): the relaxed, standard and strict user permission levels,
+  and what each allows, asks about and denies.
 - [docs/development.md](docs/development.md): setup, scripts, project layout, conventions and how to
   add a component.
 - [docs/publishing.md](docs/publishing.md): how releases are published.
