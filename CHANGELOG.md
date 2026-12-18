@@ -7,13 +7,64 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-18
+
+This release removes several commands and the profile concept. That is a breaking change under the
+1.0 stability promise, shipped in a minor version on purpose; see Removed.
+
+### Added
+
+- Presets are now `minimal`, `default` and `custom`. Only `custom` asks which components to install,
+  in up to three grouped questions (extensions, automation, project files); `a` selects all.
+- `clonk init` asks for the git flow in every preset: feature to main (the default) or feature to
+  release to main. The choice is stored as `gitFlow` in `.clonk/config.json`. New `rule/basic-gitflow`
+  for the first flow, the existing `rule/gitflow` for the second, and an optional
+  `ci/github-branch-policy` check for the release flow. `clonk doctor` shows the flow.
+- Hooks: `guard-bash` (blocks destructive commands, forced pushes, skipped hooks, and commits or
+  pushes to protected branches, which depend on the git flow), `prompt-secret-scan` (blocks a prompt
+  that contains a secret, and fails open) and `session-context` (branch, changes and recent commits
+  at session start). All three are in the default preset.
+- MCP servers `sequential-thinking` and `playwright`, pinned to exact versions and opt-in.
+- Skills `tdd`, `debug` and `refactor` (default preset), and `release`, `docs-writer` and
+  `create-issue` (custom). The `release` skill follows the project's git flow.
+- Agents `security-auditor` (read-only) and `test-writer`, in the custom preset.
+- Rules `security` and `testing` (default preset), and a short always-loaded rule for each stack
+  (Go, Python, Rust and TypeScript), installed with the stack.
+- Opt-in `repo-file/adr` for architecture decision records (Nygard format), and Renovate
+  configuration: `repo-file/renovate` for the feature to main flow and `repo-file/renovate-release`
+  for the release flow, which only targets release branches.
+- User components `privacy`, `attribution`, `voice` and `rtk`. The `rtk` component only adds its
+  hook and is not preselected. Components can declare `requiredCommands`, which `clonk doctor` checks
+  in the user scope, and `exclusiveWith` for components that share a file.
+- `docs/development.md`, with a step-by-step guide to adding a component, and shell completion set-up
+  for bash, zsh and fish in `docs/commands.md`.
+
 ### Changed
 
 - `clonk doctor` now covers what `clonk status` and `clonk tools` did: a project summary, file
   health with the command that fixes each problem, the checks, the stack's toolchain (missing
   tools are warnings with an install hint) and a next step. It takes `--stack` and a richer
   `--json` report (`ok`, `version`, `project`, `files`, `checks`, `toolchain`, `next`).
+- `clonk repair` also restores tracked files that were deleted, after a backup. It never overwrites a
+  file you changed.
+- `clonk init`: a detected stack and host are used silently; with no stack detected it asks, with
+  Skip as the last option (Skip drops the toolchain). The host question offers GitHub (the default),
+  GitLab and Skip.
+- `clonk info` output is easier to read: labelled sections, wrapped text and marks, plain when not
+  a terminal or when `NO_COLOR` is set.
+- The status line is a single row: repository and branch, model with a context bar, cost, lines
+  changed, and 5-hour and weekly usage. It needs `jq`.
+- The component catalog page and the README are restyled, and the README has a presets table.
+- `/start` no longer runs its own git status, because `session-context` provides it, and
+  `rule/repo-hygiene` points at the new security and testing rules.
+- CI templates run on pushes to `main` and `release/**`; GitLab CI now runs only for merge requests
+  and pushes to those branches instead of every push.
 - Generated stack docs and the stack sections of CLAUDE.md point at `clonk doctor`.
+
+### Fixed
+
+- `clonk doctor` no longer warns that `.gitignore` lacks `*.key` on a fresh install: the managed
+  section now ignores `*.key`, `*.p12` and `*.pfx`, and the check understands equivalent patterns.
 
 ### Removed
 
@@ -24,6 +75,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   secrets scan, and a missing security tool always warns instead of blocking. The status line no
   longer shows a profile, and the GitHub and GitLab CI templates no longer set `CLONK_PROFILE`.
 - `clonk diff` and `clonk user diff`. Use `clonk upgrade --dry-run` to see what would change.
+- The preset `full`, replaced by `custom`, and the "read about a component" question in `init`.
+- `docs/gitflow.md`.
 
 ## [1.0.1] - 2026-12-16
 
