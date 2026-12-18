@@ -164,12 +164,13 @@ describe('doctor toolchain', () => {
       formatter: plain,
       io,
     });
-    expect(code).toBe(0);
+    expect(code).toBe(1);
     const text = out.join('\n');
     expect(text).toContain('Toolchain (python)');
     expect(text).toMatch(/\[ok\]\s+lint\s+ruff\s+99\.0\.0/);
-    expect(text).toMatch(/\[warn\]\s+sast\s+bandit\s+not installed/);
-    expect(text).toContain('bandit: uv add --dev bandit');
+    expect(text).toMatch(/\[fail\]\s+sast\s+bandit\s+not installed/);
+    expect(text).toMatch(/\|\s+bandit\s+uv add --dev bandit\s+\|/);
+    expect(text).toContain('Install');
   });
 
   it('puts the toolchain in the JSON report', async () => {
@@ -182,7 +183,7 @@ describe('doctor toolchain', () => {
     };
     expect(report.toolchain.stack).toBe('python');
     const bandit = report.toolchain.tools.find((t) => t.id === 'bandit');
-    expect(bandit).toMatchObject({ state: 'missing', level: 'warn' });
+    expect(bandit).toMatchObject({ state: 'missing', level: 'fail' });
     expect(bandit?.fix).toContain('bandit');
     expect(report.toolchain.tools.find((t) => t.id === 'ruff')).toMatchObject({ state: 'ok' });
   });
@@ -211,26 +212,27 @@ describe('doctor toolchain', () => {
     return catalog;
   }
 
-  it('doctor warns about missing tools with the install command', async () => {
+  it('doctor fails on a missing required tool and shows the install command', async () => {
     const catalog = await installWith();
     expect(
       await runDoctor(root, { catalog, io, formatter: plain, exec: onlyInstalled('ruff') }),
-    ).toBe(0);
-    expect(out.join('\n')).toContain('bandit: uv add --dev bandit');
+    ).toBe(1);
+    expect(out.join('\n')).toContain('uv add --dev bandit');
   });
 
-  it('doctor only warns when a security tool or a linter is missing', async () => {
+  it('doctor fails when a required tool is missing and warns when an optional one is', async () => {
     const catalog = await installWith();
-    const everythingButBandit: Exec = (argv) =>
-      Promise.resolve(
-        argv[0] === 'bandit' ? { code: 127, output: '' } : { code: 0, output: 'x 99.0.0' },
-      );
-    expect(await runDoctor(root, { catalog, io, exec: everythingButBandit })).toBe(0);
+    const without =
+      (tool: string): Exec =>
+      (argv) =>
+        Promise.resolve(
+          argv[0] === tool ? { code: 127, output: '' } : { code: 0, output: 'x 99.0.0' },
+        );
+    expect(await runDoctor(root, { catalog, io, exec: without('bandit') })).toBe(1);
+    expect(await runDoctor(root, { catalog, io, exec: without('ruff') })).toBe(1);
     out.length = 0;
-    const noRuff: Exec = (argv) =>
-      Promise.resolve(
-        argv[0] === 'ruff' ? { code: 127, output: '' } : { code: 0, output: 'x 99.0.0' },
-      );
-    expect(await runDoctor(root, { catalog, io, exec: noRuff })).toBe(0);
+    // mypy is optional for Python: it warns but does not fail.
+    expect(await runDoctor(root, { catalog, io, exec: without('mypy'), formatter: plain })).toBe(0);
+    expect(out.join('\n')).toMatch(/\[warn\]\s+typecheck\s+mypy\s+not installed \(optional\)/);
   });
 });

@@ -217,8 +217,8 @@ async function toolchainReport(root: string, stack: string, exec: Exec): Promise
   for (const tool of toolchain.tools) {
     const status = await checkTool(tool, root, exec);
     const ok = status.state === 'ok';
-    // A missing or outdated tool is only a warning.
-    const level: CheckLevel = ok ? 'ok' : 'warn';
+    // A missing or outdated tool the stack requires is a problem; an optional one only warns.
+    const level: CheckLevel = ok ? 'ok' : tool.required ? 'fail' : 'warn';
     tools.push({
       id: tool.id,
       role: tool.role,
@@ -510,8 +510,19 @@ export function renderReport(report: Report, fmt: Formatter): string {
       toolDescription(t),
     ]);
     out.push(indent(fmt.table(rows, { width: 76 }), 2));
-    for (const tool of report.toolchain.tools) {
-      if (tool.fix !== null) out.push(indent(fmt.wrap(`${tool.id}: ${tool.fix}`, 70), 4));
+    const fixes = report.toolchain.tools.filter((t) => t.fix !== null);
+    if (fixes.length > 0) {
+      const width = Math.max(...fixes.map((t) => t.id.length));
+      out.push(
+        '',
+        indent(
+          fmt.box(
+            fixes.map((t) => `${t.id.padEnd(width)}  ${String(t.fix)}`),
+            'Install',
+          ),
+          2,
+        ),
+      );
     }
   }
 
@@ -533,8 +544,8 @@ export function renderReport(report: Report, fmt: Formatter): string {
 }
 
 /**
- * Implements `clonk doctor [--json] [--stack name]`. Exit code 1 if any check fails; a missing
- * tool only warns.
+ * Implements `clonk doctor [--json] [--stack name]`. Exit code 1 if any check fails, including a
+ * missing or outdated required tool; an optional tool only warns.
  */
 export async function runDoctor(
   projectRoot: string,

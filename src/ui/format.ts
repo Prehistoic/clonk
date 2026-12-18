@@ -25,6 +25,8 @@ export interface Formatter {
   mark(kind: MarkKind): string;
   table(rows: readonly (readonly string[])[], options?: TableOptions): string;
   wrap(text: string, width?: number, indent?: number): string;
+  /** Draws the lines in a box, with an optional title in the top border. */
+  box(lines: readonly string[], title?: string): string;
 }
 
 const DEFAULT_WIDTH = 80;
@@ -94,6 +96,18 @@ export function createFormatter(options: FormatterOptions): Formatter {
     dim: (text) => colors.dim(text),
     mark: (kind) => markColor[kind](marks[kind]),
     wrap,
+    box(lines, title) {
+      const edge = options.unicode
+        ? { tl: '┌', tr: '┐', bl: '└', br: '┘', h: '─', v: '│' }
+        : { tl: '+', tr: '+', bl: '+', br: '+', h: '-', v: '|' };
+      const head = title === undefined ? '' : ` ${title} `;
+      const inner = Math.max(visibleLength(head) + 2, ...lines.map((l) => visibleLength(l) + 2));
+      const top = edge.tl + head + edge.h.repeat(inner - visibleLength(head)) + edge.tr;
+      const body = lines.map(
+        (l) => `${edge.v} ${l}${' '.repeat(inner - visibleLength(l) - 1)}${edge.v}`,
+      );
+      return [top, ...body, edge.bl + edge.h.repeat(inner) + edge.br].join('\n');
+    },
     table(rows, { gap = 2, width = options.width }: TableOptions = {}) {
       if (rows.length === 0) return '';
       const columns = Math.max(...rows.map((row) => row.length));

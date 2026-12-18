@@ -116,3 +116,18 @@ describe('termWidth', () => {
     }
   });
 });
+
+describe('box', () => {
+  it('draws the lines in a box with a title', () => {
+    expect(plain.box(['one', 'three'], 'Hi')).toBe(
+      ['+ Hi ---+', '| one   |', '| three |', '+-------+'].join('\n'),
+    );
+  });
+
+  it('uses line-drawing characters and ignores colour codes when sizing', () => {
+    const lines = fancy.box([fancy.dim('ab'), 'abcd']).split('\n');
+    const widths = lines.map((l) => Array.from(l.replace(ANSI_ALL, '')).length);
+    expect(new Set(widths).size).toBe(1);
+    expect(lines[0]).toMatch(/^┌─+┐$/);
+  });
+});
