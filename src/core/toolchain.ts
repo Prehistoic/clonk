@@ -423,6 +423,27 @@ export async function fileDeclarations(
 }
 
 /**
+ * The dependency files that will list the stack's tools, with who writes them: clonk itself
+ * (`requirements-dev.txt`) or the install command (`package.json`, `pyproject.toml`, `go.mod`).
+ * Only files that are missing at least one tool are returned.
+ */
+export async function manifestFiles(
+  toolchain: Toolchain,
+  cwd: string,
+): Promise<{ file: string; writtenByClonk: boolean }[]> {
+  const uvProject = await isUvProject(cwd);
+  const files = new Map<string, boolean>();
+  for (const tool of toolchain.tools) {
+    if (await isDeclared(tool, cwd, uvProject)) continue;
+    if (tool.installFallback !== null && !uvProject) files.set(tool.installFallback.file, true);
+    else if (tool.declaredIn !== null && !files.has(tool.declaredIn.file)) {
+      files.set(tool.declaredIn.file, false);
+    }
+  }
+  return [...files].map(([file, writtenByClonk]) => ({ file, writtenByClonk }));
+}
+
+/**
  * What is left to do after the files are written: the tools that are missing here or not yet
  * recorded in the project's dependency files, and the commands that fix both.
  */

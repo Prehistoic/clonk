@@ -58,8 +58,9 @@ This release removes several commands and the profile concept. That is a breakin
   not it is installed here, so a teammate gets them with the usual install step: `package.json`
   for TypeScript, `pyproject.toml` or `requirements-dev.txt` for Python, `tool` directives in
   `go.mod` for Go, and a `rust-toolchain.toml` for clippy and rustfmt. The files clonk can write
-  itself (`requirements-dev.txt`, the config files) are listed in the review and written with the
-  rest.
+  itself (`requirements-dev.txt`, the config files) are written with the rest. The review lists the
+  manifest for every stack (`package.json`, `pyproject.toml`, `requirements-dev.txt`, `go.mod`,
+  `rust-toolchain.toml`), marking the ones the install step fills in.
   Then `init` checks which tools are missing or not yet recorded and asks once, default yes, to run
   the commands (`uv add --dev`, `npm install --save-dev`, `go get -tool`, and so on). It also
   downloads `betterleaks` from its pinned release into `~/.local/bin` after checking its SHA-256.

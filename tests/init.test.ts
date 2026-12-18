@@ -614,6 +614,52 @@ describe('failure', () => {
       ).toBe(false);
     });
 
+    describe('shows the manifest in the review for every stack', () => {
+      const review = (prompter: FakePrompter) =>
+        (prompter.events.find((e) => e.kind === 'note' && e.text.includes('to create'))?.text ?? '')
+          // eslint-disable-next-line no-control-regex
+          .replace(/\u001b\[[0-9;]*m/g, '');
+
+      it.each([
+        ['typescript', {}, /create\s+package\.json\s+manifest with required tools/],
+        [
+          'typescript',
+          { 'package.json': '{}' },
+          /merge\s+package\.json\s+manifest with required tools \(on install\)/,
+        ],
+        [
+          'python',
+          { 'pyproject.toml': '[project]\nname = "x"\n' },
+          /merge\s+pyproject\.toml\s+manifest with required tools/,
+        ],
+        ['python', { 'requirements.txt': 'x\n' }, /create\s+requirements-dev\.txt\s+manifest/],
+        ['go', { 'go.mod': 'module x\n' }, /merge\s+go\.mod\s+manifest with required tools/],
+        ['rust', { 'Cargo.toml': '[package]\n' }, /create\s+rust-toolchain\.toml/],
+      ] as const)('%s with %j', async (stack, files, expected) => {
+        gitRepo('git@github.com:acme/app.git');
+        const marker: Record<string, string> = {
+          typescript: 'tsconfig.json',
+          python: 'requirements.txt',
+          go: 'go.mod',
+          rust: 'Cargo.toml',
+        };
+        write(marker[stack] ?? '', '{}\n');
+        for (const [path, content] of Object.entries(files)) write(path, content);
+        const prompter = new FakePrompter([...happy(), acceptInitial, true, false, false]);
+        await run(prompter);
+        expect(review(prompter)).toMatch(expected);
+        // The manifest is listed once, whoever writes it.
+        const rows = review(prompter)
+          .split('\n')
+          .filter((l) =>
+            /\s(package\.json|pyproject\.toml|go\.mod|rust-toolchain\.toml|requirements-dev\.txt)\s/.test(
+              l,
+            ),
+          );
+        expect(rows).toHaveLength(1);
+      });
+    });
+
     it('offers to record an installed tool that the project does not list yet', async () => {
       gitRepo('git@github.com:acme/app.git');
       writeFileSync(join(root, 'pyproject.toml'), '[project]\nname = "x"\n');
