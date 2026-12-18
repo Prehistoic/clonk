@@ -64,7 +64,7 @@ function tomlArrays(text: string): { table: string; key: string; strings: string
   return arrays;
 }
 
-/** Dependencies of pyproject.toml: the `[project]` list, optional groups, dependency groups, uv. */
+/** Dependencies of pyproject.toml: the `[project]` list, optional and dependency groups, uv, Poetry. */
 function pyprojectNames(text: string): Set<string> {
   const names = new Set<string>();
   for (const { table, key, strings } of tomlArrays(text)) {
@@ -78,6 +78,34 @@ function pyprojectNames(text: string): Set<string> {
       const name = requirementName(entry);
       if (name !== null) names.add(name);
     }
+  }
+  for (const name of poetryNames(text)) names.add(name);
+  return names;
+}
+
+/** The dependency tables of Poetry's own format: `[tool.poetry.dependencies]` and its groups. */
+const POETRY_TABLE = /^tool\.poetry\.(?:dependencies|dev-dependencies|group\.[^.]+\.dependencies)$/;
+
+/** The names Poetry lists as keys of its dependency tables, or as `[...dependencies.<name>]`. */
+function poetryNames(text: string): Set<string> {
+  const names = new Set<string>();
+  let listed = false;
+  for (const raw of text.split('\n')) {
+    const line = stripComment(raw).trim();
+    const header = /^\[([^[\]]+)\]$/.exec(line);
+    if (header !== null) {
+      const table = (header[1] ?? '').trim();
+      const own =
+        /^(tool\.poetry\.(?:dependencies|dev-dependencies|group\.[^.]+\.dependencies))\.([^.]+)$/.exec(
+          table,
+        );
+      listed = POETRY_TABLE.test(table);
+      if (own?.[2] !== undefined) names.add(pythonName(own[2].replace(/^["']|["']$/g, '')));
+      continue;
+    }
+    const key = listed ? /^(?:"([^"]+)"|'([^']+)'|([A-Za-z0-9_.-]+))\s*=/.exec(line) : null;
+    const name = key?.[1] ?? key?.[2] ?? key?.[3];
+    if (name !== undefined && name !== 'python') names.add(pythonName(name));
   }
   return names;
 }
