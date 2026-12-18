@@ -45,6 +45,14 @@ points at a throwaway directory, so `clonk user ...` does not change your real `
 CI runs `check`, the end-to-end tests, `shellcheck` on the shell scripts, the dependency audit and
 a secrets scan.
 
+## Finishing a feature
+
+Before opening the pull request, run the `code-simplifier` agent on the branch against its base
+branch (the release branch, or `main` when there is none), apply the findings worth keeping, and
+commit them as their own small commit. Then run `npm run check` once more. It is guidance, not a
+gate: CI does not check it, but the pull request template has a line for it. Claude Code's built-in
+`/simplify` is an alternative where it is available; it applies the fixes itself.
+
 ## Project layout
 
 ```

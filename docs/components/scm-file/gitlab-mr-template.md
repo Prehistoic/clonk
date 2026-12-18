@@ -8,7 +8,7 @@
 
 Adds .gitlab/merge_request_templates/Default.md, which pre-fills every new merge request with
 sections for what and why, how it was checked, and notes for the reviewer, and a checklist: tests,
-lint and types, security scans, changelog, and no secrets.
+lint and types, a simplifier review, security scans, changelog, and no secrets.
 
 ## When to use it
 
