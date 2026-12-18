@@ -39,6 +39,12 @@ describe('userRoot', () => {
 });
 
 describe('clonk user init', () => {
+  it('sets up a folder that does not exist yet', async () => {
+    root = join(root, 'not-created-yet');
+    expect(await run(new FakePrompter([ALL, 'relaxed', true]))).toBe(0);
+    expect(existsSync(join(root, 'settings.json'))).toBe(true);
+  });
+
   it('installs settings, preferences and the status line into an empty folder', async () => {
     const prompter = new FakePrompter([ALL, 'strict', true]);
     expect(await run(prompter)).toBe(0);

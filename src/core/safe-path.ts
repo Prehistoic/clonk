@@ -54,7 +54,8 @@ async function nearestExistingAncestor(path: string): Promise<string> {
  */
 export async function resolveInsideReal(root: string, relativePath: string): Promise<string> {
   const target = resolveInside(root, relativePath);
-  const realRoot = await realpath(resolve(root));
+  // A root that does not exist yet (a fresh ~/.claude) is checked through its nearest existing ancestor.
+  const realRoot = await nearestExistingAncestor(resolve(root));
   const realAncestor = await nearestExistingAncestor(target);
   const rel = relative(realRoot, realAncestor);
   if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
