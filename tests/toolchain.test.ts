@@ -451,6 +451,45 @@ describe('toolPath', () => {
   });
 });
 
+describe('toolPath for a Poetry project', () => {
+  let dir: string;
+  let env: NodeJS.ProcessEnv;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'clonk-poetry-'));
+    mkdirSync(join(dir, 'fake'));
+    mkdirSync(join(dir, 'venv', 'bin'), { recursive: true });
+    mkdirSync(join(dir, 'proj', '.clonk'), { recursive: true });
+    writeFileSync(join(dir, 'fake', 'poetry'), `#!/bin/sh\necho ${join(dir, 'venv')}\n`, {
+      mode: 0o755,
+    });
+    env = { HOME: dir, PATH: `${join(dir, 'fake')}:/usr/bin:/bin` };
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+  const configure = (packageManager: string) =>
+    writeFileSync(join(dir, 'proj', '.clonk', 'config.json'), JSON.stringify({ packageManager }));
+
+  it('puts the virtualenv that Poetry reports on the PATH when the config says poetry', () => {
+    configure('poetry');
+    const path = toolPath(join(dir, 'proj'), env).split(delimiter);
+    expect(path[0]).toBe(join(dir, 'venv', 'bin'));
+  });
+
+  it('does not ask Poetry for any other package manager', () => {
+    configure('uv');
+    expect(toolPath(join(dir, 'proj'), env).split(delimiter)).not.toContain(
+      join(dir, 'venv', 'bin'),
+    );
+  });
+
+  it('prefers a .venv in the project, without asking Poetry', () => {
+    configure('poetry');
+    mkdirSync(join(dir, 'proj', '.venv', 'bin'), { recursive: true });
+    const path = toolPath(join(dir, 'proj'), env).split(delimiter);
+    expect(path[0]).toBe(join(dir, 'proj', '.venv', 'bin'));
+    expect(path).not.toContain(join(dir, 'venv', 'bin'));
+  });
+});
+
 describe('declaring tools for the whole team', () => {
   let dir: string;
   beforeEach(() => {

@@ -1,5 +1,5 @@
-import { execFile } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { execFile, execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter } from 'node:path';
 import { readdir, readFile, stat } from 'node:fs/promises';
@@ -351,14 +351,45 @@ export type Exec = (
 /** Long enough for a package manager to download and build a tool. */
 const INSTALL_TIMEOUT_MS = 300_000;
 
+/** True when `.clonk/config.json` records Poetry as the package manager. */
+function usesPoetry(cwd: string): boolean {
+  try {
+    return /"packageManager"\s*:\s*"poetry"/.test(
+      readFileSync(join(cwd, '.clonk', 'config.json'), 'utf8'),
+    );
+  } catch {
+    // No config, or one that cannot be read: the project is not known to use Poetry.
+    return false;
+  }
+}
+
+/** The `bin` directory of a Poetry project's virtualenv, which Poetry keeps outside the project. */
+function poetryBinDir(cwd: string, env: NodeJS.ProcessEnv): string | null {
+  if (existsSync(join(cwd, '.venv', 'bin')) || !usesPoetry(cwd)) return null;
+  try {
+    const path = execFileSync('poetry', ['env', 'info', '--path'], {
+      cwd,
+      env,
+      encoding: 'utf8',
+      timeout: 10_000,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    return path === '' ? null : join(path, 'bin');
+  } catch {
+    // Poetry is not installed or has no environment yet; the tool check will say so.
+    return null;
+  }
+}
+
 /**
- * Where tools that `clonk init` installs end up: the project's virtualenv, Go's bin directory and
- * Cargo's. None of them is on the PATH by default, so checks and the run-tool hook add them.
+ * Where tools that `clonk init` installs end up: the project's virtualenv (Poetry's too), Go's bin
+ * directory and Cargo's. None of them is on the PATH by default, so checks and the run-tool hook add them.
  */
 export function toolPath(cwd: string, env: NodeJS.ProcessEnv = process.env): string {
   const home = env['HOME'] ?? homedir();
   const dirs = [
     join(cwd, '.venv', 'bin'),
+    poetryBinDir(cwd, env) ?? '',
     env['GOBIN'] ?? join(env['GOPATH'] ?? join(home, 'go'), 'bin'),
     join(home, '.cargo', 'bin'),
     localBinDir(home),

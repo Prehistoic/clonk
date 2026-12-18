@@ -25,18 +25,23 @@ esac
 root="${CLAUDE_PROJECT_DIR:-$PWD}"
 cd "$root" || exit 2
 
-# Tools installed by `clonk init` land in the project virtualenv, Go's bin, Cargo's bin or
-# ~/.local/bin, which are often not on the PATH.
-for dir in "$root/.venv/bin" "${GOBIN:-${GOPATH:-${HOME:-}/go}/bin}" "${HOME:-}/.cargo/bin" "${HOME:-}/.local/bin"; do
-  [ -d "$dir" ] && PATH="$dir:$PATH"
-done
-export PATH
-
 config=".clonk/config.json"
 config_value() {
   [ -f "$config" ] || return 0
   sed -n "s/.*\"$1\": *\"\\([^\"]*\\)\".*/\\1/p" "$config" | head -n 1
 }
+
+# Tools installed by `clonk init` land in the project virtualenv, Go's bin, Cargo's bin or
+# ~/.local/bin, which are often not on the PATH.
+for dir in "$root/.venv/bin" "${GOBIN:-${GOPATH:-${HOME:-}/go}/bin}" "${HOME:-}/.cargo/bin" "${HOME:-}/.local/bin"; do
+  [ -d "$dir" ] && PATH="$dir:$PATH"
+done
+# Poetry keeps its virtualenv outside the project unless it is configured to put it in .venv.
+if [ "$(config_value packageManager)" = "poetry" ] && [ ! -d "$root/.venv/bin" ] && command -v poetry >/dev/null 2>&1; then
+  poetry_env="$(poetry env info --path 2>/dev/null)"
+  [ -n "$poetry_env" ] && [ -d "$poetry_env/bin" ] && PATH="$poetry_env/bin:$PATH"
+fi
+export PATH
 
 stack="${CLONK_STACK:-$(config_value stack)}"
 
