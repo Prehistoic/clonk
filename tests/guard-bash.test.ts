@@ -194,7 +194,9 @@ describe('hook/guard-bash component', () => {
     const commands = settings.hooks.PreToolUse.flatMap((e) => e.hooks.map((h) => h.command));
     expect(commands).toContain('$CLAUDE_PROJECT_DIR/.claude/hooks/guard-bash.sh');
     expect(commands.filter((c) => c.endsWith('guard-bash.sh'))).toHaveLength(1);
-    expect(spawnSync('bash', ['-n', join(dir, '.claude', 'hooks', 'guard-bash.sh')]).status).toBe(0);
+    expect(spawnSync('bash', ['-n', join(dir, '.claude', 'hooks', 'guard-bash.sh')]).status).toBe(
+      0,
+    );
   });
 
   it('passes shellcheck when available', () => {
