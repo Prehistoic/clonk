@@ -138,6 +138,13 @@ describe('run-tool.sh', () => {
     expect(run('sast').status).toBe(7);
   });
 
+  it('searches the same extra directories as the CLI (toolPath in src/core/toolchain.ts)', () => {
+    const script = readFileSync(wrapper, 'utf8');
+    for (const part of ['.venv/bin', 'GOBIN', 'GOPATH', '.cargo/bin', '.local/bin']) {
+      expect(script, part).toContain(part);
+    }
+  });
+
   it('finds a tool in the project virtualenv even when it is not on the PATH', () => {
     configure();
     mkdirSync(join(dir, '.venv', 'bin'), { recursive: true });

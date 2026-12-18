@@ -213,9 +213,12 @@ async function resolveStack(root: string, option: string | undefined): Promise<s
 
 async function toolchainReport(root: string, stack: string, exec: Exec): Promise<ToolchainReport> {
   const toolchain = await loadToolchain(stack);
+  // The checks spawn a process each, so they run side by side.
+  const checked = await Promise.all(
+    toolchain.tools.map(async (tool) => ({ tool, status: await checkTool(tool, root, exec) })),
+  );
   const tools: ToolRow[] = [];
-  for (const tool of toolchain.tools) {
-    const status = await checkTool(tool, root, exec);
+  for (const { tool, status } of checked) {
     const ok = status.state === 'ok';
     // A missing or outdated tool the stack requires is a problem; an optional one only warns.
     const level: CheckLevel = ok ? 'ok' : tool.required ? 'fail' : 'warn';
@@ -433,8 +436,6 @@ export async function collectReport(
   };
 }
 
-const KIND = { ok: 'ok', warn: 'warn', fail: 'fail' } as const;
-
 function toolDescription(tool: ToolRow): string {
   if (tool.state === 'ok') return tool.version ?? 'installed';
   if (tool.state === 'outdated') {
@@ -494,7 +495,7 @@ export function renderReport(report: Report, fmt: Formatter): string {
 
   section('Checks');
   for (const check of report.checks) {
-    out.push(`  ${fmt.mark(KIND[check.level])} ${check.title}`);
+    out.push(`  ${fmt.mark(check.level)} ${check.title}`);
     if (check.level !== 'ok') {
       out.push(fmt.dim(indent(fmt.wrap(`Looked at: ${check.detail}`, 70), 4)));
       if (check.fix !== null) out.push(indent(fmt.wrap(check.fix, 70), 4));
@@ -504,7 +505,7 @@ export function renderReport(report: Report, fmt: Formatter): string {
   if (report.toolchain !== null) {
     section(`Toolchain (${report.toolchain.stack})`);
     const rows = report.toolchain.tools.map((t) => [
-      fmt.mark(KIND[t.level]),
+      fmt.mark(t.level),
       t.role,
       t.id,
       toolDescription(t),
