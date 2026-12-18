@@ -308,7 +308,7 @@ export function subtractJson(
       if (current === undefined) continue;
       const kept = isObject(keep) ? keep[key] : undefined;
       const left = subtractJson(current, value, kept);
-      if (left === undefined) delete result[key];
+      if (left === undefined) Reflect.deleteProperty(result, key);
       else result[key] = left;
       if (left === undefined || !jsonEqual(left, current)) changed = true;
     }
@@ -524,7 +524,7 @@ export async function applyRemove(
       } else {
         await rm(baseCopy, { force: true });
         await pruneEmptyDirs(projectRoot, `.clonk/base/${item.path}`);
-        delete manifest.files[item.path];
+        Reflect.deleteProperty(manifest.files, item.path);
       }
     }
     if (plan.config !== null) await saveProjectConfig(projectRoot, plan.config);

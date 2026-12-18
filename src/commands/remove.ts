@@ -47,7 +47,7 @@ function describe(item: RemoveItem): string {
  * with `--all`. Files you changed are kept and a backup is taken first. Returns the exit code.
  */
 export async function runRemove(options: RemoveOptions): Promise<number> {
-  const { projectRoot, prompter, clonkVersion } = options;
+  const { projectRoot, prompter } = options;
   const cancel = (): number => {
     prompter.cancelled('Nothing was changed.');
     return EXIT_CANCELLED;
@@ -97,7 +97,7 @@ async function removeEverything(
   catalog: Catalog,
   cancel: () => number,
 ): Promise<number> {
-  const { projectRoot, prompter, clonkVersion } = options;
+  const { projectRoot, prompter } = options;
   const planned = await planDelete(projectRoot, catalog);
   if (planned.status !== 'ok') {
     prompter.error(
@@ -134,7 +134,7 @@ async function removeComponents(
   ids: readonly string[],
   cancel: () => number,
 ): Promise<number> {
-  const { projectRoot, prompter, clonkVersion } = options;
+  const { projectRoot, prompter } = options;
   let planned: Awaited<ReturnType<typeof planRemove>>;
   try {
     planned = await planRemove(projectRoot, catalog, ids, {
@@ -170,7 +170,7 @@ async function removeComponents(
   });
   if (ok === CANCEL || !ok) return cancel();
   try {
-    const result = await applyRemove(projectRoot, plan, clonkVersion);
+    const result = await applyRemove(projectRoot, plan, options.clonkVersion);
     prompter.outro(`Removed. Undo with \`clonk restore ${result.backupId}\`.`);
     return 0;
   } catch (error) {
