@@ -12,7 +12,7 @@ tools:
       uv:
         run: [uv, add, --dev, ruff]
         declare: { file: pyproject.toml, name: ruff }
-      requirements:
+      pip:
         declare: { file: requirements-dev.txt, line: 'ruff>=0.6.0' }
         before: [uv, venv, --allow-existing]
         run: [uv, pip, install, -r, requirements-dev.txt]
@@ -29,7 +29,7 @@ tools:
       uv:
         run: [uv, add, --dev, ruff]
         declare: { file: pyproject.toml, name: ruff }
-      requirements:
+      pip:
         declare: { file: requirements-dev.txt, line: 'ruff>=0.6.0' }
         before: [uv, venv, --allow-existing]
         run: [uv, pip, install, -r, requirements-dev.txt]
@@ -46,7 +46,7 @@ tools:
       uv:
         run: [uv, add, --dev, mypy]
         declare: { file: pyproject.toml, name: mypy }
-      requirements:
+      pip:
         declare: { file: requirements-dev.txt, line: 'mypy>=1.10.0' }
         before: [uv, venv, --allow-existing]
         run: [uv, pip, install, -r, requirements-dev.txt]
@@ -63,7 +63,7 @@ tools:
       uv:
         run: [uv, add, --dev, pytest]
         declare: { file: pyproject.toml, name: pytest }
-      requirements:
+      pip:
         declare: { file: requirements-dev.txt, line: 'pytest>=8.0.0' }
         before: [uv, venv, --allow-existing]
         run: [uv, pip, install, -r, requirements-dev.txt]
@@ -80,7 +80,7 @@ tools:
       uv:
         run: [uv, add, --dev, bandit]
         declare: { file: pyproject.toml, name: bandit }
-      requirements:
+      pip:
         declare: { file: requirements-dev.txt, line: 'bandit>=1.7.9' }
         before: [uv, venv, --allow-existing]
         run: [uv, pip, install, -r, requirements-dev.txt]
@@ -97,7 +97,7 @@ tools:
       uv:
         run: [uv, add, --dev, pip-audit]
         declare: { file: pyproject.toml, name: pip-audit }
-      requirements:
+      pip:
         declare: { file: requirements-dev.txt, line: 'pip-audit>=2.7.0' }
         before: [uv, venv, --allow-existing]
         run: [uv, pip, install, -r, requirements-dev.txt]

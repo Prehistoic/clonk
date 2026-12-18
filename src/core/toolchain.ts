@@ -35,7 +35,7 @@ export interface Tool {
   /** The recommended way to get the tool. */
   install: string;
   /**
-   * How clonk can install the tool, one recipe per package manager (`uv`, `requirements`, or
+   * How clonk can install the tool, one recipe per package manager (`uv`, `pip`, or
    * `default` when the stack has one). `install` above is what is shown when there is no recipe
    * for the project's manager.
    */

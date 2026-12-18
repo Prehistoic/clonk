@@ -99,13 +99,13 @@ describe('installers', () => {
 
   it('reads one recipe per package manager', async () => {
     const { tools } = await load(
-      '{uv: {run: [uv, add, a], declare: {file: pyproject.toml, name: a}}, requirements: {before: [uv, venv], run: [uv, pip], declare: {file: requirements-dev.txt, line: "a>=1"}}}',
+      '{uv: {run: [uv, add, a], declare: {file: pyproject.toml, name: a}}, pip: {before: [uv, venv], run: [uv, pip], declare: {file: requirements-dev.txt, line: "a>=1"}}}',
     );
     expect(tools[0]?.installers['uv']).toMatchObject({
       run: ['uv', 'add', 'a'],
       declare: { file: 'pyproject.toml', name: 'a', line: null },
     });
-    expect(tools[0]?.installers['requirements']).toMatchObject({
+    expect(tools[0]?.installers['pip']).toMatchObject({
       before: ['uv', 'venv'],
       declare: { file: 'requirements-dev.txt', name: 'a', line: 'a>=1' },
     });
@@ -133,11 +133,11 @@ describe('resolving tools for a project', () => {
 
   it('picks the manager from the project and the recipe from the manager', async () => {
     const python = await loadToolchain('python');
-    expect(await managerFor('python', dir)).toBe('requirements');
+    expect(await managerFor('python', dir)).toBe('pip');
     const own = (plans: Awaited<ReturnType<typeof resolveTools>>) =>
       plans.filter((p) => p.tool.id !== 'betterleaks');
     const plain = own(await resolveTools(python, dir));
-    expect(plain.every((p) => p.manager === 'requirements' && p.recipe?.declare?.line)).toBe(true);
+    expect(plain.every((p) => p.manager === 'pip' && p.recipe?.declare?.line)).toBe(true);
     writeFileSync(join(dir, 'pyproject.toml'), '[project]\nname = "x"\n');
     const uv = own(await resolveTools(python, dir));
     expect(uv.every((p) => p.manager === 'uv' && p.recipe?.run?.[0] === 'uv')).toBe(true);

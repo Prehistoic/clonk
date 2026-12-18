@@ -84,7 +84,7 @@ commit the result, or CI and the unit tests fail.
   commands cannot disagree with it.
 
 How `clonk init` installs a tool is the tool's `installers` map, one recipe per package manager
-(`uv` or `requirements` for Python, `default` where a stack has one way). A recipe has either
+(`uv` or `pip` for Python, `default` where a stack has one way). A recipe has either
 `run` (the install command) or `download` (a pinned archive), optionally `before` and `after`
 commands (run once, however many tools share them), and `declare`: where the tool is listed so
 that everyone who clones the project gets it. `declare: {file, name}` is written by the install

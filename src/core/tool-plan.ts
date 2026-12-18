@@ -35,11 +35,11 @@ async function isUvProject(cwd: string): Promise<boolean> {
 
 /**
  * The package manager that installs a stack's tools in this project. A Python project with a
- * `[project]` table is managed by uv; any other lists its tools in requirements-dev.txt.
+ * `[project]` table is managed by uv; any other lists its tools in requirements-dev.txt, installed with pip.
  */
 export async function managerFor(stack: string, cwd: string): Promise<string> {
   if (stack !== 'python') return DEFAULT_MANAGER;
-  return (await isUvProject(cwd)) ? 'uv' : 'requirements';
+  return (await isUvProject(cwd)) ? 'uv' : 'pip';
 }
 
 /** Resolves every tool of the toolchain once. Reads the project, writes nothing. */
