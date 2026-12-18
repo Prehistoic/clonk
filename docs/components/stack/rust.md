@@ -13,7 +13,7 @@ Declares the tools Claude and your CI use for Rust projects and wires them in:
 - cargo-audit (deps-audit): Checks Cargo.lock against the RustSec advisory database.
 - betterleaks (secrets): Scans files and git history for committed secrets.
 
-Adds `.claude/toolchain/rust.tsv` (read by `.claude/hooks/run-tool.sh`), a short Commands section in CLAUDE.md, and permission rules that allow exactly these commands. Installing it also installs the `hook/run-tool` wrapper.
+Adds `.claude/toolchain/rust.tsv` (read by `.claude/hooks/run-tool.sh`), a short Commands section in CLAUDE.md, permission rules that allow exactly these commands. Installing it also installs the `hook/run-tool` wrapper. It also adds `.claude/rules/rust.md`, a short always-loaded rule file with Rust conventions.
 
 ## When to use it
 
@@ -40,6 +40,7 @@ clonk never installs the tools itself: run `clonk doctor` to see which are missi
 
 ## What it changes in your project
 
+- .claude/rules/rust.md (created)
 - .claude/settings.json (merged: existing entries are kept)
 - .claude/toolchain/rust.tsv (created)
 - CLAUDE.md (a clonk-managed section is added or updated; the rest is untouched)

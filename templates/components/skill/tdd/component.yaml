@@ -1,0 +1,12 @@
+summary: 'Implement behaviour test-first: failing test, minimal change, refactor'
+description: |
+  A procedure for building new behaviour and fixing bugs test-first: write a failing test, make the
+  smallest change that passes, then refactor with the tests green.
+whenToUse: |
+  For new features and bug fixes, whenever the behaviour can be pinned down by an automated test.
+tradeoffs: |
+  It adds a little ceremony to very small changes and does not suit exploratory spikes. It uses the
+  test command the project already declares.
+presets:
+  - default
+  - custom

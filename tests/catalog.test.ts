@@ -189,6 +189,25 @@ describe('validation', () => {
     expect((await issuesFor()).join('\n')).toContain('unsafe path');
   });
 
+  it('accepts requiredCommands and rejects anything but command names', async () => {
+    const merge = 'merge:\n  settings.json:\n    a: 1\n';
+    component('user', 'ok', { meta: `${VALID_META}requiredCommands: [rtk, git-lfs]\n${merge}` });
+    const catalog = await loadCatalog(dir);
+    expect(catalog.get('user/ok')?.requiredCommands).toEqual(['rtk', 'git-lfs']);
+    rmSync(join(dir, 'components'), { recursive: true });
+    for (const bad of ['rtk', '[rtk; rm -rf]', '[../rtk]', '[""]', '[1]']) {
+      component('user', 'bad', {
+        meta: `${VALID_META}requiredCommands: ${bad}\n${merge}`,
+      });
+      expect((await issuesFor()).join('\n')).toContain('requiredCommands must be a list');
+    }
+  });
+
+  it('defaults requiredCommands to none', async () => {
+    component('rule', 'plain', { files: { '.claude/rules/plain.md': 'a' } });
+    expect((await loadCatalog(dir)).get('rule/plain')?.requiredCommands).toEqual([]);
+  });
+
   it('rejects two components installing the same file', async () => {
     component('rule', 'one', { files: { '.claude/rules/shared.md': 'a' } });
     component('rule', 'two', { files: { '.claude/rules/shared.md': 'b' } });

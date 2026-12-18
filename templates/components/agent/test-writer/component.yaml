@@ -1,0 +1,12 @@
+summary: 'Writes tests that match the existing style'
+description: |
+  A subagent that writes tests for given code in the project's existing framework and style, runs
+  them through the hook wrapper, and reports suspected bugs instead of fixing them. It pairs with
+  the test-runner agent, which runs tests and explains failures.
+whenToUse: |
+  When code has no tests or too few, and you want them written without touching the production code.
+tradeoffs: |
+  It writes and edits files, and runs the tests. It only writes tests: it never changes production
+  code, and never weakens or deletes an existing test.
+presets:
+  - custom
