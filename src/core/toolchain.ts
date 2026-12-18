@@ -8,7 +8,7 @@ import { parse } from 'yaml';
 import { STACKS } from './detect.js';
 import { readIfExists } from './fs-util.js';
 import { isReadableManifest, requirementName } from './manifests.js';
-import { templatesDir } from './paths.js';
+import { localBinDir, templatesDir } from './paths.js';
 
 export const ROLES = [
   'lint',
@@ -318,7 +318,7 @@ export type ToolStatus =
   | { state: 'missing' }
   | { state: 'outdated'; version: string; minVersion: string };
 
-export interface ExecOptions {
+interface ExecOptions {
   /** Kill the command after this long (default 20 seconds). */
   timeoutMs?: number;
 }
@@ -330,7 +330,7 @@ export type Exec = (
 ) => Promise<{ code: number; output: string }>;
 
 /** Long enough for a package manager to download and build a tool. */
-export const INSTALL_TIMEOUT_MS = 300_000;
+const INSTALL_TIMEOUT_MS = 300_000;
 
 /**
  * Where tools that `clonk init` installs end up: the project's virtualenv, Go's bin directory and
@@ -342,7 +342,7 @@ export function toolPath(cwd: string, env: NodeJS.ProcessEnv = process.env): str
     join(cwd, '.venv', 'bin'),
     env['GOBIN'] ?? join(env['GOPATH'] ?? join(home, 'go'), 'bin'),
     join(home, '.cargo', 'bin'),
-    join(home, '.local', 'bin'),
+    localBinDir(home),
   ].filter((dir) => existsSync(dir));
   return [...dirs, env['PATH'] ?? ''].join(delimiter);
 }
@@ -399,7 +399,7 @@ export async function commandExists(
 }
 
 /** What `installMissing` did with one command. */
-export interface InstallResult {
+interface InstallResult {
   command: string[];
   tools: string[];
   ok: boolean;

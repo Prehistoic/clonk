@@ -11,7 +11,7 @@ import {
 } from './toolchain.js';
 
 /** The manager used when a stack has one way to install its tools. */
-export const DEFAULT_MANAGER = 'default';
+const DEFAULT_MANAGER = 'default';
 
 /**
  * One tool resolved against one project: which recipe applies and whether the project's own

@@ -2,7 +2,7 @@ import { stringify } from 'yaml';
 import type { Role, Tool, Toolchain } from './toolchain.js';
 import { ROLES } from './toolchain.js';
 
-export const TABLE_DIR = '.claude/toolchain';
+const TABLE_DIR = '.claude/toolchain';
 
 const STACK_TITLES: Record<string, string> = {
   python: 'Python',

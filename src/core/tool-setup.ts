@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { type DownloadDeps, installDownload } from './download.js';
+import { LOCAL_BIN_LABEL } from './paths.js';
 import {
   type InstallStep,
   type ToolPlan,
@@ -63,9 +64,6 @@ export interface ToolInstallPlan {
   nothingToDo: boolean;
 }
 
-/** Where downloaded tools are put, as shown to the user. */
-const DOWNLOAD_DIR_LABEL = '~/.local/bin';
-
 /** Checks which tools are missing or undeclared and plans the commands that fix both. */
 export async function planToolInstall(
   setup: ToolSetup,
@@ -82,7 +80,7 @@ export async function planToolInstall(
     downloads,
     preview: [
       ...commands.map((c) => `  ${c.command.join(' ')}`),
-      ...downloads.map((d) => `  download ${d.id} (SHA-256 checked) into ${DOWNLOAD_DIR_LABEL}`),
+      ...downloads.map((d) => `  download ${d.id} (SHA-256 checked) into ${LOCAL_BIN_LABEL}`),
     ],
     nothingToDo: missing.length === 0 && commands.length === 0,
   };
