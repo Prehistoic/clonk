@@ -25,6 +25,7 @@ const config: ProjectConfig = {
   preset: 'default',
   scm: 'github',
   stack: 'python',
+  gitFlow: 'main',
 };
 const options = { clonkVersion: '0.3.0', config };
 

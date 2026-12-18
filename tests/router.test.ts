@@ -59,6 +59,7 @@ describe('workflow content', () => {
       'skill/security-review',
       'rule/repo-hygiene',
       'rule/gitflow',
+      'rule/basic-gitflow',
       'hook/router',
       'command/scaffold',
       'command/fix-issue',
