@@ -18,7 +18,7 @@ import { runAdd } from './commands/add.js';
 import { runInit } from './commands/init.js';
 import { runRemove } from './commands/remove.js';
 import { createClackPrompter } from './ui/clack-prompter.js';
-import { runUserInit, userRoot } from './commands/user.js';
+import { runUserInit, runUserPermissions, userRoot } from './commands/user.js';
 import { runUpgrade } from './commands/upgrade.js';
 import { runUpdate } from './commands/update.js';
 import { getVersion } from './version.js';
@@ -195,6 +195,20 @@ export function buildProgram(): Command {
         prompter: createClackPrompter(),
         clonkVersion: getVersion(),
         width: process.stdout.columns,
+      });
+    });
+
+  user
+    .command('permissions [level]')
+    .description('show the permission level, or switch it (relaxed or strict)')
+    .action(async (level: string | undefined) => {
+      if (!needTerminal('user permissions', 'Run it directly in a terminal.')) return;
+      process.exitCode = await runUserPermissions({
+        root: userRoot(),
+        prompter: createClackPrompter(),
+        clonkVersion: getVersion(),
+        width: process.stdout.columns,
+        ...(level === undefined ? {} : { level }),
       });
     });
 

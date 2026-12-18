@@ -76,6 +76,18 @@ describe('mergeJson3', () => {
     });
   });
 
+  it('drops what the template had in a list it no longer has, keeping what the user added', () => {
+    const base = { permissions: { allow: ['a', 'b'], deny: ['x'] } };
+    const local = { permissions: { allow: ['a', 'mine'], deny: ['x'] } };
+    const next = { permissions: { deny: ['x'] } };
+    expect(merge(base, local, next).value).toEqual({
+      permissions: { allow: ['mine'], deny: ['x'] },
+    });
+    expect(merge(base, { permissions: { allow: ['a', 'b'], deny: ['x'] } }, next).value).toEqual(
+      next,
+    );
+  });
+
   it('takes a scalar the template changed when the user did not', () => {
     expect(merge({ model: 'a' }, { model: 'a' }, { model: 'b' }).value).toEqual({ model: 'b' });
   });

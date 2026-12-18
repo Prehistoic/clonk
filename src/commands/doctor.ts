@@ -11,6 +11,7 @@ import {
 import { FLOW_RULES, type GitFlow, loadProjectConfig } from '../core/config.js';
 import { detectProject, isGitRepository } from '../core/detect.js';
 import type { Json } from '../core/merge.js';
+import { LEGACY_PERMISSIONS, levelOf } from '../core/permission-levels.js';
 import {
   type Exec,
   type ToolStatus,
@@ -115,6 +116,28 @@ function stateChecks(root: string, state: ProjectState, scope: Scope, inGit: boo
       'compared the install records with the components this clonk ships',
       'Update clonk, or run `clonk remove --all` to remove what it installed.',
     );
+  }
+
+  if (scope === 'user') {
+    const ids = state.files.flatMap((f) => f.entry.components);
+    const level = levelOf(ids);
+    if (level === null && ids.includes(LEGACY_PERMISSIONS)) {
+      add(
+        'permission-level',
+        'warn',
+        'permissions come from an older clonk and have no level',
+        'read the installed components in .clonk/manifest.json',
+        'Run `clonk user permissions relaxed` or `clonk user permissions strict`.',
+      );
+    }
+    if (level !== null) {
+      add(
+        'permission-level',
+        'ok',
+        `permission level: ${level}`,
+        'read the installed components in .clonk/manifest.json',
+      );
+    }
   }
 
   if (scope === 'project' && state.config !== null) {
