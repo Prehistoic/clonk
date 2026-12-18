@@ -6,6 +6,7 @@
 
 - [ ] Tests added or updated for every behaviour change
 - [ ] Lint, type check and tests pass locally
+- [ ] `code-simplifier` agent run on the branch and the findings worth keeping applied
 - [ ] Security scans pass (static analysis, dependency audit, secrets)
 - [ ] CHANGELOG.md updated for user-visible changes
 - [ ] No secrets, tokens or personal data in the diff
