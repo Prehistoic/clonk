@@ -27,6 +27,20 @@ node dist/cli.js --version   # after `npm run build`
 | `npm run stacks:check` | Build, then fail if the generated stack components are out of date            |
 | `npm run test:e2e`     | Build, then drive the built CLI in a pseudo-terminal (needs `python3`)        |
 | `npm run format`       | Format everything with prettier (`format:check` only reports)                 |
+| `npm run try`          | Build the release tarball and open a shell with that `clonk` (see below)      |
+
+### Trying a build without releasing it
+
+```sh
+npm run try                # a shell in a fresh temporary git repository
+npm run try -- ~/some/app  # the same, inside an existing project
+```
+
+It builds the same tarball the release publishes, unpacks it under `~/.cache/clonk-try`, and starts
+a shell where `clonk` is that build. Your installed clonk is not touched, and `CLAUDE_CONFIG_DIR`
+points at a throwaway directory, so `clonk user ...` does not change your real `~/.claude`. Type
+`exit` to leave. `init` can still install tools into the project and download `betterleaks` into
+`~/.local/bin`, so answer no to the install question, or use a scratch project, when that matters.
 
 CI runs `check`, the end-to-end tests, `shellcheck` on the shell scripts, the dependency audit and
 a secrets scan.
