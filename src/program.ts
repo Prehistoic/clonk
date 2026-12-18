@@ -19,7 +19,8 @@ export function buildProgram(): Command {
   const program = new Command()
     .name('clonk')
     .description('Scaffold and manage a complete Claude Code workflow for your projects')
-    .version(getVersion(), '-v, --version', 'print the clonk version');
+    .version(getVersion(), '-v, --version', 'print the clonk version')
+    .helpCommand(false);
 
   program
     .command('update')

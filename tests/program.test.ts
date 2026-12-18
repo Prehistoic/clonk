@@ -7,6 +7,10 @@ describe('program', () => {
     expect(buildProgram().name()).toBe('clonk');
   });
 
+  it('has no help command, only --help', () => {
+    expect(buildProgram().commands.map((c) => c.name())).not.toContain('help');
+  });
+
   it('no longer has the removed commands', () => {
     const top = buildProgram().commands.map((c) => c.name());
     for (const name of ['profile', 'diff']) expect(top).not.toContain(name);
