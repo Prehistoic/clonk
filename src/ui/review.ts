@@ -36,7 +36,16 @@ const COLOR_STYLE: Style = {
   overwrite: pc.red,
 };
 
+/** A file outside the install plan that init will also write, shown among the others. */
+export interface ExtraChange {
+  path: string;
+  kind: 'create' | 'merge';
+  detail: string;
+}
+
 export interface ReviewOptions {
+  /** Files init writes itself, such as a dependency file; listed after the planned ones. */
+  extra?: readonly ExtraChange[];
   overwrite?: ReadonlySet<string>;
   /** Terminal width; long lines drop their detail rather than wrap. Defaults to 80. */
   width?: number;
@@ -84,16 +93,21 @@ export function renderReview(
   const width = options.width ?? 80;
   const style = options.color === true ? COLOR_STYLE : PLAIN_STYLE;
   const labelWidth = Math.max(...KINDS.map((k) => k.length));
+  const rows = [
+    ...changes.map((change) => {
+      const kind = label(change, overwrite);
+      return { kind, path: change.path, text: detail(change, kind) };
+    }),
+    ...(options.extra ?? []).map((e) => ({ kind: e.kind, path: e.path, text: e.detail })),
+  ];
   const pathWidth = Math.min(
-    Math.max(0, ...changes.map((c) => c.path.length)),
+    Math.max(0, ...rows.map((r) => r.path.length)),
     Math.max(20, width - labelWidth - 6),
   );
 
-  return changes
-    .map((change) => {
-      const kind = label(change, overwrite);
-      const head = `${style[kind](kind.padEnd(labelWidth))}  ${change.path.padEnd(pathWidth)}`;
-      const text = detail(change, kind);
+  return rows
+    .map(({ kind, path, text }) => {
+      const head = `${style[kind](kind.padEnd(labelWidth))}  ${path.padEnd(pathWidth)}`;
       const visible = labelWidth + 2 + pathWidth;
       // Drop the detail when it would not fit, instead of wrapping and breaking the columns.
       return visible + 2 + text.length <= width ? `${head}  ${style.detail(text)}` : head.trimEnd();
@@ -105,12 +119,11 @@ export function renderReview(
 export function summariseChanges(
   changes: readonly PlannedChange[],
   overwrite: ReadonlySet<string>,
+  extra: readonly ExtraChange[] = [],
 ): string {
   const counts = new Map<string, number>();
-  for (const change of changes) {
-    const kind = label(change, overwrite);
-    counts.set(kind, (counts.get(kind) ?? 0) + 1);
-  }
+  const kinds = [...changes.map((change) => label(change, overwrite)), ...extra.map((e) => e.kind)];
+  for (const kind of kinds) counts.set(kind, (counts.get(kind) ?? 0) + 1);
   const words: Record<string, string> = {
     create: 'to create',
     merge: 'to merge',

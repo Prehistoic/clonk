@@ -595,7 +595,7 @@ describe('failure', () => {
       expect(prompter.asked.some((q) => q.includes('Install the missing tools'))).toBe(false);
     });
 
-    it('lists the tools in the file before the confirmation and writes it with the files', async () => {
+    it('shows the dependency file in the review and writes it with the files', async () => {
       gitRepo('git@github.com:acme/app.git');
       writeFileSync(join(root, 'requirements.txt'), 'flask\n');
       const { ran, exec } = recorder();
@@ -603,14 +603,15 @@ describe('failure', () => {
       await run(prompter, exec);
       expect(read('requirements-dev.txt')).toContain('mypy>=1.10.0');
       expect(ran).toEqual([]);
+      const review = prompter.events.find((e) => e.kind === 'note' && e.text.includes('to create'));
+      // eslint-disable-next-line no-control-regex
+      expect(review?.text.replace(/\u001b\[[0-9;]*m/g, '')).toMatch(
+        /create\s+requirements-dev\.txt/,
+      );
+      // No separate log lines about the manifest.
       expect(
-        prompter.events.some(
-          (e) =>
-            e.kind === 'info' &&
-            e.text.includes('also lists the stack') &&
-            e.text.includes('requirements-dev.txt'),
-        ),
-      ).toBe(true);
+        prompter.events.some((e) => e.kind === 'info' && e.text.includes('requirements-dev')),
+      ).toBe(false);
     });
 
     it('offers to record an installed tool that the project does not list yet', async () => {

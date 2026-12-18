@@ -1,4 +1,5 @@
-import { basename } from 'node:path';
+import { existsSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import {
   type Catalog,
   type Component,
@@ -27,7 +28,7 @@ import {
   type Exec,
   isKnownStack,
 } from '../core/toolchain.js';
-import { renderReview, summariseChanges } from '../ui/review.js';
+import { type ExtraChange, renderReview, summariseChanges } from '../ui/review.js';
 
 export const EXIT_CANCELLED = 130;
 
@@ -288,18 +289,28 @@ export async function runInit(options: InitOptions): Promise<number> {
     if (answer === 'overwrite') overwrite.add(change.path);
   }
 
+  const extra: ExtraChange[] = [];
+  if (stack !== null && isKnownStack(stack)) {
+    for (const file of (await fileDeclarations(await loadToolchain(stack), projectRoot)).keys()) {
+      const exists = existsSync(join(projectRoot, file));
+      extra.push({
+        path: file,
+        kind: exists ? 'merge' : 'create',
+        detail: exists
+          ? 'the stack’s tools are added, your entries are kept'
+          : 'the stack’s tools, for everyone on the project',
+      });
+    }
+  }
   prompter.note(
     renderReview(plan.changes, {
+      extra,
       overwrite,
       ...(options.width === undefined ? {} : { width: options.width }),
       color: true,
     }),
-    summariseChanges(plan.changes, overwrite),
+    summariseChanges(plan.changes, overwrite, extra),
   );
-  if (stack !== null && isKnownStack(stack)) {
-    const files = [...(await fileDeclarations(await loadToolchain(stack), projectRoot)).keys()];
-    if (files.length > 0) prompter.info(`It also lists the stack's tools in ${files.join(', ')}.`);
-  }
   const proceed = await prompter.confirm({ message: 'Write these changes?', initial: true });
   if (proceed === CANCEL || !proceed) return cancel();
 
@@ -348,7 +359,6 @@ async function declareTools(prompter: Prompter, root: string, stack: string): Pr
   try {
     for (const [file, lines] of await fileDeclarations(await loadToolchain(stack), root)) {
       await declareLines(root, file, lines);
-      prompter.info(`Listed the stack's tools in ${file}`);
     }
   } catch (error) {
     prompter.warn(`Could not list the tools in a dependency file: ${String(error)}`);
