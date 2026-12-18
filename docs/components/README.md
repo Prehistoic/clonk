@@ -56,6 +56,7 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 | Component | Summary | minimal | default | custom |
 |---|---|---|---|---|
 | [hook/commit-gate](hook/commit-gate.md) | Scans for secrets before Claude commits | - | - | yes |
+| [hook/guard-bash](hook/guard-bash.md) | Blocks destructive shell commands and commits or pushes to protected branches | - | yes | yes |
 | [hook/guard-sensitive](hook/guard-sensitive.md) | Blocks Claude from reading, editing or shell-accessing secret files | - | yes | yes |
 | [hook/observe](hook/observe.md) | Logs which tools Claude uses, locally, for `clonk report` | - | - | yes |
 | [hook/prompt-secret-scan](hook/prompt-secret-scan.md) | Blocks a prompt that contains an API key, token or private key | - | yes | yes |
