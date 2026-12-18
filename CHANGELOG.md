@@ -77,6 +77,8 @@ This release removes several commands and the profile concept. That is a breakin
   has a Notes column.
 - The status line is a single row: repository and branch, model, a labelled context bar (whole cells, no gaps), cost, lines
   changed, and 5-hour and weekly usage. It needs `jq`.
+- `clonk --help` groups the commands (your project, backups and repair, this machine) with the
+  most used first.
 - The component catalog page and the README are restyled, and the README has a presets table.
 - `/start` no longer runs its own git status, because `session-context` provides it, and
   `rule/repo-hygiene` points at the new security and testing rules.

@@ -1,6 +1,7 @@
 # Commands
 
-Run `clonk --help` for the list and `clonk <command> --help` for the options of one command.
+Run `clonk --help` for the list and `clonk <command> --help` for the options of one command. The help
+groups them as your project, backups and repair, and this machine.
 
 ## Project
 
@@ -10,13 +11,13 @@ Run these from the root of your project.
 | -------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `clonk init`                           | Set up Claude Code in this project: preset, git flow, components, host files and the toolchain  |
 | `clonk doctor [--json] [--stack name]` | Project summary, file health, checks, toolchain and a next step; exit code 1 on problems        |
+| `clonk info [component]`               | List every component, or show what one does, when to use it, its trade-offs and what it changes |
 | `clonk upgrade [--dry-run]`            | Three-way update of installed files; asks about conflicts, `--dry-run` only previews            |
-| `clonk repair [--dry-run]`             | Rebuild lost install records, or restore tracked files deleted from disk                        |
+| `clonk report`                         | Summary of the local tool-use log                                                               |
 | `clonk backup`                         | Snapshot everything clonk tracks into `.clonk/backups/`                                         |
 | `clonk restore [id] [--list]`          | Go back to a backup; the current state is backed up first; `--list` shows the backups           |
+| `clonk repair [--dry-run]`             | Rebuild lost install records, or restore tracked files deleted from disk                        |
 | `clonk delete`                         | Remove what clonk installed; your edits and the backups stay                                    |
-| `clonk report`                         | Summary of the local tool-use log                                                               |
-| `clonk info [component]`               | List every component, or show what one does, when to use it, its trade-offs and what it changes |
 
 `init` asks, in order: the preset (`minimal`, `default` or `custom`), the git flow (feature to
 main, the default, or feature to release to main), for `custom` which groups of components to
