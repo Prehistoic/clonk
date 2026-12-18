@@ -44,10 +44,13 @@ This release removes several commands and the profile concept. That is a breakin
 - `clonk doctor` now covers what `clonk status` and `clonk tools` did: a project summary, file
   health with the command that fixes each problem, the checks, the stack's toolchain (a missing
   or outdated required tool is a problem and exits with 1, an optional one only warns; install
-  commands are shown in a box) and a next step. It takes `--stack` and a richer
+  commands are shown in one box per tool) and a next step. It takes `--stack` and a richer
   `--json` report (`ok`, `version`, `project`, `files`, `checks`, `toolchain`, `next`).
 - `clonk repair` also restores tracked files that were deleted, after a backup. It never overwrites a
   file you changed.
+- `clonk init` ends by offering to install the stack's missing tools that have an install command
+  (default yes). A failed install never undoes the setup, and system tools such as `betterleaks` are
+  still left to you.
 - `clonk init`: a detected stack and host are used silently; with no stack detected it asks, with
   Skip as the last option (Skip drops the toolchain). The host question offers GitHub (the default),
   GitLab and Skip.
@@ -55,7 +58,7 @@ This release removes several commands and the profile concept. That is a breakin
   a terminal or when `NO_COLOR` is set. A component's presets read "Included in: …".
 - Each component page in the catalog lists its presets in a table, and the catalog index no longer
   has a Notes column.
-- The status line is a single row: repository and branch, model with a context bar, cost, lines
+- The status line is a single row: repository and branch, model, a labelled context bar (whole cells, no gaps), cost, lines
   changed, and 5-hour and weekly usage. It needs `jq`.
 - The component catalog page and the README are restyled, and the README has a presets table.
 - `/start` no longer runs its own git status, because `session-context` provides it, and
