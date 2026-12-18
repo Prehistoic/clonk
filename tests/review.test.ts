@@ -49,6 +49,19 @@ describe('renderReview', () => {
     );
   });
 
+  it('lists extra files with the others and counts them', () => {
+    const extra = [
+      { path: 'requirements-dev.txt', kind: 'create' as const, detail: 'the stack’s tools' },
+    ];
+    expect(renderReview(changes.slice(0, 1), { width: 100, extra })).toBe(
+      [
+        'create     .claude/commands/review.md  command/review',
+        'create     requirements-dev.txt        the stack’s tools',
+      ].join('\n'),
+    );
+    expect(summariseChanges(changes.slice(0, 1), new Set(), extra)).toBe('2 to create');
+  });
+
   it('shows overwrites distinctly', () => {
     const out = renderReview(changes, { width: 100, overwrite: new Set(['docs/custom.md']) });
     expect(out).toContain('overwrite  docs/custom.md');
