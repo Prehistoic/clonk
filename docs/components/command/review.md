@@ -2,6 +2,8 @@
 
 > Review the current changes for correctness, security and clarity
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds the `/review` slash command. Claude reads the diff of your current branch against its base
@@ -26,9 +28,11 @@ plus file reading and searching, and cannot edit files or run your code.
 
 ## Included in presets
 
-- minimal: included
-- default: included
-- full: included
+| Preset | Included |
+|---|:---:|
+| minimal | ✓ |
+| default | ✓ |
+| custom | ✓ |
 
 ## What it changes in your project
 

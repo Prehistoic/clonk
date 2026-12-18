@@ -2,6 +2,8 @@
 
 > Save a lesson learned in this project
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Writes a short lesson (what happened, what to do next time) into the git-ignored
@@ -22,9 +24,11 @@ Nothing beyond Claude Code itself.
 
 ## Included in presets
 
-- minimal: not included
-- default: included
-- full: included
+| Preset | Included |
+|---|:---:|
+| minimal | – |
+| default | ✓ |
+| custom | ✓ |
 
 ## What it changes in your project
 

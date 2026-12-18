@@ -2,6 +2,8 @@
 
 > Blocks Claude from reading, editing or shell-accessing secret files
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds a PreToolUse hook, `.claude/hooks/guard-sensitive.sh`, that runs before Bash, Read, Edit,
@@ -15,8 +17,7 @@ which deny rules cannot express.
 
 ## When to use it
 
-In every project that has secrets on disk, which is nearly all of them. It applies in every
-profile.
+In every project that has secrets on disk, which is nearly all of them.
 
 ## Trade-offs
 
@@ -33,9 +34,11 @@ mentions a secret file name, such as `grep -r .env docs/`, is blocked too.
 
 ## Included in presets
 
-- minimal: not included
-- default: included
-- full: included
+| Preset | Included |
+|---|:---:|
+| minimal | – |
+| default | ✓ |
+| custom | ✓ |
 
 ## What it changes in your project
 

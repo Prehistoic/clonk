@@ -2,6 +2,8 @@
 
 > How to set up or restructure a repository: layout, docs, tests, CI and security
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 The full procedure for creating repository content: layout per stack, README, LICENSE, CHANGELOG,
@@ -24,9 +26,11 @@ Nothing beyond Claude Code itself.
 
 ## Included in presets
 
-- minimal: not included
-- default: not included
-- full: included
+| Preset | Included |
+|---|:---:|
+| minimal | – |
+| default | – |
+| custom | ✓ |
 
 ## What it changes in your project
 

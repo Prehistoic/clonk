@@ -59,6 +59,14 @@ export class FakePrompter implements Prompter {
     return this.next('select', options.message, options) as T | Cancel;
   }
 
+  async multiselect<T extends string>(options: {
+    message: string;
+    choices: Choice<T>[];
+    initial: T[];
+  }): Promise<T[] | Cancel> {
+    return this.next('multiselect', options.message, options) as T[] | Cancel;
+  }
+
   async groupMultiselect<T extends string>(options: {
     message: string;
     groups: Record<string, Choice<T>[]>;

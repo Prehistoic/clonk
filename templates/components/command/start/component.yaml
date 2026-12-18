@@ -9,4 +9,4 @@ tradeoffs: |
   it never edits.
 presets:
   - default
-  - full
+  - custom

@@ -2,6 +2,8 @@
 
 > Keep personal files, clonk state and secrets out of version control
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds a clonk-managed section to `.gitignore`, creating the file if needed. It ignores Claude Code's
@@ -27,9 +29,11 @@ Nothing beyond Claude Code itself.
 
 ## Included in presets
 
-- minimal: included
-- default: included
-- full: included
+| Preset | Included |
+|---|:---:|
+| minimal | ✓ |
+| default | ✓ |
+| custom | ✓ |
 
 ## What it changes in your project
 

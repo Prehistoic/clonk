@@ -2,11 +2,10 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { type Catalog, createCatalog, loadCatalog } from '../src/core/catalog.js';
+import { createFormatter } from '../src/ui/format.js';
+import { type Catalog, loadCatalog } from '../src/core/catalog.js';
 import { applyInstall, planInstall } from '../src/core/install.js';
-import { runDiff } from '../src/commands/diff.js';
 import { runDoctor } from '../src/commands/doctor.js';
-import { runStatus } from '../src/commands/status.js';
 
 let root: string;
 let catalog: Catalog;
@@ -14,6 +13,7 @@ let out: string[];
 let err: string[];
 const io = () => ({ out: (t: string) => out.push(t), err: (t: string) => err.push(t) });
 const text = () => out.join('\n');
+const plain = createFormatter({ color: false, width: 80, unicode: false });
 
 async function install(): Promise<void> {
   const components = catalog.components.filter((c) => c.presets.includes('default'));
@@ -24,7 +24,7 @@ async function install(): Promise<void> {
       preset: 'default',
       scm: 'github',
       stack: null,
-      profile: 'standard',
+      gitFlow: 'main',
     },
   });
 }
@@ -43,72 +43,149 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 describe('commands in a project without clonk', () => {
   it('all say to run init and fail', async () => {
-    expect(await runDiff(root, undefined, { catalog, io: io() })).toBe(1);
-    expect(await runStatus(root, { clonkVersion: '0.4.0', catalog, io: io() })).toBe(1);
-    expect(err.join('\n')).toContain('clonk init');
     expect(await runDoctor(root, { catalog, io: io() })).toBe(1);
     expect(text()).toContain('clonk init');
   });
 });
 
-describe('runDiff', () => {
-  it('reports a fresh install as unchanged', async () => {
+describe('runDoctor summary', () => {
+  const run = (json = false) =>
+    runDoctor(root, {
+      catalog,
+      io: io(),
+      formatter: plain,
+      clonkVersion: '0.5.0',
+      ...(json ? { json } : {}),
+    });
+
+  it('summarises a clean project and says there is nothing to do', async () => {
     await install();
-    expect(await runDiff(root, undefined, { catalog, io: io() })).toBe(0);
-    expect(text()).toContain('Everything matches');
+    mkdirSync(join(root, '.git'));
+    expect(await run()).toBe(0);
+    expect(text()).toContain('0.5.0 (set up with 0.4.0)');
+    expect(text()).toMatch(/preset\s+default/);
+    expect(text()).not.toContain('profile');
+    expect(text()).toMatch(/Next step\n\s+Nothing to do/);
   });
 
-  it('shows your edits as a diff against what was installed', async () => {
+  it('counts modified files without calling them a problem', async () => {
     await install();
-    const review = '.claude/commands/review.md';
-    write(review, `${readFileSync(join(root, review), 'utf8')}\nMy extra step\n`);
-    await runDiff(root, undefined, { catalog, io: io() });
-    expect(text()).toContain(`${review}: modified`);
-    expect(text()).toContain('+My extra step');
+    write('.claude/commands/review.md', 'mine\n');
+    expect(await run()).toBe(0);
+    expect(text()).toContain('1 modified');
   });
 
-  it('shows the upcoming template change for an outdated file', async () => {
+  it('points at repair for a missing file and lists it', async () => {
     await install();
-    const updated = createCatalog(
-      catalog.components.map((c) =>
-        c.id !== 'command/review'
-          ? c
-          : { ...c, files: c.files.map((f) => ({ ...f, content: `${f.content}New line\n` })) },
-      ),
+    rmSync(join(root, '.claude/commands/review.md'));
+    expect(await run()).toBe(1);
+    expect(text()).toMatch(
+      /\[fail\]\s+\.claude\/commands\/review\.md\s+missing\s+Run `clonk repair`/,
     );
-    await runDiff(root, undefined, { catalog: updated, io: io() });
-    expect(text()).toContain('outdated');
-    expect(text()).toContain('+New line');
+    expect(text()).toMatch(/Next step\n\s+Run `clonk repair`/);
   });
 
-  it('restricts to one path and rejects unknown ones', async () => {
+  it('has the documented JSON shape', async () => {
     await install();
-    expect(await runDiff(root, 'nope.txt', { catalog, io: io() })).toBe(1);
-    expect(err.join('\n')).toContain('not managed');
-    expect(await runDiff(root, '.claude/commands/review.md', { catalog, io: io() })).toBe(0);
-    expect(text()).toContain('clean');
+    rmSync(join(root, '.claude/commands/review.md'));
+    expect(await run(true)).toBe(1);
+    const report = JSON.parse(text()) as Record<string, unknown>;
+    expect(Object.keys(report).sort()).toEqual(
+      ['checks', 'files', 'next', 'ok', 'project', 'toolchain', 'version'].sort(),
+    );
+    expect(report).toMatchObject({
+      ok: false,
+      version: '0.5.0',
+      project: {
+        setUpWith: '0.4.0',
+        preset: 'default',
+        stack: null,
+        scm: 'github',
+        gitFlow: 'main',
+      },
+      files: { counts: { missing: 1 }, problems: [{ health: 'missing' }] },
+    });
+    const check = (report['checks'] as Record<string, unknown>[])[0];
+    expect(Object.keys(check ?? {}).sort()).toEqual(['detail', 'fix', 'id', 'level', 'title']);
+  });
+
+  it('reports a project without clonk or with a broken manifest', async () => {
+    expect(await run(true)).toBe(1);
+    expect(JSON.parse(text())).toMatchObject({ ok: false, project: null, files: null });
+    expect(text()).toContain('clonk init');
+    await install();
+    write('.clonk/manifest.json', '{oops');
+    out = [];
+    expect(await run(true)).toBe(1);
+    expect(JSON.parse(text())).toMatchObject({ ok: false, project: null });
+    expect(text()).toContain('clonk repair');
   });
 });
 
-describe('runStatus', () => {
-  it('summarises a clean project', async () => {
-    await install();
-    expect(await runStatus(root, { clonkVersion: '0.4.0', catalog, io: io() })).toBe(0);
-    expect(text()).toContain('preset:  default');
-    expect(text()).toContain('profile: standard');
-    expect(text()).toContain('nothing to do');
+describe('doctor git flow', () => {
+  const run = (json = false) =>
+    runDoctor(root, { catalog, io: io(), formatter: plain, ...(json ? { json } : {}) });
+  const installWith = async (gitFlow: 'main' | 'release', ruleId: string) => {
+    const rule = catalog.get(ruleId);
+    if (rule === undefined) throw new Error(ruleId);
+    await applyInstall(root, await planInstall(root, [rule]), {
+      clonkVersion: '0.4.0',
+      config: { schemaVersion: 1, preset: 'default', scm: 'github', stack: null, gitFlow },
+    });
+  };
+
+  it.each([
+    ['main', 'rule/basic-gitflow', 'feature to main'],
+    ['release', 'rule/gitflow', 'feature to release to main'],
+  ] as const)('shows the %s flow and accepts its own rule', async (flow, rule, name) => {
+    await installWith(flow, rule);
+    expect(await run()).toBe(0);
+    expect(text()).toMatch(new RegExp(`git flow\\s+${name}\\n`));
+    expect(text()).not.toContain('is installed');
+    out = [];
+    await run(true);
+    expect(JSON.parse(text())).toMatchObject({ project: { gitFlow: flow } });
   });
 
-  it('points at diff when files were modified and at doctor when missing', async () => {
-    await install();
-    write('.claude/commands/review.md', 'mine\n');
-    await runStatus(root, { clonkVersion: '0.4.0', catalog, io: io() });
-    expect(text()).toContain('1 modified');
-    expect(text()).toContain('clonk diff');
+  it.each([
+    ['main', 'rule/gitflow'],
+    ['release', 'rule/basic-gitflow'],
+  ] as const)('warns when the %s flow has the other rule installed', async (flow, rule) => {
+    await installWith(flow, rule);
+    expect(await run()).toBe(0);
+    expect(text()).toContain(`${rule}`);
+    expect(text()).toContain('is installed');
     out = [];
-    rmSync(join(root, '.claude/commands/review.md'));
-    await runStatus(root, { clonkVersion: '0.4.0', catalog, io: io() });
-    expect(text()).toContain('clonk doctor');
+    await run(true);
+    const checks = (JSON.parse(text()) as { checks: { id: string; level: string }[] }).checks;
+    expect(checks.find((c) => c.id === 'git-flow')?.level).toBe('warn');
+  });
+
+  it('does not complain when no flow rule is installed', async () => {
+    await install();
+    expect(await run()).toBe(0);
+    expect(text()).not.toContain('git flow is');
+  });
+});
+
+describe('doctor output', () => {
+  it('uses no colour and ASCII marks with the plain formatter used outside a terminal', async () => {
+    await install();
+    await runDoctor(root, { catalog, io: io(), formatter: plain });
+    // eslint-disable-next-line no-control-regex
+    expect(text()).not.toMatch(/\u001b\[/);
+    expect(text()).toContain('[ok]');
+    expect(text()).not.toContain('✓');
+  });
+
+  it('draws sections with Unicode marks on a terminal', async () => {
+    await install();
+    const pretty = createFormatter({ color: false, width: 80, unicode: true });
+    await runDoctor(root, { catalog, io: io(), formatter: pretty });
+    for (const heading of ['Project', 'Files', 'Checks', 'Next step']) {
+      expect(text()).toContain(heading);
+    }
+    expect(text()).toContain('✓');
   });
 });
 
@@ -117,6 +194,34 @@ describe('runDoctor', () => {
     await install();
     expect(await runDoctor(root, { catalog, io: io() })).toBe(0);
     expect(text()).toContain('not a git repository');
+  });
+
+  it('does not warn about the gitignore on a fresh install', async () => {
+    await install();
+    await runDoctor(root, { catalog, io: io() });
+    expect(text()).toContain('secret files are git-ignored');
+    expect(text()).not.toContain('.gitignore does not list');
+  });
+
+  it('warns when a sensitive pattern is missing from the gitignore', async () => {
+    await install();
+    write('.gitignore', '.env\n*.pem\n');
+    await runDoctor(root, { catalog, io: io() });
+    expect(text()).toContain('.gitignore does not list: *.key');
+  });
+
+  it('ignores comments and negations when checking the gitignore', async () => {
+    await install();
+    write('.gitignore', '.env\n*.pem\n# *.key\n!*.key\n\n');
+    await runDoctor(root, { catalog, io: io() });
+    expect(text()).toContain('.gitignore does not list: *.key');
+  });
+
+  it('accepts equivalent spellings of the sensitive patterns', async () => {
+    await install();
+    write('.gitignore', '  /.env  \n**/*.pem\n/*.key/\n');
+    await runDoctor(root, { catalog, io: io() });
+    expect(text()).toContain('secret files are git-ignored');
   });
 
   it('does not treat your edits as a problem', async () => {

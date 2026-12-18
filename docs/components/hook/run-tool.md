@@ -2,6 +2,8 @@
 
 > One wrapper that runs the stack's lint, format, test and security tools safely
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds `.claude/hooks/run-tool.sh <role>`, which runs the tools your stack declares for a role
@@ -10,7 +12,7 @@ Adds `.claude/hooks/run-tool.sh <role>`, which runs the tools your stack declare
 (exit 0), the tool ran and found problems (its own exit code, unchanged), and the tool is
 missing. A missing lint, format, type-check or test tool prints one warning and is skipped, so a
 missing tool never blocks work. A missing security tool (`sast`, `deps-audit`, `secrets`) prints
-a loud warning, and in the `strict` profile exits with code 69 so nothing passes unscanned.
+a loud warning, but does not block.
 
 ## When to use it
 
@@ -19,9 +21,8 @@ of calling tools directly, so they all behave the same when a tool is not instal
 
 ## Trade-offs
 
-It is a bash script that needs only `sed` and `bash`, with no Node or jq. It reads the stack and
-profile from `.clonk/config.json`; set `CLONK_STACK` or `CLONK_PROFILE` to override them for one
-run. It adds `Bash(.claude/hooks/run-tool.sh *)` to the allowed commands, so Claude can run the
+It is a bash script that needs only `sed` and `bash`, with no Node or jq. It reads the stack
+from `.clonk/config.json`; set `CLONK_STACK` to override it for one run. It adds `Bash(.claude/hooks/run-tool.sh *)` to the allowed commands, so Claude can run the
 project's own checks without prompting.
 
 ## Requires
@@ -30,9 +31,11 @@ project's own checks without prompting.
 
 ## Included in presets
 
-- minimal: not included
-- default: not included
-- full: not included
+| Preset | Included |
+|---|:---:|
+| minimal | – |
+| default | – |
+| custom | – |
 
 ## What it changes in your project
 

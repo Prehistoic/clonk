@@ -8,4 +8,4 @@ tradeoffs: |
   A changelog only helps if it is maintained. Skip it if your host generates release notes from
   commits and you are happy with that.
 presets:
-  - full
+  - custom

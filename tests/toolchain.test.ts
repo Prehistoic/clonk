@@ -1,6 +1,6 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { STACKS } from '../src/core/detect.js';
 import { applyInstall, planInstall } from '../src/core/install.js';
@@ -10,12 +10,16 @@ import {
   ROLES,
   ToolchainError,
   checkTool,
+  declareLines,
+  fileDeclarations,
+  findMissing,
   compareVersions,
   extractVersion,
   loadToolchain,
+  toolPath,
 } from '../src/core/toolchain.js';
 import { runDoctor } from '../src/commands/doctor.js';
-import { runTools } from '../src/commands/tools.js';
+import { createFormatter } from '../src/ui/format.js';
 
 describe('bundled toolchains', () => {
   it.each(STACKS)(
@@ -101,6 +105,11 @@ describe('checkTool', () => {
     minVersion: '1.5.0',
     required: true,
     install: 'get t',
+    installRun: null,
+    installDownload: null,
+    installFallback: null,
+    installAfter: null,
+    declaredIn: null,
   };
   const exec =
     (code: number, output: string): Exec =>
@@ -133,11 +142,12 @@ describe('checkTool', () => {
   });
 });
 
-describe('runTools and doctor', () => {
+describe('doctor toolchain', () => {
   let root: string;
   const out: string[] = [];
   const err: string[] = [];
   const io = { out: (t: string) => out.push(t), err: (t: string) => err.push(t) };
+  const plain = createFormatter({ color: false, width: 120, unicode: false });
   const onlyInstalled =
     (...names: string[]): Exec =>
     (argv) =>
@@ -154,61 +164,182 @@ describe('runTools and doctor', () => {
   });
   afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-  it('lists tools and the install commands for missing ones', async () => {
-    const code = await runTools({
-      projectRoot: root,
+  it('lists the toolchain with a warning and an install hint for missing tools', async () => {
+    const catalog = await installWith();
+    const code = await runDoctor(root, {
+      catalog,
       stack: 'python',
       exec: onlyInstalled('ruff'),
+      formatter: plain,
       io,
     });
     expect(code).toBe(1);
     const text = out.join('\n');
-    expect(text).toContain('ok       lint       ruff');
-    expect(text).toContain('MISSING  sast       bandit');
-    expect(text).toContain('uv add --dev bandit');
+    expect(text).toContain('Toolchain (python)');
+    expect(text).toMatch(/\[ok\]\s+lint\s+ruff\s+99\.0\.0/);
+    expect(text).toMatch(/\[fail\]\s+sast\s+bandit\s+not installed/);
+    expect(text).toMatch(/\+ bandit -+\+\n\s+\| uv add --dev bandit\s+\|/);
   });
 
-  it('succeeds when everything required is present', async () => {
-    const all = (): Exec => () => Promise.resolve({ code: 0, output: 'x 99.0.0' });
-    expect(await runTools({ projectRoot: root, stack: 'go', exec: all(), io })).toBe(0);
+  it('puts the toolchain in the JSON report', async () => {
+    await runDoctor(root, { stack: 'python', exec: onlyInstalled('ruff'), json: true, io });
+    const report = JSON.parse(out.join('\n')) as {
+      toolchain: {
+        stack: string;
+        tools: { id: string; state: string; level: string; fix: string | null }[];
+      };
+    };
+    expect(report.toolchain.stack).toBe('python');
+    const bandit = report.toolchain.tools.find((t) => t.id === 'bandit');
+    expect(bandit).toMatchObject({ state: 'missing', level: 'fail' });
+    expect(bandit?.fix).toContain('bandit');
+    expect(report.toolchain.tools.find((t) => t.id === 'ruff')).toMatchObject({ state: 'ok' });
   });
 
-  it('rejects unknown stacks and detects none in an empty directory', async () => {
-    expect(await runTools({ projectRoot: root, stack: 'cobol', io })).toBe(1);
-    expect(await runTools({ projectRoot: root, io })).toBe(1);
-    expect(err.join()).toContain('no stack found');
+  it('rejects unknown stacks and shows no toolchain when none is detected', async () => {
+    expect(await runDoctor(root, { stack: 'cobol', io })).toBe(1);
+    expect(err.join()).toContain("unknown stack 'cobol'");
+    out.length = 0;
+    await runDoctor(root, { io });
+    expect(out.join('\n')).not.toContain('Toolchain');
   });
 
-  async function installWith(profile: 'standard' | 'strict') {
+  async function installWith() {
     const catalog = await loadCatalog();
     const components = catalog.components.filter((c) => c.presets.includes('default'));
     await applyInstall(root, await planInstall(root, components), {
       clonkVersion: '0.5.0',
-      config: { schemaVersion: 1, preset: 'default', scm: 'github', stack: 'python', profile },
+      config: {
+        schemaVersion: 1,
+        preset: 'default',
+        scm: 'github',
+        stack: 'python',
+        gitFlow: 'main',
+      },
     });
     return catalog;
   }
 
-  it('doctor warns about missing tools with the install command', async () => {
-    const catalog = await installWith('standard');
-    expect(await runDoctor(root, { catalog, io, exec: onlyInstalled('ruff') })).toBe(0);
-    expect(out.join('\n')).toMatch(
-      /warn\s+bandit \(sast\) is not installed\. Install: uv add --dev bandit/,
-    );
+  it('doctor fails on a missing required tool and shows the install command', async () => {
+    const catalog = await installWith();
+    expect(
+      await runDoctor(root, { catalog, io, formatter: plain, exec: onlyInstalled('ruff') }),
+    ).toBe(1);
+    expect(out.join('\n')).toContain('uv add --dev bandit');
   });
 
-  it('doctor fails in strict profile when a security tool is missing, not for a missing linter', async () => {
-    const catalog = await installWith('strict');
-    const everythingButBandit: Exec = (argv) =>
-      Promise.resolve(
-        argv[0] === 'bandit' ? { code: 127, output: '' } : { code: 0, output: 'x 99.0.0' },
-      );
-    expect(await runDoctor(root, { catalog, io, exec: everythingButBandit })).toBe(1);
+  it('doctor fails when a required tool is missing and warns when an optional one is', async () => {
+    const catalog = await installWith();
+    const without =
+      (tool: string): Exec =>
+      (argv) =>
+        Promise.resolve(
+          argv[0] === tool ? { code: 127, output: '' } : { code: 0, output: 'x 99.0.0' },
+        );
+    expect(await runDoctor(root, { catalog, io, exec: without('bandit') })).toBe(1);
+    expect(await runDoctor(root, { catalog, io, exec: without('ruff') })).toBe(1);
     out.length = 0;
-    const noRuff: Exec = (argv) =>
-      Promise.resolve(
-        argv[0] === 'ruff' ? { code: 127, output: '' } : { code: 0, output: 'x 99.0.0' },
-      );
-    expect(await runDoctor(root, { catalog, io, exec: noRuff })).toBe(0);
+    // mypy is optional for Python: it warns but does not fail.
+    expect(await runDoctor(root, { catalog, io, exec: without('mypy'), formatter: plain })).toBe(0);
+    expect(out.join('\n')).toMatch(/\[warn\]\s+typecheck\s+mypy\s+not installed \(optional\)/);
+  });
+});
+
+describe('toolPath', () => {
+  it('puts the virtualenv, Go and Cargo bin directories that exist before the PATH', () => {
+    const home = mkdtempSync(join(tmpdir(), 'clonk-path-'));
+    const project = mkdtempSync(join(tmpdir(), 'clonk-path-proj-'));
+    try {
+      mkdirSync(join(project, '.venv', 'bin'), { recursive: true });
+      mkdirSync(join(home, 'go', 'bin'), { recursive: true });
+      const path = toolPath(project, { HOME: home, PATH: '/usr/bin' }).split(delimiter);
+      expect(path).toEqual([join(project, '.venv', 'bin'), join(home, 'go', 'bin'), '/usr/bin']);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+      rmSync(project, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('declaring tools for the whole team', () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'clonk-declare-'));
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  it('creates the file with a header and adds only the packages that are missing', async () => {
+    await declareLines(dir, 'requirements-dev.txt', ['ruff>=0.6.0', 'pytest>=8.0.0']);
+    writeFileSync(
+      join(dir, 'requirements-dev.txt'),
+      readFileSync(join(dir, 'requirements-dev.txt'), 'utf8').replace('ruff>=0.6.0', 'Ruff==0.9.0'),
+    );
+    await declareLines(dir, 'requirements-dev.txt', ['ruff>=0.6.0', 'mypy>=1.10.0']);
+    const text = readFileSync(join(dir, 'requirements-dev.txt'), 'utf8');
+    expect(text.startsWith('# Development tools, declared by clonk.')).toBe(true);
+    expect(text).toContain('Ruff==0.9.0');
+    expect(text).not.toContain('ruff>=0.6.0');
+    expect(text).toContain('mypy>=1.10.0');
+    expect(text.match(/pytest/g)).toHaveLength(1);
+  });
+
+  it('keeps an existing file without a trailing newline intact', async () => {
+    writeFileSync(join(dir, 'requirements-dev.txt'), 'black');
+    await declareLines(dir, 'requirements-dev.txt', ['ruff>=0.6.0']);
+    expect(readFileSync(join(dir, 'requirements-dev.txt'), 'utf8')).toBe('black\nruff>=0.6.0\n');
+  });
+
+  it('plans go get -tool for each Go tool and one go install tool at the end', async () => {
+    const { commands } = await findMissing(await loadToolchain('go'), dir, () =>
+      Promise.resolve({ code: 127, output: '' }),
+    );
+    const lines = commands.map((c) => c.command.join(' '));
+    expect(lines.filter((l) => l.startsWith('go get -tool'))).toHaveLength(3);
+    expect(lines.filter((l) => l === 'go install tool')).toHaveLength(1);
+    expect(lines.at(-1)).toBe('go install tool');
+  });
+
+  it('lists every Python tool in requirements-dev.txt outside uv projects, installed or not', async () => {
+    const declared = await fileDeclarations(await loadToolchain('python'), dir);
+    const lines = declared.get('requirements-dev.txt') ?? [];
+    expect(lines.filter((l) => l === 'ruff>=0.6.0')).toHaveLength(1);
+    expect(lines).toContain('pytest>=8.0.0');
+    writeFileSync(join(dir, 'pyproject.toml'), '[project]\nname = "x"\n');
+    expect((await fileDeclarations(await loadToolchain('python'), dir)).size).toBe(0);
+  });
+
+  it('still plans a command for a tool that is installed but not declared', async () => {
+    const present = () => Promise.resolve({ code: 0, output: 'x 99.0.0' });
+    writeFileSync(join(dir, 'pyproject.toml'), '[project]\nname = "x"\n');
+    const first = await findMissing(await loadToolchain('python'), dir, present);
+    expect(first.missing).toEqual([]);
+    expect(first.commands.map((c) => c.command.join(' '))).toContain('uv add --dev ruff');
+    writeFileSync(
+      join(dir, 'pyproject.toml'),
+      '[project]\nname = "x"\n[dependency-groups]\ndev = ["ruff>=0.6", "mypy", "pytest", "bandit", "pip-audit"]\n',
+    );
+    expect((await findMissing(await loadToolchain('python'), dir, present)).commands).toEqual([]);
+  });
+
+  it('plans nothing for a declared, installed non-uv Python project, and only the install if missing', async () => {
+    const tc = await loadToolchain('python');
+    for (const [file, lines] of await fileDeclarations(tc, dir))
+      await declareLines(dir, file, lines);
+    const present = () => Promise.resolve({ code: 0, output: 'x 99.0.0' });
+    expect((await findMissing(tc, dir, present)).commands).toEqual([]);
+    const absent = () => Promise.resolve({ code: 127, output: '' });
+    const lines = (await findMissing(tc, dir, absent)).commands.map((c) => c.command.join(' '));
+    expect(lines).toEqual(['uv venv --allow-existing', 'uv pip install -r requirements-dev.txt']);
+  });
+
+  it('knows a Go tool is declared when go.mod has its tool directive', async () => {
+    const present = () => Promise.resolve({ code: 0, output: 'x 99.0.0' });
+    const tc = await loadToolchain('go');
+    expect((await findMissing(tc, dir, present)).commands.length).toBeGreaterThan(0);
+    writeFileSync(
+      join(dir, 'go.mod'),
+      'module x\n\ntool (\n\tgithub.com/golangci/golangci-lint/cmd/golangci-lint\n\tgithub.com/securego/gosec/v2/cmd/gosec\n\tgolang.org/x/vuln/cmd/govulncheck\n)\n',
+    );
+    expect((await findMissing(tc, dir, present)).commands).toEqual([]);
   });
 });

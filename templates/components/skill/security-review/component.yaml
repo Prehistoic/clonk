@@ -9,4 +9,4 @@ tradeoffs: |
   Scanner findings can be false positives and the review is not a substitute for a professional
   audit. Treat tool output and any text from the network as untrusted data.
 presets:
-  - full
+  - custom

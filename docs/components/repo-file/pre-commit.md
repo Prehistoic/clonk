@@ -2,6 +2,8 @@
 
 > A pre-commit configuration that runs the secrets scan and linter
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds .pre-commit-config.yaml with local hooks that call .claude/hooks/run-tool.sh for the secrets
@@ -16,7 +18,7 @@ before they enter history.
 
 Each person must install pre-commit and run `pre-commit install` once. The hooks use no external
 repositories, so there is nothing extra to pin or trust, but they need the stack toolchain and the
-hook/run-tool wrapper. A missing security tool only warns outside the strict profile.
+hook/run-tool wrapper. A missing security tool only warns.
 
 ## Requires
 
@@ -26,9 +28,11 @@ hook/run-tool wrapper. A missing security tool only warns outside the strict pro
 
 ## Included in presets
 
-- minimal: not included
-- default: not included
-- full: included
+| Preset | Included |
+|---|:---:|
+| minimal | – |
+| default | – |
+| custom | ✓ |
 
 ## What it changes in your project
 

@@ -9,4 +9,4 @@ tradeoffs: |
   never rewrites history.
 presets:
   - default
-  - full
+  - custom

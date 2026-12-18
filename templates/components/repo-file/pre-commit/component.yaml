@@ -8,10 +8,10 @@ whenToUse: |
 tradeoffs: |
   Each person must install pre-commit and run `pre-commit install` once. The hooks use no external
   repositories, so there is nothing extra to pin or trust, but they need the stack toolchain and the
-  hook/run-tool wrapper. A missing security tool only warns outside the strict profile.
+  hook/run-tool wrapper. A missing security tool only warns.
 requires:
   - pre-commit
   - hook/run-tool
   - a stack toolchain (stack/<name>)
 presets:
-  - full
+  - custom

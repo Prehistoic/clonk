@@ -2,6 +2,8 @@
 
 > Reviews an implementation plan for gaps and risks before work starts
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 A read-only subagent that critiques a plan: missing steps, unstated assumptions, risky ordering,
@@ -21,9 +23,11 @@ Nothing beyond Claude Code itself.
 
 ## Included in presets
 
-- minimal: not included
-- default: included
-- full: included
+| Preset | Included |
+|---|:---:|
+| minimal | – |
+| default | ✓ |
+| custom | ✓ |
 
 ## What it changes in your project
 

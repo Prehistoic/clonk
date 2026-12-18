@@ -2,6 +2,8 @@
 
 > End a session: check the work, summarise and record lessons
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Checks that the working tree is in a sensible state, summarises what was done and what is left,
@@ -21,9 +23,11 @@ Nothing beyond Claude Code itself.
 
 ## Included in presets
 
-- minimal: not included
-- default: included
-- full: included
+| Preset | Included |
+|---|:---:|
+| minimal | – |
+| default | ✓ |
+| custom | ✓ |
 
 ## What it changes in your project
 

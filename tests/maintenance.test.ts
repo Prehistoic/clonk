@@ -1,4 +1,5 @@
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -38,7 +39,7 @@ beforeEach(async () => {
       preset: 'default',
       scm: 'github',
       stack: null,
-      profile: 'standard',
+      gitFlow: 'main',
     },
   });
 });
@@ -160,6 +161,39 @@ describe('repair', () => {
       if (path.startsWith('.clonk/')) continue;
       expect(read(path)).toBe(content);
     }
+  });
+
+  it('restores a deleted tracked file after a backup', async () => {
+    const original = read(REVIEW);
+    rmSync(join(root, REVIEW));
+    const backups = (await listBackups(root)).backups.length;
+
+    expect(await runRepair({ ...base(), catalog, dryRun: true })).toBe(0);
+    expect(out.join('\n')).toContain(REVIEW);
+    expect(existsSync(join(root, REVIEW))).toBe(false);
+
+    expect(await runRepair({ ...base(), catalog, prompter: new FakePrompter([true]) })).toBe(0);
+    expect(read(REVIEW)).toBe(original);
+    expect((await listBackups(root)).backups.length).toBe(backups + 1);
+  });
+
+  it('never overwrites a modified file while restoring a missing one', async () => {
+    write(REVIEW, `${read(REVIEW)}my addition\n`);
+    const edited = read(REVIEW);
+    const other = '.claude/commands/commit.md';
+    rmSync(join(root, other));
+
+    expect(await runRepair({ ...base(), catalog, prompter: new FakePrompter([true]) })).toBe(0);
+    expect(read(REVIEW)).toBe(edited);
+    expect(existsSync(join(root, other))).toBe(true);
+  });
+
+  it('says nothing to repair once the missing files are back', async () => {
+    rmSync(join(root, REVIEW));
+    await runRepair({ ...base(), catalog, prompter: new FakePrompter([true]) });
+    out.length = 0;
+    expect(await runRepair({ ...base(), catalog })).toBe(0);
+    expect(out.join()).toContain('nothing to repair');
   });
 
   it('refuses to write without a terminal', async () => {

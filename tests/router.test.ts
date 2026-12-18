@@ -50,6 +50,8 @@ describe('workflow content', () => {
       'agent/code-simplifier',
       'agent/build-validator',
       'agent/test-runner',
+      'rule/security',
+      'rule/testing',
     ]) {
       expect(inDefault).toContain(id);
     }
@@ -57,8 +59,12 @@ describe('workflow content', () => {
       'skill/repo-scaffolding',
       'skill/agent-routing',
       'skill/security-review',
+      'skill/release',
+      'skill/docs-writer',
+      'skill/create-issue',
       'rule/repo-hygiene',
       'rule/gitflow',
+      'rule/basic-gitflow',
       'hook/router',
       'command/scaffold',
       'command/fix-issue',

@@ -2,6 +2,8 @@
 
 > Runs the project build and checks, and reports failures precisely
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 A subagent that runs the project's lint, type check and build through the declared toolchain and
@@ -22,9 +24,11 @@ Nothing beyond Claude Code itself.
 
 ## Included in presets
 
-- minimal: not included
-- default: included
-- full: included
+| Preset | Included |
+|---|:---:|
+| minimal | – |
+| default | ✓ |
+| custom | ✓ |
 
 ## What it changes in your project
 

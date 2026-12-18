@@ -9,4 +9,4 @@ tradeoffs: |
   CLAUDE.md or a rule instead.
 presets:
   - default
-  - full
+  - custom

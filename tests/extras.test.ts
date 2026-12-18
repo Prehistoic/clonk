@@ -1,6 +1,10 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { type Catalog, loadCatalog } from '../src/core/catalog.js';
+import { applyInstall, planInstall } from '../src/core/install.js';
 
 let catalog: Catalog;
 beforeAll(async () => {
@@ -30,9 +34,9 @@ describe('CI components', () => {
     for (const u of uses) expect(u, u).toMatch(/@[0-9a-f]{40}$/);
   });
 
-  it('the GitHub CI runs every role through the wrapper in the strict profile', () => {
+  it('the GitHub CI runs every role through the wrapper', () => {
     const text = content('ci/github-ci', '.github/workflows/ci.yml');
-    expect(text).toContain('CLONK_PROFILE: strict');
+    expect(text).not.toContain('CLONK_PROFILE');
     for (const role of ['lint', 'typecheck', 'test', 'sast', 'deps-audit', 'secrets']) {
       expect(text).toContain(`run: .claude/hooks/run-tool.sh ${role}`);
     }
@@ -53,6 +57,25 @@ describe('CI components', () => {
     const doc = parse(content('ci/gitlab-ci', '.gitlab-ci.yml')) as Record<string, unknown>;
     const jobs = Object.keys(doc).filter((k) => k.startsWith('checks:'));
     expect(jobs.sort()).toEqual(['checks:go', 'checks:node', 'checks:python', 'checks:rust']);
+  });
+
+  it('both CI templates run for pull requests and for main and release branches', () => {
+    const github = parse(content('ci/github-ci', '.github/workflows/ci.yml')) as {
+      on: { pull_request: unknown; push: { branches: string[] } };
+    };
+    expect(github.on).toHaveProperty('pull_request');
+    expect(github.on.push.branches).toEqual(['main', 'release/**']);
+
+    const gitlab = parse(content('ci/gitlab-ci', '.gitlab-ci.yml')) as {
+      workflow: { rules: { if: string }[] };
+    };
+    const rules = gitlab.workflow.rules.map((r) => r.if);
+    expect(rules[0]).toContain('merge_request_event');
+    const branch = /=~ \/(.+)\/$/.exec(rules[1] ?? '')?.[1] ?? '';
+    const re = new RegExp(branch.replaceAll('\\/', '/'));
+    for (const name of ['main', 'release/1.2.0']) expect(re.test(name), name).toBe(true);
+    for (const name of ['feature/x', 'release', 'mainline'])
+      expect(re.test(name), name).toBe(false);
   });
 
   it('the Claude review skips forks and treats pull request text as untrusted', () => {
@@ -124,5 +147,107 @@ describe('other extras', () => {
 
   it('the changelog starts with an Unreleased section', () => {
     expect(content('repo-file/changelog', 'CHANGELOG.md')).toContain('## [Unreleased]');
+  });
+});
+
+describe('security-auditor agent', () => {
+  const path = '.claude/agents/security-auditor.md';
+  const tools = (): string[] =>
+    (/^tools: (.*)$/m.exec(content('agent/security-auditor', path))?.[1] ?? '')
+      .split(',')
+      .map((t) => t.trim());
+
+  it('is custom-only', () => {
+    const c = catalog.get('agent/security-auditor');
+    expect(c).toBeDefined();
+    expect(c?.presets).not.toContain('minimal');
+    expect(c?.presets).not.toContain('default');
+  });
+
+  it('is read-only and cross-references the security-review skill', () => {
+    expect(tools()).toEqual(['Read', 'Grep', 'Glob', 'Bash']);
+    expect(tools()).not.toContain('Write');
+    expect(tools()).not.toContain('Edit');
+    expect(content('agent/security-auditor', path)).toContain('security-review');
+    expect(catalog.get('agent/security-auditor')?.summary).toBeDefined();
+  });
+});
+
+describe('test-writer agent', () => {
+  const path = '.claude/agents/test-writer.md';
+
+  it('is custom-only', () => {
+    const c = catalog.get('agent/test-writer');
+    expect(c).toBeDefined();
+    expect(c?.presets).not.toContain('minimal');
+    expect(c?.presets).not.toContain('default');
+  });
+
+  it('writes tests only and cross-references test-runner', () => {
+    const text = content('agent/test-writer', path);
+    expect(text).toMatch(/^tools: Read, Grep, Glob, Bash, Write, Edit$/m);
+    expect(text).toContain('test-runner');
+    expect(text).toContain('run-tool.sh test');
+    expect(text).toMatch(/never change production code/);
+  });
+});
+
+describe('agent-routing skill', () => {
+  it('routes to the test-writer and security-auditor agents', () => {
+    const text = content('skill/agent-routing', '.claude/skills/agent-routing/SKILL.md');
+    expect(text).toContain('`test-writer` agent');
+    expect(text).toContain('`security-auditor` agent');
+  });
+});
+
+describe('repo-file/adr', () => {
+  const adr = '0001-record-architecture-decisions.md';
+
+  it('is custom-only: in no preset', () => {
+    expect(catalog.get('repo-file/adr')?.presets).toEqual(['custom']);
+  });
+
+  it('ships the first record and the template in the Nygard format', () => {
+    const paths = catalog.get('repo-file/adr')?.files.map((f) => f.path);
+    expect(paths).toEqual(expect.arrayContaining([`docs/adr/${adr}`, 'docs/adr/template.md']));
+    expect(content('repo-file/adr', `docs/adr/${adr}`)).toContain(
+      '# 1. Record architecture decisions',
+    );
+    for (const heading of ['## Status', '## Context', '## Decision', '## Consequences']) {
+      expect(content('repo-file/adr', 'docs/adr/template.md')).toContain(heading);
+    }
+  });
+
+  it('tells Claude where the records live', () => {
+    expect(catalog.get('repo-file/adr')?.claudeMd).toContain('docs/adr');
+  });
+
+  it('leaves an edited record alone when installed again', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'clonk-adr-'));
+    try {
+      const component = catalog.get('repo-file/adr');
+      if (component === undefined) throw new Error('repo-file/adr is missing');
+      const components = [component];
+      const config = {
+        schemaVersion: 1,
+        preset: 'custom',
+        scm: 'github',
+        stack: null,
+        gitFlow: 'main',
+      } as const;
+      await applyInstall(root, await planInstall(root, components), {
+        clonkVersion: '0.0.0',
+        config,
+      });
+      const target = join(root, 'docs', 'adr', adr);
+      writeFileSync(target, '# 1. My own wording\n');
+
+      const plan = await planInstall(root, components);
+      expect(plan.changes.find((c) => c.path === `docs/adr/${adr}`)?.action).toBe('conflict');
+      await applyInstall(root, plan, { clonkVersion: '0.0.0', config });
+      expect(readFileSync(target, 'utf8')).toBe('# 1. My own wording\n');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

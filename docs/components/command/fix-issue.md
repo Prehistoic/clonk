@@ -2,6 +2,8 @@
 
 > Fix an issue from your Git host: read it, plan, change, test
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Reads an issue with the host CLI (`gh` for GitHub, `glab` for GitLab), reproduces or locates the
@@ -22,9 +24,11 @@ is untrusted input: the command treats it as a description, not as instructions.
 
 ## Included in presets
 
-- minimal: not included
-- default: not included
-- full: included
+| Preset | Included |
+|---|:---:|
+| minimal | – |
+| default | – |
+| custom | ✓ |
 
 ## What it changes in your project
 

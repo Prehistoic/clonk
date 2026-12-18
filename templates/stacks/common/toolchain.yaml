@@ -15,3 +15,12 @@ tools:
       Download betterleaks_2.0.3_linux_x64.tar.gz from
       https://github.com/betterleaks/betterleaks/releases/tag/v2.0.3, verify it against the
       release's checksums, and put the binary on your PATH
+    installDownload:
+      binary: betterleaks
+      assets:
+        x64:
+          url: https://github.com/betterleaks/betterleaks/releases/download/v2.0.3/betterleaks_2.0.3_linux_x64.tar.gz
+          sha256: 08300905d9c526a19712779ba05084a734ed9fdcc633da72a8ec4a708a6ba2ac
+        arm64:
+          url: https://github.com/betterleaks/betterleaks/releases/download/v2.0.3/betterleaks_2.0.3_linux_arm64.tar.gz
+          sha256: 8790663ed57553f56aa8b750773c745fc900a5bf88055a224317fea37f096927

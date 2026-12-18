@@ -12,4 +12,4 @@ tradeoffs: |
   installed file to match yours.
 presets:
   - default
-  - full
+  - custom

@@ -2,6 +2,8 @@
 
 > Bug and feature issue templates
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds .gitlab/issue_templates/Bug.md and Feature.md, selectable from the description box when
@@ -22,9 +24,11 @@ Nothing beyond Claude Code itself.
 
 ## Included in presets
 
-- minimal: not included
-- default: not included
-- full: not included
+| Preset | Included |
+|---|:---:|
+| minimal | – |
+| default | – |
+| custom | – |
 
 ## What it changes in your project
 

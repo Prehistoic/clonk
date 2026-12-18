@@ -2,6 +2,8 @@
 
 > A pull request template with a checklist for tests, scans and changelog
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds .github/PULL_REQUEST_TEMPLATE.md, which pre-fills every new pull request with sections for
@@ -23,9 +25,11 @@ Nothing beyond Claude Code itself.
 
 ## Included in presets
 
-- minimal: not included
-- default: not included
-- full: not included
+| Preset | Included |
+|---|:---:|
+| minimal | – |
+| default | – |
+| custom | – |
 
 ## What it changes in your project
 

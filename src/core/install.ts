@@ -90,6 +90,13 @@ export async function planInstall(
   const components = [...selected].sort(byId);
   const changes: PlannedChange[] = [];
 
+  for (const component of components) {
+    const clash = components.find((o) => component.exclusiveWith.includes(o.id));
+    if (clash !== undefined) {
+      throw new InstallError(`${component.id} and ${clash.id} cannot be installed together`, false);
+    }
+  }
+
   // Whole files: one owner each.
   for (const component of components) {
     for (const file of component.files) {

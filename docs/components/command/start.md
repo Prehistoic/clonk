@@ -2,6 +2,8 @@
 
 > Begin a session: read the project state and agree on the goal
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Reads CLAUDE.md, recent commits, the working tree and any saved lessons, then summarises where the
@@ -22,9 +24,11 @@ Nothing beyond Claude Code itself.
 
 ## Included in presets
 
-- minimal: not included
-- default: included
-- full: included
+| Preset | Included |
+|---|:---:|
+| minimal | – |
+| default | ✓ |
+| custom | ✓ |
 
 ## What it changes in your project
 

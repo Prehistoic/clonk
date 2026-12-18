@@ -1,6 +1,6 @@
 {
   "name": "@prehistoic/clonk",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Scaffold and manage a complete Claude Code workflow for your projects",
   "type": "module",
   "license": "MIT",
@@ -41,6 +41,7 @@
     "stacks:check": "npm run build && node scripts/generate-stacks.mjs --check",
     "docs": "npm run build && node scripts/generate-docs.mjs",
     "docs:check": "npm run build && node scripts/generate-docs.mjs --check",
+    "try": "scripts/try.sh",
     "test:e2e": "npm run build && vitest run --config vitest.e2e.config.ts"
   },
   "dependencies": {

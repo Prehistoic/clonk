@@ -2,6 +2,8 @@
 
 > Safe permission defaults for every project, in ~/.claude/settings.json
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds user-level permission rules that apply in all your projects: read-only git commands are
@@ -24,9 +26,11 @@ Nothing beyond Claude Code itself.
 
 ## Included in presets
 
-- minimal: not included
-- default: not included
-- full: not included
+| Preset | Included |
+|---|:---:|
+| minimal | – |
+| default | – |
+| custom | – |
 
 ## What it changes in your project
 

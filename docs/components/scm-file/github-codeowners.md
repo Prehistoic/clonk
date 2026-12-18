@@ -2,6 +2,8 @@
 
 > A CODEOWNERS file, ready to fill in
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds .github/CODEOWNERS with commented examples. Code owners are requested for review
@@ -23,9 +25,11 @@ Nothing beyond Claude Code itself.
 
 ## Included in presets
 
-- minimal: not included
-- default: not included
-- full: not included
+| Preset | Included |
+|---|:---:|
+| minimal | – |
+| default | – |
+| custom | – |
 
 ## What it changes in your project
 

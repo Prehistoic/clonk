@@ -1,28 +1,65 @@
 #!/usr/bin/env bash
-# Claude Code status line: model, git branch, context use, session cost and clonk profile.
-# Installed by clonk. Reads the session JSON from stdin; needs only bash, sed and git.
-set -u
+# clonk status line. Reads Claude Code's status JSON on stdin; prints ONE row:
+# repo (branch) | model | ctx bar | cost | +added/-removed | 5h | weekly (usage only for subscribers)
+input=$(cat)
+j() { jq -r "$1 // empty" <<<"$input" 2>/dev/null; }
 
-flat="$(cat | tr '\n\r\t' '   ')"
-pick() { printf '%s' "$flat" | sed -nE "$1" | head -n 1; }
-
-model="$(pick 's/.*"model" *: *\{[^}]*"display_name" *: *"([^"]*)".*/\1/p')"
-dir="$(pick 's/.*"current_dir" *: *"([^"]*)".*/\1/p')"
-used="$(pick 's/.*"context_window" *: *\{[^}]*"used_percentage" *: *([0-9.]+).*/\1/p')"
-cost="$(pick 's/.*"total_cost_usd" *: *([0-9.]+).*/\1/p')"
-
-dir="${dir:-$PWD}"
-branch="$(git -C "$dir" symbolic-ref --short HEAD 2>/dev/null || git -C "$dir" rev-parse --short HEAD 2>/dev/null || true)"
-
-root="${CLAUDE_PROJECT_DIR:-$dir}"
-profile="${CLONK_PROFILE:-}"
-if [ -z "$profile" ] && [ -f "$root/.clonk/config.json" ]; then
-  profile="$(sed -nE 's/.*"profile": *"([^"]*)".*/\1/p' "$root/.clonk/config.json" | head -n 1)"
+dir=$(j '.workspace.current_dir'); [ -z "$dir" ] && dir=$(j '.cwd')
+model=$(j '.model.display_name')
+mid=$(j '.model.id')
+# If the display name carries no version, derive it from the id (claude-opus-4-5 -> Opus 4.5).
+if [ -n "$model" ] && [[ "$model" != *[0-9]* ]] && [[ "$mid" =~ ([0-9]+)[-.]([0-9]+)([^0-9]|$) ]]; then
+  model="$model ${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
 fi
+cost=$(j '.cost.total_cost_usd')
+added=$(j '.cost.total_lines_added'); removed=$(j '.cost.total_lines_removed')
+ctx=$(j '.context_window.used_percentage')
+h5=$(j '.rate_limits.five_hour.used_percentage')
+wk=$(j '.rate_limits.seven_day.used_percentage')
 
-out="${model:-Claude}"
-[ -n "$branch" ] && out="$out · $branch"
-[ -n "$used" ] && out="$out · ctx ${used%%.*}%"
-[ -n "$cost" ] && out="$out · \$$(printf '%.2f' "$cost" 2>/dev/null || echo "$cost")"
-[ -n "$profile" ] && out="$out · $profile"
-printf '%s\n' "$out"
+# Sanitize anything that ends up on the terminal (strip control characters).
+clean() { printf '%s' "$1" | tr -d '\000-\037\177'; }
+
+repo=""; branch=""
+if [ -n "$dir" ] && git -C "$dir" --no-optional-locks rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  repo=$(basename "$(git -C "$dir" --no-optional-locks rev-parse --show-toplevel)")
+  branch=$(git -C "$dir" --no-optional-locks symbolic-ref --short -q HEAD || git -C "$dir" --no-optional-locks rev-parse --short HEAD)
+fi
+[ -z "$repo" ] && repo=$(basename "${dir:-.}")
+
+RESET=$'\033[0m'; DIM=$'\033[2m'; BOLD=$'\033[1m'
+color_for() { # percentage -> ANSI colour
+  local p=${1%.*}; p=${p:-0}
+  if [ "$p" -ge 80 ]; then printf '\033[31m'; elif [ "$p" -ge 50 ]; then printf '\033[33m'; else printf '\033[32m'; fi
+}
+bar() { # percentage, width -> whole-cell bar: filled part coloured, rest dim (no half cells, no gaps)
+  local p=${1%.*}; p=${p:-0}; local w=$2 i out="" filled
+  [ "$p" -gt 100 ] && p=100; [ "$p" -lt 0 ] && p=0
+  filled=$(( (p * w + 50) / 100 ))
+  [ "$p" -gt 0 ] && [ "$filled" -lt 1 ] && filled=1
+  out+="$(color_for "$p")"
+  for ((i=0; i<filled; i++)); do out+="█"; done
+  out+="${RESET}${DIM}"
+  for ((i=filled; i<w; i++)); do out+="░"; done
+  printf '%s' "${out}${RESET}"
+}
+sep=" ${DIM}|${RESET} "
+
+# Everything goes on ONE row: repo (branch) | model | ctx bar | cost | +/- | 5h | wk
+row="${BOLD}\033[33m$(clean "$repo")${RESET}"
+row=$(printf '%b' "$row")
+[ -n "$branch" ] && row+=" $(printf '\033[36m')($(clean "$branch"))${RESET}"
+[ -n "$model" ] && row+="${sep}$(printf '\033[35m')$(clean "$model")${RESET}"
+[ -n "$ctx" ] && row+="${sep}ctx $(bar "$ctx" 10) $(color_for "$ctx")${ctx%.*}%${RESET}"
+if [ -n "$cost" ]; then
+  c=$(LC_ALL=C printf '%.2f' "$cost" 2>/dev/null) || c=$cost
+  row+="${sep}\$${c}"
+fi
+if [ -n "$added$removed" ]; then
+  row+="${sep}$(printf '\033[32m')+${added:-0}${RESET}/$(printf '\033[31m')-${removed:-0}${RESET}"
+fi
+[ -n "$h5" ] && row+="${sep}5h $(bar "$h5" 8) $(color_for "$h5")${h5%.*}%${RESET}"
+[ -n "$wk" ] && row+="${sep}wk $(bar "$wk" 8) $(color_for "$wk")${wk%.*}%${RESET}"
+
+printf '%s\n' "$row"
+exit 0

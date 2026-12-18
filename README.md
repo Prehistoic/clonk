@@ -4,11 +4,7 @@ A CLI that scaffolds and manages a complete [Claude Code](https://claude.com/cla
 workflow for your projects: agents, slash commands, skills, hooks, permissions, a status line,
 per-language toolchains with security scanning, and collaboration files for GitHub and GitLab.
 
-> Linux only; Claude Code only. From 1.0, command names, flags and the files under `.clonk/`
-> follow [semantic versioning](https://semver.org/): breaking changes only in a new major version.
-
-See [docs/commands.md](docs/commands.md) for every command and [docs/gitflow.md](docs/gitflow.md)
-for the branch and release process.
+See [docs/commands.md](docs/commands.md) for every command.
 
 ## Requirements
 
@@ -33,24 +29,25 @@ cd your-project
 clonk init
 ```
 
-`init` is interactive. It looks at your project (stack, git host, existing Claude Code files),
-asks for a preset (`minimal`, `default` or `full`) and which components to install, then shows a
-review of every file it will create, merge or leave alone. Nothing is written until you confirm,
-and Ctrl+C at any point writes nothing. Existing files are never overwritten silently: your
-`CLAUDE.md`, `.gitignore` and `settings.json` keep everything you wrote and only get clonk's
-additions, and a differing file asks whether to keep yours or replace it (yours is backed up).
-If anything fails part-way, every change is rolled back.
-
 `clonk init` needs a terminal and refuses to run in a pipe or script.
+
+### Presets
+
+| Preset    | Components | What it includes                                                                                                                                        |
+| --------- | ---------: | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `minimal` |          4 | 3 core files (`CLAUDE.md`, permissions, `.gitignore`) and the `/review` command                                                                         |
+| `default` |         24 | 3 core files, 4 agents, 6 commands, 3 skills, 5 hooks and 3 rules                                                                                       |
+| `custom`  |  default + | Starts from `default`, then asks which agents, commands, skills, hooks, rules, MCP servers, CI workflows and repository files to keep (`a` selects all) |
+
+See the [component catalog](docs/components/README.md) for details.
 
 ## Checking a project
 
 These commands only read; they work without a terminal and change nothing.
 
 ```sh
-clonk status        # preset, profile, stack, file health and a suggested next step
-clonk diff [path]   # your edits and pending template changes, as unified diffs
-clonk doctor        # health checks; exit code 1 on problems (--json for scripts)
+clonk doctor        # project summary, file health, checks, toolchain and a next step
+                    # exit code 1 on problems (--json for scripts)
 ```
 
 ## Upgrading a project
@@ -71,20 +68,14 @@ in `.clonk/backups/` and rolled back if a step fails. List paths that must never
 
 `clonk user init` installs settings that apply to every project into `~/.claude` (or
 `$CLAUDE_CONFIG_DIR`): safe permission defaults including secret-file deny rules, your working
-preferences in `~/.claude/CLAUDE.md`, and the status line. `clonk user doctor`, `diff`, `upgrade`,
+preferences in `~/.claude/CLAUDE.md`, and the status line. `clonk user doctor`, `upgrade`,
 `backup` and `restore` work like their project counterparts, with the same backups and three-way
 merge. Your existing settings and CLAUDE.md text are kept.
 
-## Profiles and guardrails
+## Guardrails
 
-`clonk profile` shows the active profile; `clonk profile set <minimal|standard|strict>` changes it.
-Hooks read the profile when they run, so the change applies at once and rewrites no files.
-
-| Profile  | Before Claude commits                           | A missing security tool |
-| -------- | ----------------------------------------------- | ----------------------- |
-| minimal  | nothing                                         | warns                   |
-| standard | secrets scan                                    | warns                   |
-| strict   | secrets scan, static analysis, dependency audit | blocks                  |
+Before Claude commits, the `commit-gate` hook runs a secrets scan. A missing security tool warns
+and does not block.
 
 Secret files are protected in layers: `deny` rules in `.claude/settings.json`, the
 `guard-sensitive` hook (also catches `cat .env` style shell commands and fails closed on malformed
@@ -95,14 +86,28 @@ from `.gitignore`.
 
 Each supported stack (Python, TypeScript, Go, Rust) declares the tools its hooks and CI rely on in
 `templates/stacks/<stack>/toolchain.yaml`: lint, format, type check, tests, a security scanner,
-a dependency audit, and `betterleaks` for secrets. `clonk tools` checks which are installed
-(and recent enough) and prints the install command for the rest; `clonk doctor` reports the same.
-clonk never installs system tools for you.
+a dependency audit, and `betterleaks` for secrets. `clonk doctor` checks which are installed
+(and recent enough) and shows how to install the rest. At the end of `clonk init`, clonk offers to
+run the install commands for the missing tools that have one (for example `uv add --dev ruff` or
+`go install …`). `betterleaks` is downloaded from its pinned release into `~/.local/bin` after its
+SHA-256 checksum is verified; other system tools, such as `go` or `cargo`, are never installed for you.
 
-```sh
-clonk tools                 # this project's stack
-clonk tools --stack go
-```
+### Sharing the tools with your team
+
+`init` records every tool of the stack in the project's own dependency files, whether or not it is
+installed on your machine, so a teammate who clones the repository gets them with the usual install
+step:
+
+| Stack      | Recorded in                                                | A teammate runs                                          |
+| ---------- | ---------------------------------------------------------- | -------------------------------------------------------- |
+| TypeScript | `devDependencies` in `package.json`                        | `npm install`                                            |
+| Python     | `pyproject.toml` (uv project), else `requirements-dev.txt` | `uv sync`, else `uv pip install -r requirements-dev.txt` |
+| Go         | `tool` directives in `go.mod` (Go 1.24 or newer)           | `go install tool`                                        |
+| Rust       | `rust-toolchain.toml` lists clippy and rustfmt             | nothing, `rustup` installs them                          |
+
+`cargo-audit` and `betterleaks` are not recorded anywhere, so each person installs them
+(`clonk doctor` shows how), and CI installs them in its own workflow. `go get -tool` adds the tools'
+own dependencies to `go.mod` as indirect requirements, which is how Go tracks tool versions.
 
 ## Backups, repair and removal
 
@@ -110,12 +115,13 @@ clonk tools --stack go
 clonk backup           # snapshot everything clonk tracks
 clonk restore --list   # list backups (no terminal needed)
 clonk restore [id]     # go back to one; the current state is backed up first
-clonk repair           # rebuild lost or damaged install records from what is on disk
+clonk repair           # rebuild lost install records, or put back tracked files you deleted
 clonk delete           # remove what clonk installed; your edits and the backups stay
 ```
 
-`upgrade`, `delete` and `restore` always take a backup first. `repair` never changes your files:
-it only records which components are still intact on disk.
+`upgrade`, `delete` and `restore` always take a backup first. `repair` also backs up first when it restores deleted files, and never overwrites a file you changed.
+When the install records are lost, it only records which components are still intact on disk and
+changes none of your files.
 
 ## Browsing components
 
@@ -124,7 +130,7 @@ clonk info                  # list everything clonk can install
 clonk info command/review   # what it does, when to use it, trade-offs, what it changes
 ```
 
-The same pages are in [docs/components](docs/components/README.md).
+The same pages are in the [component catalog](docs/components/README.md).
 
 ## Updating
 
@@ -149,22 +155,13 @@ turned off:
 source <(clonk completion bash)   # or zsh; fish: clonk completion fish | source
 ```
 
+See [docs/commands.md](docs/commands.md#shell-completion) to make it permanent.
+
 ## Development
 
-```sh
-npm ci
-npm run check   # lint, type check, format check, tests
-npm run docs    # regenerate docs/components from the templates
-npm run test:e2e  # drive the built CLI in a pseudo-terminal (needs python3)
-npm run build
-node dist/cli.js --version
-```
-
-## Git flow
-
-Work happens on `feature/*` branches, which merge into a `release/<version>` branch.
-Only `release/<version>` branches merge into `main`, and a merge to `main` creates the release.
-Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
+- [docs/development.md](docs/development.md): setup, scripts, project layout, conventions and how to
+  add a component.
+- [docs/publishing.md](docs/publishing.md): how releases are published.
 
 ## License
 

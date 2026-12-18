@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CatalogError, loadCatalog } from '../src/core/catalog.js';
+import { planInstall } from '../src/core/install.js';
 
 let dir: string;
 
@@ -189,10 +190,67 @@ describe('validation', () => {
     expect((await issuesFor()).join('\n')).toContain('unsafe path');
   });
 
+  it('accepts requiredCommands and rejects anything but command names', async () => {
+    const merge = 'merge:\n  settings.json:\n    a: 1\n';
+    component('user', 'ok', { meta: `${VALID_META}requiredCommands: [rtk, git-lfs]\n${merge}` });
+    const catalog = await loadCatalog(dir);
+    expect(catalog.get('user/ok')?.requiredCommands).toEqual(['rtk', 'git-lfs']);
+    rmSync(join(dir, 'components'), { recursive: true });
+    for (const bad of ['rtk', '[rtk; rm -rf]', '[../rtk]', '[""]', '[1]']) {
+      component('user', 'bad', {
+        meta: `${VALID_META}requiredCommands: ${bad}\n${merge}`,
+      });
+      expect((await issuesFor()).join('\n')).toContain('requiredCommands must be a list');
+    }
+  });
+
+  it('defaults requiredCommands to none', async () => {
+    component('rule', 'plain', { files: { '.claude/rules/plain.md': 'a' } });
+    expect((await loadCatalog(dir)).get('rule/plain')?.requiredCommands).toEqual([]);
+  });
+
   it('rejects two components installing the same file', async () => {
     component('rule', 'one', { files: { '.claude/rules/shared.md': 'a' } });
     component('rule', 'two', { files: { '.claude/rules/shared.md': 'b' } });
     expect((await issuesFor()).join('\n')).toContain('is also installed by rule/one');
+  });
+
+  it('allows one file for components that declare each other exclusive', async () => {
+    component('repo-file', 'one', {
+      meta: `${VALID_META}exclusiveWith: [repo-file/two]\n`,
+      files: { 'x.json': 'a' },
+    });
+    component('repo-file', 'two', {
+      meta: `${VALID_META}exclusiveWith: [repo-file/one]\n`,
+      files: { 'x.json': 'b' },
+    });
+    expect(await issuesFor()).toEqual([]);
+  });
+
+  it('refuses to plan an install of two exclusive components', async () => {
+    component('repo-file', 'one', {
+      meta: `${VALID_META}exclusiveWith: [repo-file/two]\n`,
+      files: { 'x.json': 'a' },
+    });
+    component('repo-file', 'two', {
+      meta: `${VALID_META}exclusiveWith: [repo-file/one]\n`,
+      files: { 'x.json': 'b' },
+    });
+    const catalog = await loadCatalog(dir);
+    const both = catalog.components;
+    await expect(planInstall(dir, both)).rejects.toThrow('cannot be installed together');
+    await expect(planInstall(dir, both.slice(0, 1))).resolves.toBeDefined();
+  });
+
+  it('rejects an exclusiveWith that is not mutual', async () => {
+    component('repo-file', 'one', {
+      meta: `${VALID_META}exclusiveWith: [repo-file/two]\n`,
+      files: { 'x.json': 'a' },
+    });
+    component('repo-file', 'two', { files: { 'x.json': 'b' } });
+    const issues = (await issuesFor()).join('\n');
+    expect(issues).toContain("exclusiveWith 'repo-file/two' must exist and list it back");
+    expect(issues).toContain('is also installed by');
   });
 
   it('requires frontmatter on commands, agents and skills', async () => {

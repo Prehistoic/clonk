@@ -15,7 +15,7 @@ tradeoffs: |
 presets:
   - minimal
   - default
-  - full
+  - custom
 gitignore:
   - .claude/settings.local.json
   - .claude/learnings/
@@ -25,5 +25,8 @@ gitignore:
   - .env.*
   - '!.env.example'
   - '*.pem'
+  - '*.key'
+  - '*.p12'
+  - '*.pfx'
   - id_rsa
   - id_ed25519

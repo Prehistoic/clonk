@@ -2,6 +2,8 @@
 
 > Set up or improve the structure of this repository
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Invokes the `repo-scaffolding` skill with the detected stack: README, CHANGELOG, LICENSE,
@@ -22,9 +24,11 @@ on the `repo-scaffolding` skill being installed.
 
 ## Included in presets
 
-- minimal: not included
-- default: not included
-- full: included
+| Preset | Included |
+|---|:---:|
+| minimal | – |
+| default | – |
+| custom | ✓ |
 
 ## What it changes in your project
 

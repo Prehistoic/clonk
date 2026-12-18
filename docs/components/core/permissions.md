@@ -2,6 +2,8 @@
 
 > Safe permission defaults for .claude/settings.json
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds permission rules to the shared `.claude/settings.json`, creating it if needed. It allows a
@@ -30,9 +32,11 @@ Nothing beyond Claude Code itself.
 
 ## Included in presets
 
-- minimal: included
-- default: included
-- full: included
+| Preset | Included |
+|---|:---:|
+| minimal | ✓ |
+| default | ✓ |
+| custom | ✓ |
 
 ## What it changes in your project
 

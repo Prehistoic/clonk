@@ -7,15 +7,27 @@ import type { Preset } from './catalog.js';
 export const CONFIG_SCHEMA_VERSION = 1;
 export const SCM_HOSTS = ['github', 'gitlab', 'none'] as const;
 export type ScmHost = (typeof SCM_HOSTS)[number];
-export const PROFILES = ['minimal', 'standard', 'strict'] as const;
-export type Profile = (typeof PROFILES)[number];
+/** `main`: feature to main. `release`: feature to release/<version> to main. */
+export const GIT_FLOWS = ['main', 'release'] as const;
+export type GitFlow = (typeof GIT_FLOWS)[number];
+/** The rule component that explains each flow; init installs the one matching the answer. */
+export const FLOW_RULES: Record<GitFlow, string> = {
+  main: 'rule/basic-gitflow',
+  release: 'rule/gitflow',
+};
+
+/** The Renovate configuration for each flow; both write renovate.json, so only one is offered. */
+export const FLOW_RENOVATE: Record<GitFlow, string> = {
+  main: 'repo-file/renovate',
+  release: 'repo-file/renovate-release',
+};
 
 export interface ProjectConfig {
   schemaVersion: typeof CONFIG_SCHEMA_VERSION;
   preset: Preset;
   scm: ScmHost;
   stack: string | null;
-  profile: Profile;
+  gitFlow: GitFlow;
 }
 
 export function configPath(projectRoot: string): string {
@@ -47,11 +59,12 @@ export async function loadProjectConfig(projectRoot: string): Promise<ConfigLoad
   }
   if (typeof json !== 'object' || json === null)
     return { status: 'corrupt', reason: 'not an object' };
-  const { schemaVersion, preset, scm, stack, profile } = json as Record<string, unknown>;
+  // Configs written before 1.1 may still carry a `profile` field; it is ignored.
+  const { schemaVersion, preset, scm, stack, gitFlow } = json as Record<string, unknown>;
   if (schemaVersion !== CONFIG_SCHEMA_VERSION) {
     return { status: 'corrupt', reason: `unsupported schema version ${String(schemaVersion)}` };
   }
-  if (typeof preset !== 'string' || !['minimal', 'default', 'full'].includes(preset)) {
+  if (typeof preset !== 'string' || !['minimal', 'default', 'custom'].includes(preset)) {
     return { status: 'corrupt', reason: 'invalid preset' };
   }
   if (typeof scm !== 'string' || !(SCM_HOSTS as readonly string[]).includes(scm)) {
@@ -59,8 +72,8 @@ export async function loadProjectConfig(projectRoot: string): Promise<ConfigLoad
   }
   if (stack !== null && typeof stack !== 'string')
     return { status: 'corrupt', reason: 'invalid stack' };
-  if (typeof profile !== 'string' || !(PROFILES as readonly string[]).includes(profile)) {
-    return { status: 'corrupt', reason: 'invalid profile' };
+  if (typeof gitFlow !== 'string' || !(GIT_FLOWS as readonly string[]).includes(gitFlow)) {
+    return { status: 'corrupt', reason: 'invalid gitFlow' };
   }
   return {
     status: 'ok',
@@ -69,14 +82,7 @@ export async function loadProjectConfig(projectRoot: string): Promise<ConfigLoad
       preset: preset as Preset,
       scm: scm as ScmHost,
       stack,
-      profile: profile as Profile,
+      gitFlow: gitFlow as GitFlow,
     },
   };
 }
-
-export const PROFILE_SUMMARIES: Record<Profile, string> = {
-  minimal: 'formatting and secret-file guards only; suited to adopting clonk in an older codebase',
-  standard: 'adds a secrets scan before commits; missing security tools only warn',
-  strict:
-    'adds static analysis and dependency audit before commits; a missing security tool blocks',
-};

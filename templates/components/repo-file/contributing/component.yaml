@@ -9,4 +9,4 @@ tradeoffs: |
   It is generic: edit it to match your real process, especially the security contact. It repeats
   guidance that is also in CLAUDE.md and the rules, so keep the two consistent.
 presets:
-  - full
+  - custom

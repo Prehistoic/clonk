@@ -9,4 +9,4 @@ tradeoffs: |
   code.
 presets:
   - default
-  - full
+  - custom

@@ -2,6 +2,8 @@
 
 > Suggests the right command or agent from your prompt
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds a UserPromptSubmit hook, `.claude/hooks/router.sh`, that looks for keywords in your prompt
@@ -24,9 +26,11 @@ anywhere.
 
 ## Included in presets
 
-- minimal: not included
-- default: not included
-- full: included
+| Preset | Included |
+|---|:---:|
+| minimal | – |
+| default | – |
+| custom | ✓ |
 
 ## What it changes in your project
 

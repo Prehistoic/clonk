@@ -2,6 +2,8 @@
 
 > A short project constitution in CLAUDE.md with working agreements for Claude
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Adds a clonk-managed section to CLAUDE.md, creating the file if it does not exist. The section
@@ -27,9 +29,11 @@ Nothing beyond Claude Code itself.
 
 ## Included in presets
 
-- minimal: included
-- default: included
-- full: included
+| Preset | Included |
+|---|:---:|
+| minimal | ✓ |
+| default | ✓ |
+| custom | ✓ |
 
 ## What it changes in your project
 

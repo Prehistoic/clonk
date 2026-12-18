@@ -93,7 +93,7 @@ describe('project config', () => {
     preset: 'default',
     scm: 'gitlab',
     stack: null,
-    profile: 'strict',
+    gitFlow: 'main',
   } as const;
 
   it('round trips', async () => {

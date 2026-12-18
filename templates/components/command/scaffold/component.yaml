@@ -10,4 +10,4 @@ tradeoffs: |
 requires:
   - skill/repo-scaffolding
 presets:
-  - full
+  - custom

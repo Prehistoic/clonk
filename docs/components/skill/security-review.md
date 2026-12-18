@@ -2,6 +2,8 @@
 
 > Review changes for security problems and run the stack scanners
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 A procedure for reviewing a change for security issues and running the project's static analysis,
@@ -23,9 +25,11 @@ Nothing beyond Claude Code itself.
 
 ## Included in presets
 
-- minimal: not included
-- default: not included
-- full: included
+| Preset | Included |
+|---|:---:|
+| minimal | – |
+| default | – |
+| custom | ✓ |
 
 ## What it changes in your project
 

@@ -2,10 +2,10 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { runDiff } from '../src/commands/diff.js';
 import { runDoctor } from '../src/commands/doctor.js';
 import { runUserInit, userRoot } from '../src/commands/user.js';
 import { loadCatalog, type Catalog } from '../src/core/catalog.js';
+import type { Exec } from '../src/core/toolchain.js';
 import { CANCEL } from '../src/ui/prompter.js';
 import { FakePrompter } from './helpers/fake-prompter.js';
 
@@ -17,7 +17,15 @@ beforeEach(async () => {
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-const ALL = ['user/permissions', 'user/preferences', 'user/statusline'];
+const ALL = [
+  'user/attribution',
+  'user/permissions',
+  'user/preferences',
+  'user/privacy',
+  'user/rtk',
+  'user/statusline',
+  'user/voice',
+];
 const run = (prompter: FakePrompter) =>
   runUserInit({ root, prompter, clonkVersion: '0.7.0', catalog });
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
@@ -70,6 +78,21 @@ describe('clonk user init', () => {
     expect(read('statusline.sh')).toContain('echo mine');
   });
 
+  it('offers every user component but does not preselect rtk', async () => {
+    let offered: string[] = [];
+    let initial: string[] = [];
+    const prompter = new FakePrompter([
+      (o: { groups: Record<string, { value: string }[]>; initial: string[] }) => {
+        offered = Object.values(o.groups).flatMap((g) => g.map((c) => c.value));
+        initial = o.initial;
+        return CANCEL;
+      },
+    ]);
+    expect(await run(prompter)).toBe(130);
+    expect(offered.sort()).toEqual(ALL);
+    expect(initial.sort()).toEqual(ALL.filter((id) => id !== 'user/rtk'));
+  });
+
   it('installs only what was picked', async () => {
     expect(await run(new FakePrompter([['user/preferences'], true]))).toBe(0);
     expect(existsSync(join(root, 'settings.json'))).toBe(false);
@@ -90,20 +113,18 @@ describe('clonk user init', () => {
     expect(again.shown('error').join()).toContain('already set up');
   });
 
-  it('is checked by doctor without project-only warnings, and diff sees edits', async () => {
+  it('is checked by doctor without project-only warnings', async () => {
     await run(new FakePrompter([ALL, true]));
     const out: string[] = [];
     const io = { out: (t: string) => out.push(t), err: (t: string) => out.push(t) };
-    expect(await runDoctor(root, { catalog, io, scope: 'user' })).toBe(0);
+    // Every command a component needs (such as rtk) counts as installed, so the result does not
+    // depend on what the machine running the test has on its PATH.
+    const exec: Exec = () => Promise.resolve({ code: 0, output: '' });
+    expect(await runDoctor(root, { catalog, io, scope: 'user', exec })).toBe(0);
     const text = out.join('\n');
     expect(text).not.toContain('git repository');
     expect(text).not.toContain('.gitignore');
     expect(text).toContain('All good');
-
-    writeFileSync(join(root, 'statusline.sh'), '#!/bin/sh\necho changed\n');
-    out.length = 0;
-    expect(await runDiff(root, undefined, { catalog, io })).toBe(0);
-    expect(out.join('\n')).toContain('statusline.sh: modified');
   });
 
   it('does not offer user components in the project picker', async () => {
@@ -111,10 +132,13 @@ describe('clonk user init', () => {
     const project = mkdtempSync(join(tmpdir(), 'clonk-proj-'));
     let offered: string[] = [];
     const prompter = new FakePrompter([
-      'minimal',
-      false,
-      (o: { groups: Record<string, { value: string }[]> }) => {
-        offered = Object.values(o.groups).flatMap((g) => g.map((c) => c.value));
+      'custom',
+      (o: { choices: { value: string }[] }) => {
+        offered = o.choices.map((c) => c.value);
+        return o.choices.map((c) => c.value);
+      },
+      (o: { choices: { value: string }[] }) => {
+        offered.push(...o.choices.map((c) => c.value));
         return CANCEL;
       },
     ]);

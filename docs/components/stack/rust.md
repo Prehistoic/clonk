@@ -2,6 +2,8 @@
 
 > Rust toolchain: lint, format, type check, tests and security scanners
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
 Declares the tools Claude and your CI use for Rust projects and wires them in:
@@ -13,7 +15,9 @@ Declares the tools Claude and your CI use for Rust projects and wires them in:
 - cargo-audit (deps-audit): Checks Cargo.lock against the RustSec advisory database.
 - betterleaks (secrets): Scans files and git history for committed secrets.
 
-Adds `.claude/toolchain/rust.tsv` (read by `.claude/hooks/run-tool.sh`), a short Commands section in CLAUDE.md, and permission rules that allow exactly these commands. Installing it also installs the `hook/run-tool` wrapper.
+Adds `.claude/toolchain/rust.tsv` (read by `.claude/hooks/run-tool.sh`), a short Commands section in CLAUDE.md, permission rules that allow exactly these commands. Installing it also installs the `hook/run-tool` wrapper. It also adds `.claude/rules/rust.md`, a short always-loaded rule file with Rust conventions.
+
+It adds a starting configuration for the tools: `clippy.toml`, `rust-toolchain.toml`, `rustfmt.toml`. A file you already have is never replaced unless you say so.
 
 ## When to use it
 
@@ -21,7 +25,7 @@ In a Rust project. Without it Claude guesses which linter or test runner to use,
 
 ## Trade-offs
 
-clonk never installs the tools itself: run `clonk tools` to see which are missing and how to install them. The permission rules allow only the exact commands listed here, so a tool you swap in needs its own rule. The security tools are required in the strict profile, so a missing one blocks there and only warns elsewhere.
+At the end of `clonk init` it offers to install the missing tools that have an install command (default yes); `clonk doctor` shows which are missing and how to install them. The permission rules allow only the exact commands listed here, so a tool you swap in needs its own rule.
 
 ## Requires
 
@@ -34,12 +38,18 @@ clonk never installs the tools itself: run `clonk tools` to see which are missin
 
 ## Included in presets
 
-- minimal: not included
-- default: not included
-- full: not included
+| Preset | Included |
+|---|:---:|
+| minimal | – |
+| default | – |
+| custom | – |
 
 ## What it changes in your project
 
+- .claude/rules/rust.md (created)
 - .claude/settings.json (merged: existing entries are kept)
 - .claude/toolchain/rust.tsv (created)
 - CLAUDE.md (a clonk-managed section is added or updated; the rest is untouched)
+- clippy.toml (created)
+- rust-toolchain.toml (created)
+- rustfmt.toml (created)

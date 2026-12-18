@@ -2,10 +2,12 @@
 
 > A few always-true repository invariants
 
+[Back to the component catalog](../README.md)
+
 ## What it does
 
-Short rules loaded in every session: never commit secrets, keep the changelog current, use
-Conventional Commits, add tests with behaviour changes, and run the declared toolchain commands.
+Short rules loaded in every session: keep the changelog current and use Conventional Commits. It
+points at the `security` and `testing` rules, which hold the secrets and test rules.
 
 ## When to use it
 
@@ -22,9 +24,11 @@ Nothing beyond Claude Code itself.
 
 ## Included in presets
 
-- minimal: not included
-- default: not included
-- full: included
+| Preset | Included |
+|---|:---:|
+| minimal | – |
+| default | – |
+| custom | ✓ |
 
 ## What it changes in your project
 
