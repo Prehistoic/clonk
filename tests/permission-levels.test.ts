@@ -138,7 +138,7 @@ describe('the two levels', () => {
 });
 
 describe('clonk user init', () => {
-  it('offers only relaxed and strict, defaulting to strict', async () => {
+  it('offers only relaxed and strict, defaulting to relaxed', async () => {
     let seen: { initial: string; choices: { value: string }[] } | undefined;
     const prompter = new FakePrompter([
       ['user/permissions'],
@@ -148,7 +148,7 @@ describe('clonk user init', () => {
       },
     ]);
     expect(await runUserInit({ root, prompter, clonkVersion: '1.2.0', catalog })).toBe(130);
-    expect(seen?.initial).toBe('strict');
+    expect(seen?.initial).toBe('relaxed');
     expect(seen?.choices.map((c) => c.value)).toEqual(['relaxed', 'strict']);
   });
 

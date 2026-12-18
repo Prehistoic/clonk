@@ -26,7 +26,7 @@ shipped in a minor version on purpose; see Removed.
 - User permissions now come in two levels, picked in `clonk user init` or switched with
   `clonk user permissions [level]`; `clonk user doctor` shows the current one. `relaxed` sets
   Claude Code's default mode to auto, asks before `sudo` and before merging a pull or merge
-  request, and denies force pushes and secret files. `strict` keeps the default mode, asks before
+  request, and denies force pushes and secret files. `relaxed` is preselected. `strict` keeps the default mode, asks before
   push, reset, clean, web fetches and merges, and denies `rm -rf` and `sudo`. Each level also tells
   the auto mode classifier what to allow and refuse (`autoMode`). See `docs/permissions.md`.
 - `clonk completion <shell> --install [--dry-run]` writes the completion script under
@@ -45,6 +45,10 @@ shipped in a minor version on purpose; see Removed.
   (`ruff-lsp` no longer counts as `ruff`).
 - Python projects without a package manager preference use pip with `python3 -m venv .venv` instead of
   `uv venv` and `uv pip`.
+
+### Fixed
+
+- `clonk user init` no longer crashes when the Claude config folder does not exist yet.
 
 ### Removed
 

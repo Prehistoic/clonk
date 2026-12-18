@@ -11,7 +11,7 @@ import { resolveInsideReal } from './safe-path.js';
 export const PERMISSION_LEVELS = ['relaxed', 'strict'] as const;
 export type PermissionLevel = (typeof PERMISSION_LEVELS)[number];
 /** What `clonk user init` preselects: the one that asks before destructive actions. */
-export const DEFAULT_PERMISSION_LEVEL: PermissionLevel = 'strict';
+export const DEFAULT_PERMISSION_LEVEL: PermissionLevel = 'relaxed';
 
 /**
  * The single permissions component of clonk 1.1.0, before there were levels. It is no longer

@@ -8,7 +8,7 @@ fits the machine, and change it later with `clonk user permissions`.
 | `relaxed` | projects of your own, few prompts  | Claude Code's auto mode decides; force pushes and secrets are blocked; `sudo` and merging PRs or MRs ask  |
 | `strict`  | work, or anywhere deletions matter | Default mode; pushes, resets, cleans, web fetches and PR or MR merges ask; `rm -rf` and `sudo` are denied |
 
-`clonk user init` preselects `strict`. There is no allow list in either level: nothing is
+`clonk user init` preselects `relaxed`. There is no allow list in either level: nothing is
 approved in advance.
 
 ## Choosing and changing the level
