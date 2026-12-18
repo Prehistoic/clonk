@@ -27,6 +27,7 @@ import {
   loadToolchain,
   runInstall,
   type Exec,
+  type Toolchain,
   isKnownStack,
 } from '../core/toolchain.js';
 import { type ExtraChange, renderReview, summariseChanges } from '../ui/review.js';
@@ -290,13 +291,11 @@ export async function runInit(options: InitOptions): Promise<number> {
     if (answer === 'overwrite') overwrite.add(change.path);
   }
 
+  const toolchainFor = stack !== null && isKnownStack(stack) ? await loadToolchain(stack) : null;
   const extra: ExtraChange[] = [];
-  if (stack !== null && isKnownStack(stack)) {
+  if (toolchainFor !== null) {
     const planned = new Set(plan.changes.map((change) => change.path));
-    for (const { file, writtenByClonk } of await manifestFiles(
-      await loadToolchain(stack),
-      projectRoot,
-    )) {
+    for (const { file, writtenByClonk } of await manifestFiles(toolchainFor, projectRoot)) {
       if (planned.has(file)) continue;
       const exists = existsSync(join(projectRoot, file));
       extra.push({
@@ -335,9 +334,10 @@ export async function runInit(options: InitOptions): Promise<number> {
     if (result.skipped.length > 0) {
       prompter.warn(`Left untouched: ${result.skipped.join(', ')}`);
     }
-    if (stack !== null) await declareTools(prompter, projectRoot, stack);
-    if (stack !== null)
-      await offerToolInstall(prompter, projectRoot, stack, options.exec, options.download);
+    if (toolchainFor !== null) {
+      await declareTools(prompter, projectRoot, toolchainFor);
+      await offerToolInstall(prompter, projectRoot, toolchainFor, options.exec, options.download);
+    }
     prompter.note(
       [
         'Start Claude Code in this directory:  claude',
@@ -358,10 +358,9 @@ export async function runInit(options: InitOptions): Promise<number> {
 }
 
 /** Writes the dependency files clonk can create itself, listing every tool of the stack. */
-async function declareTools(prompter: Prompter, root: string, stack: string): Promise<void> {
-  if (!isKnownStack(stack)) return;
+async function declareTools(prompter: Prompter, root: string, toolchain: Toolchain): Promise<void> {
   try {
-    for (const [file, lines] of await fileDeclarations(await loadToolchain(stack), root)) {
+    for (const [file, lines] of await fileDeclarations(toolchain, root)) {
       await declareLines(root, file, lines);
     }
   } catch (error) {
@@ -376,16 +375,11 @@ async function declareTools(prompter: Prompter, root: string, stack: string): Pr
 async function offerToolInstall(
   prompter: Prompter,
   root: string,
-  stack: string,
+  toolchain: Toolchain,
   exec: Exec | undefined,
   download: DownloadDeps | undefined,
 ): Promise<void> {
-  if (!isKnownStack(stack)) return;
-  const { missing, commands, downloads } = await findMissing(
-    await loadToolchain(stack),
-    root,
-    exec,
-  );
+  const { missing, commands, downloads } = await findMissing(toolchain, root, exec);
   if (missing.length === 0 && commands.length === 0) return;
   const manual = missing.filter(
     (tool) => tool.installRun === null && tool.installDownload === null,

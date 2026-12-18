@@ -18,8 +18,6 @@ export const ROLES = [
   'secrets',
 ] as const;
 export type Role = (typeof ROLES)[number];
-/** Roles where a missing tool must never be skipped silently. */
-export const SECURITY_ROLES: readonly Role[] = ['sast', 'deps-audit', 'secrets'];
 
 export interface Tool {
   id: string;
@@ -220,15 +218,6 @@ async function readConfigs(dir: string): Promise<{ path: string; content: string
   return files;
 }
 
-async function readRule(file: string): Promise<string | null> {
-  try {
-    return await readFile(file, 'utf8');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
-    throw error;
-  }
-}
-
 /** The toolchain for one stack: its own tools plus the ones every stack shares. */
 export async function loadToolchain(
   stack: string,
@@ -255,7 +244,7 @@ export async function loadToolchain(
   return {
     stack,
     tools,
-    rule: await readRule(join(dir, stack, 'rule.md')),
+    rule: await readIfExists(join(dir, stack, 'rule.md')),
     configs: await readConfigs(join(dir, stack, 'configs')),
   };
 }
@@ -391,15 +380,34 @@ async function readIfExists(path: string): Promise<string | null> {
   }
 }
 
+type Reader = (path: string) => Promise<string | null>;
+
+/** Reads each file once per call, however many tools ask about it. */
+function memoReader(): Reader {
+  const cache = new Map<string, Promise<string | null>>();
+  return (path) => {
+    const hit = cache.get(path);
+    if (hit !== undefined) return hit;
+    const read = readIfExists(path);
+    cache.set(path, read);
+    return read;
+  };
+}
+
 /** True when the project's own dependency files already list the tool. */
-async function isDeclared(tool: Tool, cwd: string, uvProject: boolean): Promise<boolean> {
+async function isDeclared(
+  tool: Tool,
+  cwd: string,
+  uvProject: boolean,
+  read: Reader,
+): Promise<boolean> {
   if (tool.installFallback !== null && !uvProject) {
     const { file, line } = tool.installFallback;
-    const names = ((await readIfExists(join(cwd, file))) ?? '').split('\n').map(requirementName);
+    const names = ((await read(join(cwd, file))) ?? '').split('\n').map(requirementName);
     return names.includes(requirementName(line));
   }
   if (tool.declaredIn === null) return true;
-  const text = await readIfExists(join(cwd, tool.declaredIn.file));
+  const text = await read(join(cwd, tool.declaredIn.file));
   return text?.includes(tool.declaredIn.contains) ?? false;
 }
 
@@ -432,9 +440,10 @@ export async function manifestFiles(
   cwd: string,
 ): Promise<{ file: string; writtenByClonk: boolean }[]> {
   const uvProject = await isUvProject(cwd);
+  const read = memoReader();
   const files = new Map<string, boolean>();
   for (const tool of toolchain.tools) {
-    if (await isDeclared(tool, cwd, uvProject)) continue;
+    if (await isDeclared(tool, cwd, uvProject, read)) continue;
     if (tool.installFallback !== null && !uvProject) files.set(tool.installFallback.file, true);
     else if (tool.declaredIn !== null && !files.has(tool.declaredIn.file)) {
       files.set(tool.declaredIn.file, false);
@@ -457,13 +466,17 @@ export async function findMissing(
   downloads: Tool[];
 }> {
   const uvProject = await isUvProject(cwd);
-  const missing: Tool[] = [];
-  const needed: Tool[] = [];
-  for (const tool of toolchain.tools) {
-    const absent = (await checkTool(tool, cwd, exec)).state !== 'ok';
-    if (absent) missing.push(tool);
-    if (absent || !(await isDeclared(tool, cwd, uvProject))) needed.push(tool);
-  }
+  const read = memoReader();
+  // The checks spawn a process each, so they run side by side.
+  const states = await Promise.all(
+    toolchain.tools.map(async (tool) => ({
+      tool,
+      absent: (await checkTool(tool, cwd, exec)).state !== 'ok',
+      declared: await isDeclared(tool, cwd, uvProject, read),
+    })),
+  );
+  const missing = states.filter((s) => s.absent).map((s) => s.tool);
+  const needed = states.filter((s) => s.absent || !s.declared).map((s) => s.tool);
   // Tools that share a command (ruff and ruff-format) are installed once.
   const byCommand = new Map<string, { command: string[]; tools: string[] }>();
   const add = (command: string[], tool?: string) => {
@@ -472,7 +485,7 @@ export async function findMissing(
     if (tool !== undefined && !entry.tools.includes(tool)) entry.tools.push(tool);
     byCommand.set(key, entry);
   };
-  const after = new Map<string, string[]>();
+  const after: string[][] = [];
   for (const tool of needed) {
     if (tool.installFallback !== null && !uvProject) {
       // The file already lists it; only the virtualenv install is left.
@@ -480,10 +493,10 @@ export async function findMissing(
       add(tool.installFallback.run, tool.id);
     } else if (tool.installRun !== null) {
       add(tool.installRun, tool.id);
-      if (tool.installAfter !== null) after.set(tool.installAfter.join('\0'), tool.installAfter);
+      if (tool.installAfter !== null) after.push(tool.installAfter);
     }
   }
-  for (const command of after.values()) add(command);
+  for (const command of after) add(command);
   return {
     missing,
     commands: [...byCommand.values()],
@@ -529,12 +542,7 @@ export async function declareLines(
   lines: readonly string[],
 ): Promise<void> {
   const path = join(cwd, file);
-  let current = '';
-  try {
-    current = await readFile(path, 'utf8');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-  }
+  const current = (await readIfExists(path)) ?? '';
   const have = new Set(current.split('\n').map(requirementName));
   const missing = lines.filter((line) => !have.has(requirementName(line)));
   if (missing.length === 0) return;
