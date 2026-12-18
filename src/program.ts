@@ -131,8 +131,8 @@ export function buildProgram(): Command {
 
   program
     .command('repair')
-    .description('rebuild damaged or lost install records from what is on disk')
-    .option('--dry-run', 'show what would be rebuilt')
+    .description('rebuild lost install records and restore tracked files that were deleted')
+    .option('--dry-run', 'show what would be rebuilt or restored')
     .action(async (options: { dryRun?: boolean }) => {
       const dryRun = options.dryRun === true;
       if (!dryRun && !needTerminal('repair', 'Use --dry-run to preview without one.')) return;
