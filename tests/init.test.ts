@@ -16,6 +16,7 @@ import type { Catalog, Kind } from '../src/core/catalog.js';
 import { loadCatalog } from '../src/core/catalog.js';
 import { loadProjectConfig } from '../src/core/config.js';
 import { loadManifest } from '../src/core/manifest.js';
+import type { Exec } from '../src/core/toolchain.js';
 import { acceptInitial, CANCEL, FakePrompter } from './helpers/fake-prompter.js';
 
 const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
@@ -44,8 +45,10 @@ const gitRepo = (remote: string) => {
   writeFileSync(join(root, '.git', 'config'), `[remote "origin"]\n\turl = ${remote}\n`);
   writeFileSync(join(root, '.git', 'HEAD'), 'ref: refs/heads/main\n');
 };
-const run = (prompter: FakePrompter) =>
-  runInit({ projectRoot: root, prompter, clonkVersion: '0.3.0', width: 100 });
+/** Every tool is installed, so init has nothing to offer to install. */
+const everythingInstalled: Exec = () => Promise.resolve({ code: 0, output: 'x 99.0.0' });
+const run = (prompter: FakePrompter, exec: Exec = everythingInstalled) =>
+  runInit({ projectRoot: root, prompter, clonkVersion: '0.3.0', width: 100, exec });
 
 const SKIP = 'skip';
 /** The preset and the default git flow: minimal and default ask no component questions. */
@@ -522,5 +525,59 @@ describe('failure', () => {
     expect(prompter.shown('spinner-fail')).toEqual(['Nothing was changed']);
     expect(read('CLAUDE.md')).toBe('# Mine\n');
     expect(existsSync(join(root, '.clonk', 'manifest.json'))).toBe(false);
+  });
+
+  describe('installing missing tools', () => {
+    /** Every tool is missing except uv-installed ones after they ran. */
+    const recorder = (installCode = 0) => {
+      const ran: string[] = [];
+      const exec: Exec = (argv) => {
+        const line = argv.join(' ');
+        if (argv[0] === 'uv') {
+          ran.push(line);
+          return Promise.resolve({ code: installCode, output: 'boom\n' });
+        }
+        return Promise.resolve({ code: 127, output: '' });
+      };
+      return { ran, exec };
+    };
+    const answers = (install: boolean) => [...happy(), acceptInitial, true, install];
+
+    it('installs the missing tools once each when the user accepts', async () => {
+      gitRepo('git@github.com:acme/app.git');
+      writeFileSync(join(root, 'pyproject.toml'), '');
+      const { ran, exec } = recorder();
+      const prompter = new FakePrompter(answers(true));
+      expect(await run(prompter, exec)).toBe(0);
+      expect(ran).toContain('uv add --dev ruff');
+      expect(ran.filter((l) => l === 'uv add --dev ruff')).toHaveLength(1);
+      expect(prompter.asked.some((q) => q.includes('Install the'))).toBe(true);
+    });
+
+    it('installs nothing when the user declines', async () => {
+      gitRepo('git@github.com:acme/app.git');
+      writeFileSync(join(root, 'pyproject.toml'), '');
+      const { ran, exec } = recorder();
+      expect(await run(new FakePrompter(answers(false)), exec)).toBe(0);
+      expect(ran).toEqual([]);
+    });
+
+    it('keeps the setup when an install fails', async () => {
+      gitRepo('git@github.com:acme/app.git');
+      writeFileSync(join(root, 'pyproject.toml'), '');
+      const { exec } = recorder(1);
+      const prompter = new FakePrompter(answers(true));
+      expect(await run(prompter, exec)).toBe(0);
+      expect(existsSync(join(root, '.clonk', 'config.json'))).toBe(true);
+      expect(prompter.events.some((e) => e.kind === 'spinner-fail')).toBe(true);
+    });
+
+    it('asks nothing when every tool is installed or there is no stack', async () => {
+      gitRepo('git@github.com:acme/app.git');
+      writeFileSync(join(root, 'pyproject.toml'), '');
+      const prompter = new FakePrompter([...happy(), acceptInitial, true]);
+      expect(await run(prompter)).toBe(0);
+      expect(prompter.asked.some((q) => q.includes('Install the'))).toBe(false);
+    });
   });
 });

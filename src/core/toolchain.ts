@@ -31,6 +31,8 @@ export interface Tool {
   required: boolean;
   /** The recommended way to get the tool. */
   install: string;
+  /** The same as `install`, as an argument list clonk can run, when there is such a command. */
+  installRun: string[] | null;
 }
 
 export interface Toolchain {
@@ -85,6 +87,10 @@ function parseTools(source: string, raw: unknown, issues: string[]): Tool[] {
     const check = strings(entry['check']);
     if (run === null) issues.push(`${label}: 'run' must be a non-empty list of strings`);
     if (check === null) issues.push(`${label}: 'check' must be a non-empty list of strings`);
+    const installRun = entry['installRun'] === undefined ? null : strings(entry['installRun']);
+    if (entry['installRun'] !== undefined && installRun === null) {
+      issues.push(`${label}: 'installRun' must be a non-empty list of strings`);
+    }
     const min = entry['minVersion'];
     if (min !== undefined && (typeof min !== 'string' || !/^\d+\.\d+(\.\d+)?$/.test(min))) {
       issues.push(`${label}: 'minVersion' must look like 1.2 or 1.2.3 (quote it in YAML)`);
@@ -102,6 +108,7 @@ function parseTools(source: string, raw: unknown, issues: string[]): Tool[] {
       minVersion: typeof min === 'string' ? min : null,
       required: entry['required'] as boolean,
       install: (entry['install'] as string).trim(),
+      installRun,
     });
   });
   return tools;
@@ -170,12 +177,21 @@ export type ToolStatus =
   | { state: 'missing' }
   | { state: 'outdated'; version: string; minVersion: string };
 
+export interface ExecOptions {
+  /** Kill the command after this long (default 20 seconds). */
+  timeoutMs?: number;
+}
+
 export type Exec = (
   argv: readonly string[],
   cwd: string,
+  options?: ExecOptions,
 ) => Promise<{ code: number; output: string }>;
 
-export const defaultExec: Exec = (argv, cwd) =>
+/** Long enough for a package manager to download and build a tool. */
+export const INSTALL_TIMEOUT_MS = 300_000;
+
+export const defaultExec: Exec = (argv, cwd, { timeoutMs = 20_000 } = {}) =>
   new Promise((resolve) => {
     const [file, ...args] = argv;
     if (file === undefined) {
@@ -185,7 +201,7 @@ export const defaultExec: Exec = (argv, cwd) =>
     execFile(
       file,
       args,
-      { cwd, timeout: 20_000, maxBuffer: 1024 * 1024 },
+      { cwd, timeout: timeoutMs, maxBuffer: 1024 * 1024 },
       (error, stdout, stderr) => {
         const code = error === null ? 0 : typeof error.code === 'number' ? error.code : 127;
         resolve({ code, output: `${stdout}\n${stderr}` });
@@ -219,4 +235,58 @@ export async function commandExists(
 ): Promise<boolean> {
   const result = await exec(['sh', '-c', 'command -v "$1"', 'sh', command], cwd);
   return result.code === 0;
+}
+
+/** What `installMissing` did with one command. */
+export interface InstallResult {
+  command: string[];
+  tools: string[];
+  ok: boolean;
+  /** The last line the command printed, for a failure message. */
+  detail: string;
+}
+
+/** The tools that are missing or outdated, with the commands that would install them. */
+export async function findMissing(
+  toolchain: Toolchain,
+  cwd: string,
+  exec: Exec = defaultExec,
+): Promise<{ missing: Tool[]; commands: { command: string[]; tools: string[] }[] }> {
+  const missing: Tool[] = [];
+  for (const tool of toolchain.tools) {
+    if ((await checkTool(tool, cwd, exec)).state !== 'ok') missing.push(tool);
+  }
+  // Tools that share a command (ruff and ruff-format) are installed once.
+  const byCommand = new Map<string, { command: string[]; tools: string[] }>();
+  for (const tool of missing) {
+    if (tool.installRun === null) continue;
+    const key = tool.installRun.join('\0');
+    const entry = byCommand.get(key) ?? { command: tool.installRun, tools: [] };
+    entry.tools.push(tool.id);
+    byCommand.set(key, entry);
+  }
+  return { missing, commands: [...byCommand.values()] };
+}
+
+/** Runs one install command; a failure is reported, never thrown. */
+export async function runInstall(
+  command: string[],
+  tools: string[],
+  cwd: string,
+  exec: Exec = defaultExec,
+): Promise<InstallResult> {
+  const result = await exec(command, cwd, { timeoutMs: INSTALL_TIMEOUT_MS });
+  const last =
+    result.output
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line !== '')
+      .pop() ?? '';
+  return {
+    command,
+    tools,
+    ok: result.code === 0,
+    detail:
+      result.code === 0 ? '' : result.code === 127 ? `${command[0] ?? ''} was not found` : last,
+  };
 }

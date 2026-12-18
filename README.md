@@ -87,8 +87,9 @@ from `.gitignore`.
 Each supported stack (Python, TypeScript, Go, Rust) declares the tools its hooks and CI rely on in
 `templates/stacks/<stack>/toolchain.yaml`: lint, format, type check, tests, a security scanner,
 a dependency audit, and `betterleaks` for secrets. `clonk doctor` checks which are installed
-(and recent enough) and prints the install command for the rest. clonk never installs system
-tools for you.
+(and recent enough) and shows how to install the rest. At the end of `clonk init`, clonk offers to
+run the install commands for the missing tools that have one (for example `uv add --dev ruff` or
+`go install …`); system tools such as `betterleaks` are never installed for you.
 
 ## Backups, repair and removal
 

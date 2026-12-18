@@ -8,6 +8,7 @@ tools:
     minVersion: '1.60.0'
     required: true
     install: go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
+    installRun: [go, install, github.com/golangci/golangci-lint/cmd/golangci-lint@latest]
   - id: gofmt
     role: format
     summary: The standard Go formatter.
@@ -44,6 +45,7 @@ tools:
     minVersion: '2.20.0'
     required: true
     install: go install github.com/securego/gosec/v2/cmd/gosec@latest
+    installRun: [go, install, github.com/securego/gosec/v2/cmd/gosec@latest]
   - id: govulncheck
     role: deps-audit
     summary: Reports known vulnerabilities in the code paths you actually call.
@@ -53,3 +55,4 @@ tools:
     minVersion: '1.1.0'
     required: true
     install: go install golang.org/x/vuln/cmd/govulncheck@latest
+    installRun: [go, install, golang.org/x/vuln/cmd/govulncheck@latest]

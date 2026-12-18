@@ -21,7 +21,8 @@ Run these from the root of your project.
 `init` asks, in order: the preset (`minimal`, `default` or `custom`), the git flow (feature to
 main, the default, or feature to release to main), for `custom` which groups of components to
 install (`a` selects all), the git host, and the stack. It shows every file it will create, merge
-or leave alone, and writes nothing until you confirm.
+or leave alone, and writes nothing until you confirm. When it is done, it offers to install the
+stack's missing tools (default yes); a failed install never undoes the setup.
 
 ## User level
 

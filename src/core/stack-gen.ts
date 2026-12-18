@@ -86,7 +86,7 @@ function renderMeta(toolchain: Toolchain): string {
         : ` It also adds \`.claude/rules/${toolchain.stack}.md\`, a short always-loaded rule file with ${title} conventions.\n`),
     whenToUse: `In a ${title} project. Without it Claude guesses which linter or test runner to use, and nothing checks for vulnerable dependencies or committed secrets.\n`,
     tradeoffs:
-      'clonk never installs the tools itself: run `clonk doctor` to see which are missing and how to install them. The permission rules allow only the exact commands listed here, so a tool you swap in needs its own rule.\n',
+      'At the end of `clonk init` it offers to install the missing tools that have an install command (default yes); `clonk doctor` shows which are missing and how to install them. The permission rules allow only the exact commands listed here, so a tool you swap in needs its own rule.\n',
     requires: toolchain.tools.map((t) => t.id),
     presets: [],
     merge: { '.claude/settings.json': { permissions: { allow: allowed } } },

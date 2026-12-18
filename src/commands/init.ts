@@ -17,6 +17,13 @@ import {
 import { type Detection, detectProject } from '../core/detect.js';
 import { applyInstall, InstallError, isInitialised, planInstall } from '../core/install.js';
 import { CANCEL, type Choice, type Prompter } from '../ui/prompter.js';
+import {
+  findMissing,
+  loadToolchain,
+  runInstall,
+  type Exec,
+  isKnownStack,
+} from '../core/toolchain.js';
 import { renderReview, summariseChanges } from '../ui/review.js';
 
 export const EXIT_CANCELLED = 130;
@@ -27,6 +34,8 @@ export interface InitOptions {
   clonkVersion: string;
   catalog?: Catalog;
   width?: number;
+  /** Runs the toolchain checks and installs; tests replace it. */
+  exec?: Exec;
 }
 
 const PRESET_BLURBS: Record<Preset, string> = {
@@ -302,6 +311,7 @@ export async function runInit(options: InitOptions): Promise<number> {
     if (result.skipped.length > 0) {
       prompter.warn(`Left untouched: ${result.skipped.join(', ')}`);
     }
+    if (stack !== null) await offerToolInstall(prompter, projectRoot, stack, options.exec);
     prompter.note(
       [
         'Start Claude Code in this directory:  claude',
@@ -318,5 +328,48 @@ export async function runInit(options: InitOptions): Promise<number> {
       error instanceof InstallError ? error.message : `Unexpected error: ${String(error)}`,
     );
     return 1;
+  }
+}
+
+/**
+ * After the files are written: checks the stack's tools and offers to install the missing ones
+ * that have an install command. A failure here never undoes the setup.
+ */
+async function offerToolInstall(
+  prompter: Prompter,
+  root: string,
+  stack: string,
+  exec: Exec | undefined,
+): Promise<void> {
+  if (!isKnownStack(stack)) return;
+  const { missing, commands } = await findMissing(await loadToolchain(stack), root, exec);
+  if (missing.length === 0) return;
+  const manual = missing.filter((tool) => tool.installRun === null);
+  let leftOver = false;
+  if (commands.length > 0) {
+    const install = await prompter.confirm({
+      message: `Install the ${String(commands.length)} missing tool command(s) now?\n${commands
+        .map((c) => `  ${c.command.join(' ')}`)
+        .join('\n')}`,
+      initial: true,
+    });
+    leftOver = install !== true;
+    if (install === true) {
+      for (const { command, tools } of commands) {
+        const spinner = prompter.spinner();
+        spinner.start(`Running ${command.join(' ')}`);
+        const result = await runInstall(command, tools, root, exec);
+        if (result.ok) spinner.stop(`Installed ${tools.join(', ')}`);
+        else {
+          leftOver = true;
+          spinner.fail(`${command.join(' ')} failed: ${result.detail}`);
+        }
+      }
+    }
+  }
+  if (manual.length > 0 || leftOver) {
+    prompter.info(
+      'Run `clonk doctor` to see which tools are still missing and how to install them.',
+    );
   }
 }
