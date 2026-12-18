@@ -56,7 +56,8 @@ This release removes several commands and the profile concept. That is a breakin
   file you changed.
 - `clonk init` ends by offering to install the stack's missing tools that have an install command
   (default yes). It also downloads `betterleaks` from its pinned release into `~/.local/bin` after
-  checking its SHA-256. A failed install never undoes the setup. Tools in the project's `.venv`,
+  checking its SHA-256. In a Python project that is not a uv project (no `[project]` table in
+  `pyproject.toml`), tools go into a `.venv` with `uv pip install` instead of `uv add --dev`. A failed install never undoes the setup. Tools in the project's `.venv`,
   Go's and Cargo's bin directories and `~/.local/bin` are found by `clonk doctor` and the
   `run-tool` hook even when they are not on the PATH.
 - `clonk init`: a detected stack and host are used silently; with no stack detected it asks, with

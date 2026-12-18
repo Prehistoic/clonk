@@ -38,6 +38,11 @@ export interface Tool {
   installRun: string[] | null;
   /** A pinned release archive clonk can download, verify and put on the PATH, when there is one. */
   installDownload: Download | null;
+  /**
+   * What to run instead of `installRun` in a project that is not a uv project (no `[project]`
+   * table in pyproject.toml): `prepare` once, then `run`.
+   */
+  installFallback: { prepare: string[]; run: string[] } | null;
 }
 
 /** A tool distributed as a `.tar.gz` that holds one binary, with a checksum per CPU architecture. */
@@ -128,6 +133,17 @@ function parseTools(source: string, raw: unknown, issues: string[]): Tool[] {
     if (entry['installRun'] !== undefined && installRun === null) {
       issues.push(`${label}: 'installRun' must be a non-empty list of strings`);
     }
+    const fallbackRaw = entry['installFallback'];
+    let installFallback: Tool['installFallback'] = null;
+    if (fallbackRaw !== undefined) {
+      const prepare = isRecord(fallbackRaw) ? strings(fallbackRaw['prepare']) : null;
+      const fallbackRun = isRecord(fallbackRaw) ? strings(fallbackRaw['run']) : null;
+      if (prepare === null || fallbackRun === null) {
+        issues.push(`${label}: 'installFallback' needs 'prepare' and 'run' lists of strings`);
+      } else {
+        installFallback = { prepare, run: fallbackRun };
+      }
+    }
     const installDownload = parseDownload(label, entry['installDownload'], issues);
     const min = entry['minVersion'];
     if (min !== undefined && (typeof min !== 'string' || !/^\d+\.\d+(\.\d+)?$/.test(min))) {
@@ -148,6 +164,7 @@ function parseTools(source: string, raw: unknown, issues: string[]): Tool[] {
       install: (entry['install'] as string).trim(),
       installRun,
       installDownload,
+      installFallback,
     });
   });
   return tools;
@@ -326,6 +343,15 @@ export interface InstallResult {
   detail: string;
 }
 
+/** True when pyproject.toml has a `[project]` table, which is what `uv add` needs. */
+async function isUvProject(cwd: string): Promise<boolean> {
+  try {
+    return /^\[project\]/m.test(await readFile(join(cwd, 'pyproject.toml'), 'utf8'));
+  } catch {
+    return false;
+  }
+}
+
 /** The tools that are missing or outdated, with the commands that would install them. */
 export async function findMissing(
   toolchain: Toolchain,
@@ -341,13 +367,21 @@ export async function findMissing(
     if ((await checkTool(tool, cwd, exec)).state !== 'ok') missing.push(tool);
   }
   // Tools that share a command (ruff and ruff-format) are installed once.
+  const uvProject = await isUvProject(cwd);
   const byCommand = new Map<string, { command: string[]; tools: string[] }>();
-  for (const tool of missing) {
-    if (tool.installRun === null) continue;
-    const key = tool.installRun.join('\0');
-    const entry = byCommand.get(key) ?? { command: tool.installRun, tools: [] };
-    entry.tools.push(tool.id);
+  const add = (command: string[], tool?: string) => {
+    const key = command.join('\0');
+    const entry = byCommand.get(key) ?? { command, tools: [] };
+    if (tool !== undefined) entry.tools.push(tool);
     byCommand.set(key, entry);
+  };
+  for (const tool of missing) {
+    if (tool.installFallback !== null && !uvProject) {
+      add(tool.installFallback.prepare);
+      add(tool.installFallback.run, tool.id);
+    } else if (tool.installRun !== null) {
+      add(tool.installRun, tool.id);
+    }
   }
   return {
     missing,

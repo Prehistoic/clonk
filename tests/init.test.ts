@@ -560,7 +560,7 @@ describe('failure', () => {
 
     it('installs the missing tools once each when the user accepts', async () => {
       gitRepo('git@github.com:acme/app.git');
-      writeFileSync(join(root, 'pyproject.toml'), '');
+      writeFileSync(join(root, 'pyproject.toml'), '[project]\nname = "x"\n');
       const { ran, exec } = recorder();
       const prompter = new FakePrompter(answers(true));
       expect(await run(prompter, exec)).toBe(0);
@@ -569,9 +569,31 @@ describe('failure', () => {
       expect(prompter.asked.some((q) => q.includes('Install the missing tools'))).toBe(true);
     });
 
+    it('creates a virtualenv and uses uv pip when the project is not a uv project', async () => {
+      gitRepo('git@github.com:acme/app.git');
+      writeFileSync(join(root, 'requirements.txt'), 'flask\n');
+      writeFileSync(join(root, 'pyproject.toml'), '[tool.poetry]\nname = "x"\n');
+      const { ran, exec } = recorder();
+      expect(await run(new FakePrompter(answers(true)), exec)).toBe(0);
+      expect(ran[0]).toBe('uv venv --allow-existing');
+      expect(ran).toContain('uv pip install ruff');
+      expect(ran.some((l) => l.startsWith('uv add'))).toBe(false);
+    });
+
+    it('does not log a line once a tool is installed', async () => {
+      gitRepo('git@github.com:acme/app.git');
+      writeFileSync(join(root, 'pyproject.toml'), '[project]\nname = "x"\n');
+      const { exec } = recorder();
+      const prompter = new FakePrompter(answers(true));
+      await run(prompter, exec);
+      const logs = prompter.events.filter((e) => e.kind === 'info').map((e) => e.text);
+      expect(logs.some((t) => t.startsWith('Installing ruff'))).toBe(true);
+      expect(logs.some((t) => t.startsWith('Installed'))).toBe(false);
+    });
+
     it('downloads betterleaks, discarding a download that fails its checksum', async () => {
       gitRepo('git@github.com:acme/app.git');
-      writeFileSync(join(root, 'pyproject.toml'), '');
+      writeFileSync(join(root, 'pyproject.toml'), '[project]\nname = "x"\n');
       const { exec } = recorder();
       const urls: string[] = [];
       const fetcher: typeof fetch = (url) => {
@@ -592,7 +614,7 @@ describe('failure', () => {
 
     it('installs nothing when the user declines', async () => {
       gitRepo('git@github.com:acme/app.git');
-      writeFileSync(join(root, 'pyproject.toml'), '');
+      writeFileSync(join(root, 'pyproject.toml'), '[project]\nname = "x"\n');
       const { ran, exec } = recorder();
       const fetcher: typeof fetch = () => Promise.reject(new Error('must not download'));
       const download: DownloadDeps = { fetch: fetcher, binDir: join(root, 'fake-bin') };
@@ -602,7 +624,7 @@ describe('failure', () => {
 
     it('keeps the setup when an install fails', async () => {
       gitRepo('git@github.com:acme/app.git');
-      writeFileSync(join(root, 'pyproject.toml'), '');
+      writeFileSync(join(root, 'pyproject.toml'), '[project]\nname = "x"\n');
       const { exec } = recorder(1);
       const prompter = new FakePrompter(answers(true));
       expect(await run(prompter, exec)).toBe(0);
@@ -614,7 +636,7 @@ describe('failure', () => {
 
     it('asks nothing when every tool is installed or there is no stack', async () => {
       gitRepo('git@github.com:acme/app.git');
-      writeFileSync(join(root, 'pyproject.toml'), '');
+      writeFileSync(join(root, 'pyproject.toml'), '[project]\nname = "x"\n');
       const prompter = new FakePrompter([...happy(), acceptInitial, true]);
       expect(await run(prompter)).toBe(0);
       expect(prompter.asked.some((q) => q.includes('Install the missing tools'))).toBe(false);

@@ -9,6 +9,9 @@ tools:
     required: true
     install: uv add --dev ruff
     installRun: [uv, add, --dev, ruff]
+    installFallback:
+      prepare: [uv, venv, --allow-existing]
+      run: [uv, pip, install, ruff]
   - id: ruff-format
     role: format
     summary: Formats code with ruff.
@@ -19,6 +22,9 @@ tools:
     required: true
     install: uv add --dev ruff
     installRun: [uv, add, --dev, ruff]
+    installFallback:
+      prepare: [uv, venv, --allow-existing]
+      run: [uv, pip, install, ruff]
   - id: mypy
     role: typecheck
     summary: Static type checker.
@@ -29,6 +35,9 @@ tools:
     required: false
     install: uv add --dev mypy
     installRun: [uv, add, --dev, mypy]
+    installFallback:
+      prepare: [uv, venv, --allow-existing]
+      run: [uv, pip, install, mypy]
   - id: pytest
     role: test
     summary: Test runner.
@@ -39,6 +48,9 @@ tools:
     required: true
     install: uv add --dev pytest
     installRun: [uv, add, --dev, pytest]
+    installFallback:
+      prepare: [uv, venv, --allow-existing]
+      run: [uv, pip, install, pytest]
   - id: bandit
     role: sast
     summary: Finds common security problems in Python code.
@@ -49,6 +61,9 @@ tools:
     required: true
     install: uv add --dev bandit
     installRun: [uv, add, --dev, bandit]
+    installFallback:
+      prepare: [uv, venv, --allow-existing]
+      run: [uv, pip, install, bandit]
   - id: pip-audit
     role: deps-audit
     summary: Checks installed dependencies against known vulnerabilities.
@@ -59,3 +74,6 @@ tools:
     required: true
     install: uv add --dev pip-audit
     installRun: [uv, add, --dev, pip-audit]
+    installFallback:
+      prepare: [uv, venv, --allow-existing]
+      run: [uv, pip, install, pip-audit]
