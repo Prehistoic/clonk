@@ -20,7 +20,9 @@ This directory is generated from the templates. Do not edit it by hand: run `npm
 | [agent/build-validator](agent/build-validator.md) | Runs the project build and checks, and reports failures precisely | - | yes | yes |
 | [agent/code-simplifier](agent/code-simplifier.md) | Suggests simplifications for recently changed code | - | yes | yes |
 | [agent/plan-reviewer](agent/plan-reviewer.md) | Reviews an implementation plan for gaps and risks before work starts | - | yes | yes |
+| [agent/security-auditor](agent/security-auditor.md) | Read-only security audit of the repository or a branch | - | - | yes |
 | [agent/test-runner](agent/test-runner.md) | Runs the tests and explains failures | - | yes | yes |
+| [agent/test-writer](agent/test-writer.md) | Writes tests that match the existing style | - | - | yes |
 
 ## Slash commands
 

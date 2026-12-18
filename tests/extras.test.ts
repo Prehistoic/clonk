@@ -150,6 +150,56 @@ describe('other extras', () => {
   });
 });
 
+describe('security-auditor agent', () => {
+  const path = '.claude/agents/security-auditor.md';
+  const tools = (): string[] =>
+    (/^tools: (.*)$/m.exec(content('agent/security-auditor', path))?.[1] ?? '')
+      .split(',')
+      .map((t) => t.trim());
+
+  it('is custom-only', () => {
+    const c = catalog.get('agent/security-auditor');
+    expect(c).toBeDefined();
+    expect(c?.presets).not.toContain('minimal');
+    expect(c?.presets).not.toContain('default');
+  });
+
+  it('is read-only and cross-references the security-review skill', () => {
+    expect(tools()).toEqual(['Read', 'Grep', 'Glob', 'Bash']);
+    expect(tools()).not.toContain('Write');
+    expect(tools()).not.toContain('Edit');
+    expect(content('agent/security-auditor', path)).toContain('security-review');
+    expect(catalog.get('agent/security-auditor')?.summary).toBeDefined();
+  });
+});
+
+describe('test-writer agent', () => {
+  const path = '.claude/agents/test-writer.md';
+
+  it('is custom-only', () => {
+    const c = catalog.get('agent/test-writer');
+    expect(c).toBeDefined();
+    expect(c?.presets).not.toContain('minimal');
+    expect(c?.presets).not.toContain('default');
+  });
+
+  it('writes tests only and cross-references test-runner', () => {
+    const text = content('agent/test-writer', path);
+    expect(text).toMatch(/^tools: Read, Grep, Glob, Bash, Write, Edit$/m);
+    expect(text).toContain('test-runner');
+    expect(text).toContain('run-tool.sh test');
+    expect(text).toMatch(/never change production code/);
+  });
+});
+
+describe('agent-routing skill', () => {
+  it('routes to the test-writer and security-auditor agents', () => {
+    const text = content('skill/agent-routing', '.claude/skills/agent-routing/SKILL.md');
+    expect(text).toContain('`test-writer` agent');
+    expect(text).toContain('`security-auditor` agent');
+  });
+});
+
 describe('repo-file/adr', () => {
   const adr = '0001-record-architecture-decisions.md';
 
