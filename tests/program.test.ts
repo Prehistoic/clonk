@@ -7,6 +7,30 @@ describe('program', () => {
     expect(buildProgram().name()).toBe('clonk');
   });
 
+  it('lists the commands in groups, most used first, related ones together', () => {
+    const help = buildProgram().helpInformation();
+    const names = (from: string, to: string) =>
+      help
+        .slice(help.indexOf(from), to === '' ? undefined : help.indexOf(to))
+        .split('\n')
+        .filter((l) => /^ {2}\w/.test(l))
+        .map((l) => l.trim().split(/\s+/)[0]);
+    expect(names('Your project:', 'Backups and repair:')).toEqual([
+      'init',
+      'doctor',
+      'info',
+      'upgrade',
+      'report',
+    ]);
+    expect(names('Backups and repair:', 'This machine:')).toEqual([
+      'backup',
+      'restore',
+      'repair',
+      'delete',
+    ]);
+    expect(names('This machine:', '')).toEqual(['user', 'update', 'completion']);
+  });
+
   it('has no help command, only --help', () => {
     expect(buildProgram().commands.map((c) => c.name())).not.toContain('help');
   });

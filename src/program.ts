@@ -23,27 +23,29 @@ export function buildProgram(): Command {
     .helpCommand(false);
 
   program
-    .command('update')
-    .description('update clonk to the latest release')
-    .option('--check', 'only report whether a newer release exists')
-    .action(async (options: { check?: boolean }) => {
-      process.exitCode = await runUpdate({
-        currentVersion: getVersion(),
-        scriptPath: realpathSync(fileURLToPath(import.meta.url)),
-        checkOnly: options.check === true,
+    .command('init')
+    .description('set up Claude Code in this project')
+    .helpGroup('Your project:')
+    .action(async () => {
+      if (!process.stdin.isTTY || !process.stdout.isTTY) {
+        process.stderr.write(
+          'clonk: `clonk init` is interactive and needs a terminal. Run it directly in a terminal, not through a pipe or script.\n',
+        );
+        process.exitCode = 1;
+        return;
+      }
+      process.exitCode = await runInit({
+        projectRoot: process.cwd(),
+        prompter: createClackPrompter(),
+        clonkVersion: getVersion(),
+        width: process.stdout.columns,
       });
-    });
-
-  program
-    .command('info [component]')
-    .description('show what a component does, when to use it and what it changes')
-    .action(async (component: string | undefined) => {
-      process.exitCode = await runInfo(component);
     });
 
   program
     .command('doctor')
     .description('check the setup, its files and the toolchain, and say what to do next')
+    .helpGroup('Your project:')
     .option('--json', 'print the result as JSON')
     .option('--stack <name>', 'python, typescript, go or rust (default: this project)')
     .action(async (options: { json?: boolean; stack?: string }) => {
@@ -55,15 +57,17 @@ export function buildProgram(): Command {
     });
 
   program
-    .command('report')
-    .description('summarise the local log of Claude tool use')
-    .action(async () => {
-      process.exitCode = await runReport({ projectRoot: process.cwd() });
+    .command('info [component]')
+    .description('show what a component does, when to use it and what it changes')
+    .helpGroup('Your project:')
+    .action(async (component: string | undefined) => {
+      process.exitCode = await runInfo(component);
     });
 
   program
     .command('upgrade')
     .description('bring installed files up to date with the current templates')
+    .helpGroup('Your project:')
     .option('--dry-run', 'show what would change without changing anything')
     .action(async (options: { dryRun?: boolean }) => {
       const dryRun = options.dryRun === true;
@@ -83,30 +87,17 @@ export function buildProgram(): Command {
     });
 
   program
-    .command('completion <shell>')
-    .description(`print a shell completion script (${SHELLS.join(', ')})`)
-    .action(async (shell: string) => {
-      if (!(SHELLS as readonly string[]).includes(shell)) {
-        process.stderr.write(
-          `clonk: unknown shell '${shell}'. Use one of: ${SHELLS.join(', ')}.\n`,
-        );
-        process.exitCode = 1;
-        return;
-      }
-      const ids = (await loadCatalog()).components.map((c) => c.id);
-      process.stdout.write(renderCompletion(shell as Shell, program, ids));
+    .command('report')
+    .description('summarise the local log of Claude tool use')
+    .helpGroup('Your project:')
+    .action(async () => {
+      process.exitCode = await runReport({ projectRoot: process.cwd() });
     });
-
-  const needTerminal = (name: string, hint: string): boolean => {
-    if (process.stdin.isTTY && process.stdout.isTTY) return true;
-    process.stderr.write(`clonk: \`clonk ${name}\` is interactive and needs a terminal. ${hint}\n`);
-    process.exitCode = 1;
-    return false;
-  };
 
   program
     .command('backup')
     .description('snapshot everything clonk tracks into .clonk/backups')
+    .helpGroup('Backups and repair:')
     .action(async () => {
       process.exitCode = await runBackup({
         projectRoot: process.cwd(),
@@ -117,6 +108,7 @@ export function buildProgram(): Command {
   program
     .command('restore [id]')
     .description('go back to an earlier backup')
+    .helpGroup('Backups and repair:')
     .option('--list', 'list backups without restoring')
     .action(async (id: string | undefined, options: { list?: boolean }) => {
       const list = options.list === true;
@@ -133,6 +125,7 @@ export function buildProgram(): Command {
   program
     .command('repair')
     .description('rebuild lost install records and restore tracked files that were deleted')
+    .helpGroup('Backups and repair:')
     .option('--dry-run', 'show what would be rebuilt or restored')
     .action(async (options: { dryRun?: boolean }) => {
       const dryRun = options.dryRun === true;
@@ -148,6 +141,7 @@ export function buildProgram(): Command {
   program
     .command('delete')
     .description('remove what clonk installed, keeping your changes and the backups')
+    .helpGroup('Backups and repair:')
     .action(async () => {
       if (!needTerminal('delete', 'Run it directly in a terminal.')) return;
       process.exitCode = await runDelete({
@@ -157,28 +151,10 @@ export function buildProgram(): Command {
       });
     });
 
-  program
-    .command('init')
-    .description('set up Claude Code in this project')
-    .action(async () => {
-      if (!process.stdin.isTTY || !process.stdout.isTTY) {
-        process.stderr.write(
-          'clonk: `clonk init` is interactive and needs a terminal. Run it directly in a terminal, not through a pipe or script.\n',
-        );
-        process.exitCode = 1;
-        return;
-      }
-      process.exitCode = await runInit({
-        projectRoot: process.cwd(),
-        prompter: createClackPrompter(),
-        clonkVersion: getVersion(),
-        width: process.stdout.columns,
-      });
-    });
-
   const user = program
     .command('user')
-    .description('manage your user-level Claude Code setup (~/.claude)');
+    .description('manage your user-level Claude Code setup (~/.claude)')
+    .helpGroup('This machine:');
 
   user
     .command('init')
@@ -242,6 +218,42 @@ export function buildProgram(): Command {
         ...(list ? {} : { prompter: createClackPrompter() }),
       });
     });
+
+  program
+    .command('update')
+    .description('update clonk to the latest release')
+    .helpGroup('This machine:')
+    .option('--check', 'only report whether a newer release exists')
+    .action(async (options: { check?: boolean }) => {
+      process.exitCode = await runUpdate({
+        currentVersion: getVersion(),
+        scriptPath: realpathSync(fileURLToPath(import.meta.url)),
+        checkOnly: options.check === true,
+      });
+    });
+
+  program
+    .command('completion <shell>')
+    .description(`print a shell completion script (${SHELLS.join(', ')})`)
+    .helpGroup('This machine:')
+    .action(async (shell: string) => {
+      if (!(SHELLS as readonly string[]).includes(shell)) {
+        process.stderr.write(
+          `clonk: unknown shell '${shell}'. Use one of: ${SHELLS.join(', ')}.\n`,
+        );
+        process.exitCode = 1;
+        return;
+      }
+      const ids = (await loadCatalog()).components.map((c) => c.id);
+      process.stdout.write(renderCompletion(shell as Shell, program, ids));
+    });
+
+  const needTerminal = (name: string, hint: string): boolean => {
+    if (process.stdin.isTTY && process.stdout.isTTY) return true;
+    process.stderr.write(`clonk: \`clonk ${name}\` is interactive and needs a terminal. ${hint}\n`);
+    process.exitCode = 1;
+    return false;
+  };
 
   return program;
 }
