@@ -4,8 +4,8 @@
 
 ## What it does
 
-Short rules loaded in every session: never commit secrets, keep the changelog current, use
-Conventional Commits, add tests with behaviour changes, and run the declared toolchain commands.
+Short rules loaded in every session: keep the changelog current and use Conventional Commits. It
+points at the `security` and `testing` rules, which hold the secrets and test rules.
 
 ## When to use it
 

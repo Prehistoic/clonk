@@ -9,7 +9,7 @@ description: |
   - cargo-audit (deps-audit): Checks Cargo.lock against the RustSec advisory database.
   - betterleaks (secrets): Scans files and git history for committed secrets.
 
-  Adds `.claude/toolchain/rust.tsv` (read by `.claude/hooks/run-tool.sh`), a short Commands section in CLAUDE.md, and permission rules that allow exactly these commands. Installing it also installs the `hook/run-tool` wrapper.
+  Adds `.claude/toolchain/rust.tsv` (read by `.claude/hooks/run-tool.sh`), a short Commands section in CLAUDE.md, permission rules that allow exactly these commands. Installing it also installs the `hook/run-tool` wrapper. It also adds `.claude/rules/rust.md`, a short always-loaded rule file with Rust conventions.
 whenToUse: |
   In a Rust project. Without it Claude guesses which linter or test runner to use, and nothing checks for vulnerable dependencies or committed secrets.
 tradeoffs: |

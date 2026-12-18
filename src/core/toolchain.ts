@@ -36,6 +36,8 @@ export interface Tool {
 export interface Toolchain {
   stack: string;
   tools: Tool[];
+  /** Hand-written, always-loaded language rules (`rule.md` next to the toolchain), if any. */
+  rule: string | null;
 }
 
 export class ToolchainError extends Error {
@@ -109,6 +111,15 @@ async function readYaml(file: string): Promise<unknown> {
   return parse(await readFile(file, 'utf8')) as unknown;
 }
 
+async function readRule(file: string): Promise<string | null> {
+  try {
+    return await readFile(file, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
 /** The toolchain for one stack: its own tools plus the ones every stack shares. */
 export async function loadToolchain(
   stack: string,
@@ -132,7 +143,7 @@ export async function loadToolchain(
     seen.add(tool.id);
   }
   if (issues.length > 0) throw new ToolchainError(issues);
-  return { stack, tools };
+  return { stack, tools, rule: await readRule(join(dir, stack, 'rule.md')) };
 }
 
 export function isKnownStack(stack: string): boolean {
