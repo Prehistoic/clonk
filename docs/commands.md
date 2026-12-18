@@ -52,7 +52,7 @@ These work on `~/.claude`, or `$CLAUDE_CONFIG_DIR` when it is set.
 | Command                            | What it does                                                                   |
 | ---------------------------------- | ------------------------------------------------------------------------------ |
 | `clonk user init`                  | Install permissions, working preferences and the status line for every project |
-| `clonk user permissions [level]`   | Show or switch the permission level (relaxed, standard, strict)                |
+| `clonk user permissions [level]`   | Show or switch the permission level (relaxed, strict)                          |
 | `clonk user doctor [--json]`       | Check the user-level setup, including the permission level                     |
 | `clonk user upgrade [--dry-run]`   | Bring the user-level setup up to date, with the same three-way merge           |
 | `clonk user backup`                | Snapshot the user-level files clonk manages                                    |

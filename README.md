@@ -186,7 +186,7 @@ See [docs/commands.md](docs/commands.md#shell-completion) for what it changes.
 
 ## Development
 
-- [docs/permissions.md](docs/permissions.md): the relaxed, standard and strict user permission levels,
+- [docs/permissions.md](docs/permissions.md): the relaxed and strict user permission levels,
   and what each allows, asks about and denies.
 - [docs/development.md](docs/development.md): setup, scripts, project layout, conventions and how to
   add a component.
