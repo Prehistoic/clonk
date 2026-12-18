@@ -20,6 +20,7 @@ import { CANCEL, type Choice, type Prompter } from '../ui/prompter.js';
 import { installDownload, type DownloadDeps } from '../core/download.js';
 import {
   declareLines,
+  fileDeclarations,
   findMissing,
   loadToolchain,
   runInstall,
@@ -295,6 +296,10 @@ export async function runInit(options: InitOptions): Promise<number> {
     }),
     summariseChanges(plan.changes, overwrite),
   );
+  if (stack !== null && isKnownStack(stack)) {
+    const files = [...(await fileDeclarations(await loadToolchain(stack), projectRoot)).keys()];
+    if (files.length > 0) prompter.info(`It also lists the stack's tools in ${files.join(', ')}.`);
+  }
   const proceed = await prompter.confirm({ message: 'Write these changes?', initial: true });
   if (proceed === CANCEL || !proceed) return cancel();
 
@@ -315,6 +320,7 @@ export async function runInit(options: InitOptions): Promise<number> {
     if (result.skipped.length > 0) {
       prompter.warn(`Left untouched: ${result.skipped.join(', ')}`);
     }
+    if (stack !== null) await declareTools(prompter, projectRoot, stack);
     if (stack !== null)
       await offerToolInstall(prompter, projectRoot, stack, options.exec, options.download);
     prompter.note(
@@ -336,6 +342,19 @@ export async function runInit(options: InitOptions): Promise<number> {
   }
 }
 
+/** Writes the dependency files clonk can create itself, listing every tool of the stack. */
+async function declareTools(prompter: Prompter, root: string, stack: string): Promise<void> {
+  if (!isKnownStack(stack)) return;
+  try {
+    for (const [file, lines] of await fileDeclarations(await loadToolchain(stack), root)) {
+      await declareLines(root, file, lines);
+      prompter.info(`Listed the stack's tools in ${file}`);
+    }
+  } catch (error) {
+    prompter.warn(`Could not list the tools in a dependency file: ${String(error)}`);
+  }
+}
+
 /**
  * After the files are written: checks the stack's tools and offers to install the missing ones
  * that have an install command. A failure here never undoes the setup.
@@ -348,32 +367,27 @@ async function offerToolInstall(
   download: DownloadDeps | undefined,
 ): Promise<void> {
   if (!isKnownStack(stack)) return;
-  const { missing, commands, downloads, declarations } = await findMissing(
+  const { missing, commands, downloads } = await findMissing(
     await loadToolchain(stack),
     root,
     exec,
   );
-  if (missing.length === 0) return;
+  if (missing.length === 0 && commands.length === 0) return;
   const manual = missing.filter(
     (tool) => tool.installRun === null && tool.installDownload === null,
   );
   let leftOver = false;
   if (commands.length > 0 || downloads.length > 0) {
     const lines = [
-      ...[...declarations.keys()].map((file) => `  add the tools to ${file}`),
       ...commands.map((c) => `  ${c.command.join(' ')}`),
       ...downloads.map((t) => `  download ${t.id} (SHA-256 checked) into ~/.local/bin`),
     ];
     const install = await prompter.confirm({
-      message: `Install the missing tools now?\n${lines.join('\n')}`,
+      message: `Install the missing tools now? This runs:\n${lines.join('\n')}`,
       initial: true,
     });
     leftOver = install !== true;
     if (install === true) {
-      for (const [file, lines] of declarations) {
-        prompter.info(`Adding ${lines.length === 1 ? 'a tool' : 'tools'} to ${file}`);
-        await declareLines(root, file, lines);
-      }
       for (const { command, tools } of commands) {
         prompter.info(
           tools.length === 0

@@ -9,6 +9,9 @@ tools:
     required: true
     install: go get -tool github.com/golangci/golangci-lint/cmd/golangci-lint@latest && go install tool
     installRun: [go, get, -tool, github.com/golangci/golangci-lint/cmd/golangci-lint@latest]
+    declaredIn:
+      file: go.mod
+      contains: 'github.com/golangci/golangci-lint/cmd/golangci-lint'
     installAfter: [go, install, tool]
   - id: gofmt
     role: format
@@ -47,6 +50,9 @@ tools:
     required: true
     install: go get -tool github.com/securego/gosec/v2/cmd/gosec@latest && go install tool
     installRun: [go, get, -tool, github.com/securego/gosec/v2/cmd/gosec@latest]
+    declaredIn:
+      file: go.mod
+      contains: 'github.com/securego/gosec/v2/cmd/gosec'
     installAfter: [go, install, tool]
   - id: govulncheck
     role: deps-audit
@@ -58,4 +64,7 @@ tools:
     required: true
     install: go get -tool golang.org/x/vuln/cmd/govulncheck@latest && go install tool
     installRun: [go, get, -tool, golang.org/x/vuln/cmd/govulncheck@latest]
+    declaredIn:
+      file: go.mod
+      contains: 'golang.org/x/vuln/cmd/govulncheck'
     installAfter: [go, install, tool]

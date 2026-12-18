@@ -154,6 +154,8 @@ describe('runInit', () => {
       },
       acceptInitial,
       true,
+      // Go tools are installed here but not in go.mod, so init offers to record them.
+      false,
     ]);
     expect(await run(prompter)).toBe(0);
     expect(options?.choices.at(-1)?.value).toBe(SKIP);
@@ -583,6 +585,47 @@ describe('failure', () => {
       expect(declared).toContain('pytest>=8.0.0');
     });
 
+    it('lists every tool in requirements-dev.txt at write time, even installed ones, and declining installs nothing', async () => {
+      gitRepo('git@github.com:acme/app.git');
+      writeFileSync(join(root, 'requirements.txt'), 'flask\n');
+      const prompter = new FakePrompter([...happy(), acceptInitial, true]);
+      expect(await run(prompter)).toBe(0);
+      expect(read('requirements-dev.txt')).toContain('ruff>=0.6.0');
+      expect(read('requirements-dev.txt')).toContain('pip-audit>=2.7.0');
+      expect(prompter.asked.some((q) => q.includes('Install the missing tools'))).toBe(false);
+    });
+
+    it('lists the tools in the file before the confirmation and writes it with the files', async () => {
+      gitRepo('git@github.com:acme/app.git');
+      writeFileSync(join(root, 'requirements.txt'), 'flask\n');
+      const { ran, exec } = recorder();
+      const prompter = new FakePrompter(answers(false));
+      await run(prompter, exec);
+      expect(read('requirements-dev.txt')).toContain('mypy>=1.10.0');
+      expect(ran).toEqual([]);
+      expect(
+        prompter.events.some(
+          (e) =>
+            e.kind === 'info' &&
+            e.text.includes('also lists the stack') &&
+            e.text.includes('requirements-dev.txt'),
+        ),
+      ).toBe(true);
+    });
+
+    it('offers to record an installed tool that the project does not list yet', async () => {
+      gitRepo('git@github.com:acme/app.git');
+      writeFileSync(join(root, 'pyproject.toml'), '[project]\nname = "x"\n');
+      const ran: string[] = [];
+      const exec: Exec = (argv) => {
+        if (argv[0] === 'uv') ran.push(argv.join(' '));
+        return Promise.resolve({ code: 0, output: 'x 99.0.0' });
+      };
+      const prompter = new FakePrompter(answers(true));
+      expect(await run(prompter, exec)).toBe(0);
+      expect(ran).toContain('uv add --dev ruff');
+    });
+
     it('does not log a line once a tool is installed', async () => {
       gitRepo('git@github.com:acme/app.git');
       writeFileSync(join(root, 'pyproject.toml'), '[project]\nname = "x"\n');
@@ -637,9 +680,9 @@ describe('failure', () => {
       );
     });
 
-    it('asks nothing when every tool is installed or there is no stack', async () => {
+    it('asks nothing when every tool is installed and listed', async () => {
       gitRepo('git@github.com:acme/app.git');
-      writeFileSync(join(root, 'pyproject.toml'), '[project]\nname = "x"\n');
+      writeFileSync(join(root, 'requirements.txt'), 'flask\n');
       const prompter = new FakePrompter([...happy(), acceptInitial, true]);
       expect(await run(prompter)).toBe(0);
       expect(prompter.asked.some((q) => q.includes('Install the missing tools'))).toBe(false);

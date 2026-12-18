@@ -54,15 +54,18 @@ This release removes several commands and the profile concept. That is a breakin
   `--json` report (`ok`, `version`, `project`, `files`, `checks`, `toolchain`, `next`).
 - `clonk repair` also restores tracked files that were deleted, after a backup. It never overwrites a
   file you changed.
-- `clonk init` ends by offering to install the stack's missing tools that have an install command
-  (default yes). It also downloads `betterleaks` from its pinned release into `~/.local/bin` after
-  checking its SHA-256. The tools are recorded in the project's own dependency files so a teammate gets them with the
-  usual install step: `package.json` for TypeScript, `pyproject.toml` or `requirements-dev.txt` for
-  Python, `tool` directives in `go.mod` for Go, and a `rust-toolchain.toml` for clippy and rustfmt.
-  In a Python project that is not a uv project (no `[project]` table in
-  `pyproject.toml`), tools go into a `.venv` with `uv pip install` instead of `uv add --dev`. A failed install never undoes the setup. Tools in the project's `.venv`,
-  Go's and Cargo's bin directories and `~/.local/bin` are found by `clonk doctor` and the
-  `run-tool` hook even when they are not on the PATH.
+- `clonk init` records every tool of the stack in the project's own dependency files, whether or
+  not it is installed here, so a teammate gets them with the usual install step: `package.json`
+  for TypeScript, `pyproject.toml` or `requirements-dev.txt` for Python, `tool` directives in
+  `go.mod` for Go, and a `rust-toolchain.toml` for clippy and rustfmt. The files clonk can write
+  itself (`requirements-dev.txt`, the config files) are written with the rest, after the review.
+  Then `init` checks which tools are missing or not yet recorded and asks once, default yes, to run
+  the commands (`uv add --dev`, `npm install --save-dev`, `go get -tool`, and so on). It also
+  downloads `betterleaks` from its pinned release into `~/.local/bin` after checking its SHA-256.
+  In a Python project that is not a uv project (no `[project]` table in `pyproject.toml`), tools go
+  into a `.venv` with `uv pip install -r requirements-dev.txt`. A failed install never undoes the
+  setup. Tools in the project's `.venv`, Go's and Cargo's bin directories and `~/.local/bin` are
+  found by `clonk doctor` and the `run-tool` hook even when they are not on the PATH.
 - `clonk init`: a detected stack and host are used silently; with no stack detected it asks, with
   Skip as the last option (Skip drops the toolchain). The host question offers GitHub (the default),
   GitLab and Skip.
