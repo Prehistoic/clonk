@@ -8,11 +8,11 @@ tools:
     minVersion: '1.60.0'
     required: true
     install: go get -tool github.com/golangci/golangci-lint/cmd/golangci-lint@latest && go install tool
-    installRun: [go, get, -tool, github.com/golangci/golangci-lint/cmd/golangci-lint@latest]
-    declaredIn:
-      file: go.mod
-      contains: 'github.com/golangci/golangci-lint/cmd/golangci-lint'
-    installAfter: [go, install, tool]
+    installers:
+      default:
+        run: [go, get, -tool, github.com/golangci/golangci-lint/cmd/golangci-lint@latest]
+        declare: { file: go.mod, name: github.com/golangci/golangci-lint/cmd/golangci-lint }
+        after: [go, install, tool]
   - id: gofmt
     role: format
     summary: The standard Go formatter.
@@ -49,11 +49,11 @@ tools:
     minVersion: '2.20.0'
     required: true
     install: go get -tool github.com/securego/gosec/v2/cmd/gosec@latest && go install tool
-    installRun: [go, get, -tool, github.com/securego/gosec/v2/cmd/gosec@latest]
-    declaredIn:
-      file: go.mod
-      contains: 'github.com/securego/gosec/v2/cmd/gosec'
-    installAfter: [go, install, tool]
+    installers:
+      default:
+        run: [go, get, -tool, github.com/securego/gosec/v2/cmd/gosec@latest]
+        declare: { file: go.mod, name: github.com/securego/gosec/v2/cmd/gosec }
+        after: [go, install, tool]
   - id: govulncheck
     role: deps-audit
     summary: Reports known vulnerabilities in the code paths you actually call.
@@ -63,8 +63,8 @@ tools:
     minVersion: '1.1.0'
     required: true
     install: go get -tool golang.org/x/vuln/cmd/govulncheck@latest && go install tool
-    installRun: [go, get, -tool, golang.org/x/vuln/cmd/govulncheck@latest]
-    declaredIn:
-      file: go.mod
-      contains: 'golang.org/x/vuln/cmd/govulncheck'
-    installAfter: [go, install, tool]
+    installers:
+      default:
+        run: [go, get, -tool, golang.org/x/vuln/cmd/govulncheck@latest]
+        declare: { file: go.mod, name: golang.org/x/vuln/cmd/govulncheck }
+        after: [go, install, tool]

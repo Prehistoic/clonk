@@ -18,16 +18,15 @@ import {
 import { type Detection, detectProject } from '../core/detect.js';
 import { applyInstall, InstallError, isInitialised, planInstall } from '../core/install.js';
 import { CANCEL, type Choice, type Prompter } from '../ui/prompter.js';
-import { installDownload, type DownloadDeps } from '../core/download.js';
 import {
+  fileDeclarations,
   findMissing,
   manifestFiles,
-  loadToolchain,
-  runInstall,
-  type Exec,
-  type Toolchain,
-  isKnownStack,
-} from '../core/toolchain.js';
+  resolveTools,
+  type ToolPlan,
+} from '../core/tool-plan.js';
+import { installDownload, type DownloadDeps } from '../core/download.js';
+import { loadToolchain, runInstall, type Exec, isKnownStack } from '../core/toolchain.js';
 import { type ExternalFile, renderReview, summariseChanges } from '../ui/review.js';
 
 export const EXIT_CANCELLED = 130;
@@ -263,7 +262,8 @@ export async function runInit(options: InitOptions): Promise<number> {
   }
 
   const toolchainFor = stack !== null && isKnownStack(stack) ? await loadToolchain(stack) : null;
-  const plan = await planInstall(projectRoot, chosen, { toolchain: toolchainFor });
+  const tools = toolchainFor === null ? [] : await resolveTools(toolchainFor, projectRoot);
+  const plan = await planInstall(projectRoot, chosen, { declarations: fileDeclarations(tools) });
 
   const overwrite = new Set<string>();
   for (const change of plan.changes) {
@@ -291,12 +291,10 @@ export async function runInit(options: InitOptions): Promise<number> {
   }
 
   const external: ExternalFile[] = [];
-  if (toolchainFor !== null) {
-    const planned = new Set(plan.changes.map((change) => change.path));
-    for (const { file, writtenByClonk } of await manifestFiles(toolchainFor, projectRoot)) {
-      if (writtenByClonk || planned.has(file)) continue;
-      external.push({ path: file, exists: existsSync(join(projectRoot, file)) });
-    }
+  const planned = new Set(plan.changes.map((change) => change.path));
+  for (const { file, writtenByClonk } of manifestFiles(tools)) {
+    if (writtenByClonk || planned.has(file)) continue;
+    external.push({ path: file, exists: existsSync(join(projectRoot, file)) });
   }
   prompter.note(
     renderReview(plan.changes, {
@@ -328,7 +326,7 @@ export async function runInit(options: InitOptions): Promise<number> {
       prompter.warn(`Left untouched: ${result.skipped.join(', ')}`);
     }
     if (toolchainFor !== null) {
-      await offerToolInstall(prompter, projectRoot, toolchainFor, options.exec, options.download);
+      await offerToolInstall(prompter, projectRoot, tools, options.exec, options.download);
     }
     prompter.note(
       [
@@ -356,20 +354,21 @@ export async function runInit(options: InitOptions): Promise<number> {
 async function offerToolInstall(
   prompter: Prompter,
   root: string,
-  toolchain: Toolchain,
+  tools: readonly ToolPlan[],
   exec: Exec | undefined,
   download: DownloadDeps | undefined,
 ): Promise<void> {
-  const { missing, commands, downloads } = await findMissing(toolchain, root, exec);
+  const { missing, commands } = await findMissing(tools, root, exec);
   if (missing.length === 0 && commands.length === 0) return;
-  const manual = missing.filter(
-    (tool) => tool.installRun === null && tool.installDownload === null,
+  const manual = missing.filter((plan) => plan.recipe === null);
+  const downloads = missing.flatMap(({ tool, recipe }) =>
+    recipe?.download == null ? [] : [{ id: tool.id, download: recipe.download }],
   );
   let leftOver = false;
   if (commands.length > 0 || downloads.length > 0) {
     const lines = [
       ...commands.map((c) => `  ${c.command.join(' ')}`),
-      ...downloads.map((t) => `  download ${t.id} (SHA-256 checked) into ~/.local/bin`),
+      ...downloads.map((d) => `  download ${d.id} (SHA-256 checked) into ~/.local/bin`),
     ];
     const install = await prompter.confirm({
       message: `Install the missing tools now? This runs:\n${lines.join('\n')}`,
@@ -389,16 +388,15 @@ async function offerToolInstall(
           prompter.warn(`${command.join(' ')} failed: ${result.detail}`);
         }
       }
-      for (const tool of downloads) {
-        if (tool.installDownload === null) continue;
-        prompter.info(`Downloading ${tool.id}`);
-        const result = await installDownload(tool.installDownload, {
+      for (const { id, download: archive } of downloads) {
+        prompter.info(`Downloading ${id}`);
+        const result = await installDownload(archive, {
           ...(exec === undefined ? {} : { exec }),
           ...download,
         });
         if (!result.ok) {
           leftOver = true;
-          prompter.warn(`${tool.id} was not installed: ${result.detail}`);
+          prompter.warn(`${id} was not installed: ${result.detail}`);
         }
       }
     }

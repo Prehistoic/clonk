@@ -5,14 +5,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { STACKS } from '../src/core/detect.js';
 import { applyInstall, planInstall } from '../src/core/install.js';
 import { addLines } from '../src/core/manifests.js';
+import { fileDeclarations, findMissing, managerFor, resolveTools } from '../src/core/tool-plan.js';
 import { loadCatalog } from '../src/core/catalog.js';
 import {
   type Exec,
   ROLES,
   ToolchainError,
   checkTool,
-  fileDeclarations,
-  findMissing,
   compareVersions,
   extractVersion,
   loadToolchain,
@@ -81,6 +80,93 @@ describe('loadToolchain validation', () => {
   });
 });
 
+describe('installers', () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'clonk-inst-'));
+    mkdirSync(join(dir, 'common'));
+    mkdirSync(join(dir, 'x'));
+    writeFileSync(join(dir, 'common', 'toolchain.yaml'), 'tools: []\n');
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+  const load = (installers: string) => {
+    writeFileSync(
+      join(dir, 'x', 'toolchain.yaml'),
+      `tools:\n  - {id: a, role: lint, summary: s, why: w, run: [a], check: [a], required: true, install: i, installers: ${installers}}\n`,
+    );
+    return loadToolchain('x', dir);
+  };
+
+  it('reads one recipe per package manager', async () => {
+    const { tools } = await load(
+      '{uv: {run: [uv, add, a], declare: {file: pyproject.toml, name: a}}, requirements: {before: [uv, venv], run: [uv, pip], declare: {file: requirements-dev.txt, line: "a>=1"}}}',
+    );
+    expect(tools[0]?.installers['uv']).toMatchObject({
+      run: ['uv', 'add', 'a'],
+      declare: { file: 'pyproject.toml', name: 'a', line: null },
+    });
+    expect(tools[0]?.installers['requirements']).toMatchObject({
+      before: ['uv', 'venv'],
+      declare: { file: 'requirements-dev.txt', name: 'a', line: 'a>=1' },
+    });
+  });
+
+  it.each([
+    ['{default: {}}', "needs exactly one of 'run' and 'download'"],
+    ['{default: {run: [a], download: {binary: a, assets: {}}}}', "needs exactly one of 'run'"],
+    ['{default: {run: [a], declare: {file: Cargo.toml, name: a}}}', 'needs a'],
+    ['{default: {run: [a], declare: {file: go.mod}}}', "needs a 'name'"],
+    ['{default: {run: [a], declare: {file: go.mod, name: a, line: a}}}', "no 'name'"],
+    ['{default: {run: [a], after: []}}', "'after' must be a non-empty list"],
+    ['{}', "'installers' must map"],
+  ])('rejects %s', async (installers, message) => {
+    await expect(load(installers)).rejects.toThrow(message);
+  });
+});
+
+describe('resolving tools for a project', () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'clonk-resolve-'));
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  it('picks the manager from the project and the recipe from the manager', async () => {
+    const python = await loadToolchain('python');
+    expect(await managerFor('python', dir)).toBe('requirements');
+    const own = (plans: Awaited<ReturnType<typeof resolveTools>>) =>
+      plans.filter((p) => p.tool.id !== 'betterleaks');
+    const plain = own(await resolveTools(python, dir));
+    expect(plain.every((p) => p.manager === 'requirements' && p.recipe?.declare?.line)).toBe(true);
+    writeFileSync(join(dir, 'pyproject.toml'), '[project]\nname = "x"\n');
+    const uv = own(await resolveTools(python, dir));
+    expect(uv.every((p) => p.manager === 'uv' && p.recipe?.run?.[0] === 'uv')).toBe(true);
+    expect(await managerFor('go', dir)).toBe('default');
+  });
+
+  it('does not take ruff-lsp for ruff, in either kind of Python project', async () => {
+    const python = await loadToolchain('python');
+    const declared = async () =>
+      (await resolveTools(python, dir)).find((p) => p.tool.id === 'ruff')?.declared;
+    writeFileSync(join(dir, 'pyproject.toml'), '[project]\ndependencies = ["ruff-lsp"]\n');
+    expect(await declared()).toBe(false);
+    writeFileSync(join(dir, 'pyproject.toml'), '[project]\ndependencies = ["Ruff>=0.6"]\n');
+    expect(await declared()).toBe(true);
+    rmSync(join(dir, 'pyproject.toml'));
+    writeFileSync(join(dir, 'requirements-dev.txt'), 'ruff-lsp\n');
+    expect(await declared()).toBe(false);
+    writeFileSync(join(dir, 'requirements-dev.txt'), 'RUFF==0.9\n');
+    expect(await declared()).toBe(true);
+  });
+
+  it('knows a tool without a declaration is declared, and one without a recipe is manual', async () => {
+    const go = await resolveTools(await loadToolchain('go'), dir);
+    const gofmt = go.find((p) => p.tool.id === 'gofmt');
+    expect(gofmt).toMatchObject({ recipe: null, declared: true });
+    expect(go.find((p) => p.tool.id === 'gosec')?.declared).toBe(false);
+  });
+});
+
 describe('versions', () => {
   it('compares dotted versions numerically', () => {
     expect(compareVersions('1.10.0', '1.9.9')).toBe(1);
@@ -105,11 +191,7 @@ describe('checkTool', () => {
     minVersion: '1.5.0',
     required: true,
     install: 'get t',
-    installRun: null,
-    installDownload: null,
-    installFallback: null,
-    installAfter: null,
-    declaredIn: null,
+    installers: {},
   };
   const exec =
     (code: number, output: string): Exec =>
@@ -289,7 +371,9 @@ describe('declaring tools for the whole team', () => {
   it('plans requirements-dev.txt as part of the install: backed up, merged, never tracked', async () => {
     const tc = await loadToolchain('python');
     writeFileSync(join(dir, 'requirements-dev.txt'), 'black\n');
-    const plan = await planInstall(dir, [], { toolchain: tc });
+    const plan = await planInstall(dir, [], {
+      declarations: fileDeclarations(await resolveTools(tc, dir)),
+    });
     const [change] = plan.changes;
     expect(change).toMatchObject({
       path: 'requirements-dev.txt',
@@ -313,12 +397,17 @@ describe('declaring tools for the whole team', () => {
       'requirements',
     );
     // Once every line is there, nothing is planned.
-    expect((await planInstall(dir, [], { toolchain: tc })).changes).toEqual([]);
+    expect(
+      (await planInstall(dir, [], { declarations: fileDeclarations(await resolveTools(tc, dir)) }))
+        .changes,
+    ).toEqual([]);
   });
 
   it('plans go get -tool for each Go tool and one go install tool at the end', async () => {
-    const { commands } = await findMissing(await loadToolchain('go'), dir, () =>
-      Promise.resolve({ code: 127, output: '' }),
+    const { commands } = await findMissing(
+      await resolveTools(await loadToolchain('go'), dir),
+      dir,
+      () => Promise.resolve({ code: 127, output: '' }),
     );
     const lines = commands.map((c) => c.command.join(' '));
     expect(lines.filter((l) => l.startsWith('go get -tool'))).toHaveLength(3);
@@ -327,46 +416,58 @@ describe('declaring tools for the whole team', () => {
   });
 
   it('lists every Python tool in requirements-dev.txt outside uv projects, installed or not', async () => {
-    const declared = await fileDeclarations(await loadToolchain('python'), dir);
+    const python = await loadToolchain('python');
+    const declared = fileDeclarations(await resolveTools(python, dir));
     const lines = declared.get('requirements-dev.txt') ?? [];
     expect(lines.filter((l) => l === 'ruff>=0.6.0')).toHaveLength(1);
     expect(lines).toContain('pytest>=8.0.0');
     writeFileSync(join(dir, 'pyproject.toml'), '[project]\nname = "x"\n');
-    expect((await fileDeclarations(await loadToolchain('python'), dir)).size).toBe(0);
+    expect(fileDeclarations(await resolveTools(python, dir)).size).toBe(0);
   });
 
   it('still plans a command for a tool that is installed but not declared', async () => {
     const present = () => Promise.resolve({ code: 0, output: 'x 99.0.0' });
     writeFileSync(join(dir, 'pyproject.toml'), '[project]\nname = "x"\n');
-    const first = await findMissing(await loadToolchain('python'), dir, present);
+    const first = await findMissing(
+      await resolveTools(await loadToolchain('python'), dir),
+      dir,
+      present,
+    );
     expect(first.missing).toEqual([]);
     expect(first.commands.map((c) => c.command.join(' '))).toContain('uv add --dev ruff');
     writeFileSync(
       join(dir, 'pyproject.toml'),
       '[project]\nname = "x"\n[dependency-groups]\ndev = ["ruff>=0.6", "mypy", "pytest", "bandit", "pip-audit"]\n',
     );
-    expect((await findMissing(await loadToolchain('python'), dir, present)).commands).toEqual([]);
+    expect(
+      (await findMissing(await resolveTools(await loadToolchain('python'), dir), dir, present))
+        .commands,
+    ).toEqual([]);
   });
 
   it('plans nothing for a declared, installed non-uv Python project, and only the install if missing', async () => {
     const tc = await loadToolchain('python');
-    for (const [file, lines] of await fileDeclarations(tc, dir))
+    for (const [file, lines] of fileDeclarations(await resolveTools(tc, dir)))
       writeFileSync(join(dir, file), addLines(null, lines) ?? '');
     const present = () => Promise.resolve({ code: 0, output: 'x 99.0.0' });
-    expect((await findMissing(tc, dir, present)).commands).toEqual([]);
+    expect((await findMissing(await resolveTools(tc, dir), dir, present)).commands).toEqual([]);
     const absent = () => Promise.resolve({ code: 127, output: '' });
-    const lines = (await findMissing(tc, dir, absent)).commands.map((c) => c.command.join(' '));
+    const lines = (await findMissing(await resolveTools(tc, dir), dir, absent)).commands.map((c) =>
+      c.command.join(' '),
+    );
     expect(lines).toEqual(['uv venv --allow-existing', 'uv pip install -r requirements-dev.txt']);
   });
 
   it('knows a Go tool is declared when go.mod has its tool directive', async () => {
     const present = () => Promise.resolve({ code: 0, output: 'x 99.0.0' });
     const tc = await loadToolchain('go');
-    expect((await findMissing(tc, dir, present)).commands.length).toBeGreaterThan(0);
+    expect(
+      (await findMissing(await resolveTools(tc, dir), dir, present)).commands.length,
+    ).toBeGreaterThan(0);
     writeFileSync(
       join(dir, 'go.mod'),
       'module x\n\ntool (\n\tgithub.com/golangci/golangci-lint/cmd/golangci-lint\n\tgithub.com/securego/gosec/v2/cmd/gosec\n\tgolang.org/x/vuln/cmd/govulncheck\n)\n',
     );
-    expect((await findMissing(tc, dir, present)).commands).toEqual([]);
+    expect((await findMissing(await resolveTools(tc, dir), dir, present)).commands).toEqual([]);
   });
 });

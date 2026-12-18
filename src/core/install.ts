@@ -15,7 +15,6 @@ import {
 } from './manifest.js';
 import { type Json, mergeJsonAdditive, readManagedSection, upsertManagedSection } from './merge.js';
 import { resolveInsideReal } from './safe-path.js';
-import { fileDeclarations, type Toolchain } from './toolchain.js';
 
 /** The id of the one clonk-managed section in CLAUDE.md and .gitignore. */
 export const SECTION_ID = 'clonk';
@@ -93,7 +92,11 @@ function jsonText(value: Json | undefined): string {
 export async function planInstall(
   projectRoot: string,
   selected: readonly Component[],
-  options: { heading?: string | null; toolchain?: Toolchain | null } = {},
+  options: {
+    heading?: string | null;
+    /** Lines to add to dependency files, by file (see `fileDeclarations`). */
+    declarations?: ReadonlyMap<string, readonly string[]>;
+  } = {},
 ): Promise<InstallPlan> {
   const components = [...selected].sort(byId);
   const changes: PlannedChange[] = [];
@@ -202,24 +205,22 @@ export async function planInstall(
   }
 
   // Dependency files clonk writes for the stack's tools: only when a line is missing.
-  if (options.toolchain !== undefined && options.toolchain !== null) {
-    for (const [path, lines] of await fileDeclarations(options.toolchain, projectRoot)) {
-      const target = await resolveInsideReal(projectRoot, path);
-      const old = await readIfExists(target);
-      const newContent = addLines(old, lines);
-      if (newContent === null) continue;
-      changes.push({
-        path,
-        strategy: 'lines',
-        components: [],
-        action: old === null ? 'create' : 'update',
-        artifact: lines.join('\n'),
-        newContent,
-        oldContent: old,
-        mode: undefined,
-        keptDifferences: [],
-      });
-    }
+  for (const [path, lines] of options.declarations ?? []) {
+    const target = await resolveInsideReal(projectRoot, path);
+    const old = await readIfExists(target);
+    const newContent = addLines(old, lines);
+    if (newContent === null) continue;
+    changes.push({
+      path,
+      strategy: 'lines',
+      components: [],
+      action: old === null ? 'create' : 'update',
+      artifact: lines.join('\n'),
+      newContent,
+      oldContent: old,
+      mode: undefined,
+      keptDifferences: [],
+    });
   }
 
   changes.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
