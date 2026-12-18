@@ -1,7 +1,7 @@
 summary: 'Relaxed permissions: auto mode, with force pushes and secrets blocked'
 description: |
   Sets Claude Code's default permission mode to auto, so the classifier decides instead of asking
-  you each time. Only `sudo` asks. Force pushes and reading or editing secrets (.env files, keys,
+  you each time. Only `sudo` and merging a pull request or merge request ask. Force pushes and reading or editing secrets (.env files, keys,
   ~/.ssh, ~/.aws, ~/.gnupg, credentials files) are denied, and the auto mode classifier is told the
   same in plain words. Pick it with `clonk user init` or `clonk user permissions relaxed`.
 whenToUse: |
@@ -25,6 +25,8 @@ merge:
       defaultMode: auto
       ask:
         - Bash(sudo *)
+        - Bash(gh pr merge *)
+        - Bash(glab mr merge *)
       deny:
         - Bash(git push --force*)
         - Bash(git push -f*)

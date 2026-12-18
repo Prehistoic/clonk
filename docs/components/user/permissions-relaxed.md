@@ -7,7 +7,7 @@
 ## What it does
 
 Sets Claude Code's default permission mode to auto, so the classifier decides instead of asking
-you each time. Only `sudo` asks. Force pushes and reading or editing secrets (.env files, keys,
+you each time. Only `sudo` and merging a pull request or merge request ask. Force pushes and reading or editing secrets (.env files, keys,
 ~/.ssh, ~/.aws, ~/.gnupg, credentials files) are denied, and the auto mode classifier is told the
 same in plain words. Pick it with `clonk user init` or `clonk user permissions relaxed`.
 

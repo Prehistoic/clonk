@@ -68,11 +68,15 @@ describe('the two levels', () => {
     expect(catalog.get(LEVEL_COMPONENTS.strict)?.exclusiveWith).toEqual([LEVEL_COMPONENTS.relaxed]);
   });
 
-  it('relaxed: auto mode, only sudo asks, no allow list', () => {
+  it('relaxed: auto mode, only sudo and merging pull requests ask, no allow list', () => {
     const { permissions } = templateOf('relaxed');
     expect(permissions.defaultMode).toBe('auto');
     expect(permissions.allow).toBeUndefined();
-    expect(permissions.ask).toEqual(['Bash(sudo *)']);
+    expect(permissions.ask).toEqual([
+      'Bash(sudo *)',
+      'Bash(gh pr merge *)',
+      'Bash(glab mr merge *)',
+    ]);
   });
 
   it('strict: default mode untouched, only destructive actions ask, rm -rf and sudo denied', () => {
@@ -84,6 +88,8 @@ describe('the two levels', () => {
       'Bash(git reset *)',
       'Bash(git clean *)',
       'WebFetch',
+      'Bash(gh pr merge *)',
+      'Bash(glab mr merge *)',
     ]);
     expect(permissions.deny).toEqual(
       expect.arrayContaining(['Bash(rm -rf *)', 'Bash(rm -fr *)', 'Bash(sudo *)']),
@@ -186,7 +192,11 @@ describe('clonk user permissions', () => {
     expect(await switchTo('relaxed')).toBe(0);
     const relaxed = settings();
     expect(relaxed.permissions.defaultMode).toBe('auto');
-    expect(relaxed.permissions.ask).toEqual(['Bash(sudo *)']);
+    expect(relaxed.permissions.ask).toEqual([
+      'Bash(sudo *)',
+      'Bash(gh pr merge *)',
+      'Bash(glab mr merge *)',
+    ]);
     expect(relaxed.permissions.deny).not.toContain('Bash(sudo *)');
     expect(relaxed.permissions.deny).not.toContain('Bash(rm -rf *)');
     expect(relaxed.permissions.allow).toEqual(['Bash(make *)']);

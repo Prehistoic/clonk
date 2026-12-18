@@ -6,7 +6,7 @@
 
 ## What it does
 
-Leaves Claude Code's default permission mode alone. Pushes, resets, cleans and web fetches ask
+Leaves Claude Code's default permission mode alone. Pushes, resets, cleans, web fetches and merging a pull request or merge request ask
 first; `rm -rf` (in its usual spellings) and `sudo` are denied. Force pushes and reading or editing
 secrets (.env files, keys, ~/.ssh, ~/.aws, ~/.gnupg, credentials files) are denied, and the auto
 mode classifier is told the same in plain words. Pick it with `clonk user init` or
