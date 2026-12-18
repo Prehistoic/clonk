@@ -13,6 +13,9 @@ and host this repository uses. Use `gh` (GitHub) or `glab` (GitLab), whichever m
 - The working tree must be clean (`git status`). Stop and report if it is not.
 - Never skip hooks (no `--no-verify`). Never tag, push tags, merge or publish unless the user
   explicitly confirms that exact step; CI and the merge do that.
+- Features should already have been through the `code-simplifier` agent before they were merged. If
+  the release branch carries changes that were not, offer to run it against the previous release
+  (or `main`) now, and apply only what the user accepts, as its own commit.
 - Ask for the version if it is not clear. Follow semantic versioning and the existing history.
 
 ## Flow `release` (feature, then release branch, then main)
