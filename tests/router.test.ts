@@ -50,6 +50,8 @@ describe('workflow content', () => {
       'agent/code-simplifier',
       'agent/build-validator',
       'agent/test-runner',
+      'rule/security',
+      'rule/testing',
     ]) {
       expect(inDefault).toContain(id);
     }

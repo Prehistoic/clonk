@@ -1,13 +1,21 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { type Catalog, loadCatalog } from '../core/catalog.js';
-import { type FileHealth, type ProjectState, inspectProject } from '../core/state.js';
+import { type Catalog, type Component, loadCatalog } from '../core/catalog.js';
+import {
+  type FileHealth,
+  type FileState,
+  type ProjectState,
+  inspectProject,
+  jsonContains,
+} from '../core/state.js';
 import { FLOW_RULES, type GitFlow, loadProjectConfig } from '../core/config.js';
 import { detectProject } from '../core/detect.js';
+import type { Json } from '../core/merge.js';
 import {
   type Exec,
   type ToolStatus,
   checkTool,
+  commandExists,
   defaultExec,
   isKnownStack,
   loadToolchain,
@@ -307,6 +315,65 @@ function nextStep(
   return 'Nothing to do. Everything is in sync.';
 }
 
+/** True while what the component merged into a file is still there, or its file still exists. */
+function isInPlace(component: Component | undefined, file: FileState): boolean {
+  if (file.local === null) return false;
+  const fragment = component?.merge[file.path];
+  if (fragment === undefined) return file.health !== 'missing';
+  try {
+    return jsonContains(JSON.parse(file.local) as Json, fragment);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Checks the commands that installed components depend on. A missing command is a warning, but a
+ * failure when the component's settings are still in place, because they would now break.
+ */
+async function commandChecks(
+  root: string,
+  catalog: Catalog,
+  state: ProjectState,
+  exec: Exec,
+): Promise<Check[]> {
+  const needed = new Map<string, { components: Set<string>; active: boolean }>();
+  for (const file of state.files) {
+    for (const id of file.entry.components) {
+      const component = catalog.get(id);
+      for (const command of component?.requiredCommands ?? []) {
+        const entry = needed.get(command) ?? { components: new Set<string>(), active: false };
+        entry.components.add(id);
+        if (isInPlace(component, file)) entry.active = true;
+        needed.set(command, entry);
+      }
+    }
+  }
+  const checks: Check[] = [];
+  for (const [command, { components, active }] of needed) {
+    const who = [...components].sort().join(', ');
+    const detail = `ran \`command -v ${command}\`, needed by ${who}`;
+    if (await commandExists(command, root, exec)) {
+      checks.push({
+        id: command,
+        level: 'ok',
+        title: `${command} is installed`,
+        detail,
+        fix: null,
+      });
+    } else {
+      checks.push({
+        id: command,
+        level: active ? 'fail' : 'warn',
+        title: `${command} is not installed, but ${who} needs it`,
+        detail,
+        fix: `Install ${command} yourself, or remove ${who} (\`clonk user restore\` undoes a setup).`,
+      });
+    }
+  }
+  return checks;
+}
+
 /** Runs every health check without changing anything. */
 export async function collectReport(
   root: string,
@@ -343,6 +410,7 @@ export async function collectReport(
     ];
   } else {
     checks = stateChecks(root, result.state, scope);
+    if (scope === 'user') checks.push(...(await commandChecks(root, catalog, result.state, exec)));
     summary = summarise(result.state);
   }
   const stack = scope === 'project' ? await resolveStack(root, options.stack) : null;

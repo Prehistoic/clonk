@@ -1,0 +1,25 @@
+summary: 'Run Bash commands through rtk, which shortens their output'
+description: |
+  Adds a PreToolUse hook for the Bash tool to ~/.claude/settings.json that runs `rtk hook claude`.
+  rtk (https://github.com/rtk-ai/rtk) is a separate command-line tool that condenses command output
+  to save tokens. clonk only adds the hook: it does not run `rtk init -g` and never downloads or
+  installs the binary.
+whenToUse: |
+  Once per machine, after you have installed rtk yourself, if you want shorter command output in
+  every project.
+tradeoffs: |
+  Needs the rtk binary on your PATH; without it the hook cannot run, and `clonk
+  doctor` reports that. This is the only user component with an external dependency, so it is not
+  selected by default in `clonk user init`. Condensed output can hide detail Claude would have
+  needed. Remove the hook (or run `clonk user restore`) to turn it off.
+requiredCommands:
+  - rtk
+presets: []
+merge:
+  settings.json:
+    hooks:
+      PreToolUse:
+        - matcher: Bash
+          hooks:
+            - type: command
+              command: rtk hook claude

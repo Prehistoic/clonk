@@ -41,6 +41,8 @@ export interface Component {
   whenToUse: string;
   tradeoffs: string;
   requires: string[];
+  /** Commands that must be on the PATH for the component to work; `clonk doctor` checks them. */
+  requiredCommands: string[];
   presets: Preset[];
   /** Components that write the same file as this one; at most one of them may be installed. */
   exclusiveWith: string[];
@@ -68,12 +70,15 @@ const METADATA_KEYS = new Set([
   'whenToUse',
   'tradeoffs',
   'requires',
+  'requiredCommands',
   'presets',
   'exclusiveWith',
   'merge',
   'gitignore',
 ]);
 const NAME = /^[a-z0-9][a-z0-9-]*$/;
+/** A command name only, never a path or shell syntax: doctor passes it to `command -v`. */
+const COMMAND_NAME = /^[A-Za-z0-9][A-Za-z0-9._+-]*$/;
 
 /** Where a kind of component is allowed to put files. Undefined means no restriction. */
 const PATH_RULES: Partial<Record<Kind, (path: string, name: string) => boolean>> = {
@@ -191,6 +196,13 @@ async function loadComponent(dir: string, kindName: string, nameName: string): P
   if (!Array.isArray(requires) || requires.some((r) => typeof r !== 'string' || r === '')) {
     issues.push('requires must be a list of non-empty strings');
   }
+  const requiredCommands = meta['requiredCommands'] ?? [];
+  if (
+    !Array.isArray(requiredCommands) ||
+    requiredCommands.some((c) => typeof c !== 'string' || !COMMAND_NAME.test(c))
+  ) {
+    issues.push('requiredCommands must be a list of command names (letters, digits, . _ + -)');
+  }
   const presets = meta['presets'] ?? [];
   if (
     !Array.isArray(presets) ||
@@ -298,6 +310,7 @@ async function loadComponent(dir: string, kindName: string, nameName: string): P
     whenToUse,
     tradeoffs,
     requires: Array.isArray(requires) ? (requires as string[]) : [],
+    requiredCommands: Array.isArray(requiredCommands) ? (requiredCommands as string[]) : [],
     presets: Array.isArray(presets) ? (presets as Preset[]) : [],
     exclusiveWith: Array.isArray(exclusiveWith) ? (exclusiveWith as string[]) : [],
     merge,
