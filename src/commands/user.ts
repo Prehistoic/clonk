@@ -11,12 +11,14 @@ import {
 } from '../core/install.js';
 import {
   DEFAULT_PERMISSION_LEVEL,
+  LEGACY_PERMISSIONS,
   LEVEL_COMPONENTS,
   LEVEL_DESCRIPTIONS,
   PERMISSION_LEVELS,
   type PermissionLevel,
   applyLevelChange,
   currentLevel,
+  hasLegacyPermissions,
   isLevelComponent,
   isPermissionLevel,
   planLevelChange,
@@ -44,11 +46,12 @@ const USER_CONFIG: ProjectConfig = {
   gitFlow: 'main',
 };
 
+/** What the picker shows for the permissions; the level question then picks the real component. */
+const PERMISSIONS_PICK = LEGACY_PERMISSIONS;
+
 /** The user components offered one by one. The permission levels are offered as one choice. */
 export function userComponents(catalog: Catalog): Component[] {
-  return catalog
-    .byKind('user')
-    .filter((c) => c.id === LEVEL_COMPONENTS.standard || !isLevelComponent(c.id));
+  return catalog.byKind('user').filter((c) => !isLevelComponent(c.id));
 }
 
 function levelChoices(): { value: PermissionLevel; label: string; hint: string }[] {
@@ -88,24 +91,38 @@ export async function runUserInit(options: {
   );
 
   const catalog = options.catalog ?? (await loadCatalog());
-  const available = userComponents(catalog);
+  const levels = PERMISSION_LEVELS.flatMap((l) => catalog.get(LEVEL_COMPONENTS[l]) ?? []);
+  const offer = [
+    ...userComponents(catalog).map((c) => ({ value: c.id, label: c.id, hint: c.summary })),
+    ...(levels.length === 0
+      ? []
+      : [
+          {
+            value: PERMISSIONS_PICK,
+            label: PERMISSIONS_PICK,
+            hint: 'Permission rules for every project: relaxed or strict (you choose next)',
+          },
+        ]),
+  ].sort((a, b) => (a.value < b.value ? -1 : 1));
   const picked = await prompter.groupMultiselect({
     message: 'What should be installed?',
     groups: {
-      'User-level setup': available.map((c) => ({ value: c.id, label: c.id, hint: c.summary })),
+      'User-level setup': offer,
     },
-    initial: preselectedUserComponents(catalog).map((c) => c.id),
+    initial: [...preselectedUserComponents(catalog).map((c) => c.id), PERMISSIONS_PICK].filter(
+      (id) => offer.some((o) => o.value === id),
+    ),
   });
   if (picked === CANCEL) return cancel();
   let ids = picked;
-  if (ids.includes(LEVEL_COMPONENTS.standard)) {
+  if (ids.includes(PERMISSIONS_PICK)) {
     const level = await prompter.select<PermissionLevel>({
       message: 'How strict should the permissions be?',
       choices: levelChoices(),
       initial: DEFAULT_PERMISSION_LEVEL,
     });
     if (level === CANCEL) return cancel();
-    ids = ids.map((id) => (id === LEVEL_COMPONENTS.standard ? LEVEL_COMPONENTS[level] : id));
+    ids = ids.map((id) => (id === PERMISSIONS_PICK ? LEVEL_COMPONENTS[level] : id));
   }
   const chosen = ids.flatMap((id) => catalog.get(id) ?? []);
 
@@ -184,13 +201,18 @@ export async function runUserPermissions(options: {
     return 1;
   }
   const current = await currentLevel(root);
-  if (current === null) {
+  const legacy = current === null && (await hasLegacyPermissions(root));
+  if (current === null && !legacy) {
     prompter.error(
       `${root} has no permissions installed by clonk. Run \`clonk user init\` and tick the permissions.`,
     );
     return 1;
   }
-  prompter.info(`Current permission level: ${current}`);
+  prompter.info(
+    current === null
+      ? 'Your permissions come from an older clonk, before there were levels. Pick one to replace them; your own entries are kept.'
+      : `Current permission level: ${current}`,
+  );
 
   let target: PermissionLevel;
   if (options.level !== undefined && isPermissionLevel(options.level)) {
@@ -199,7 +221,7 @@ export async function runUserPermissions(options: {
     const answer = await prompter.select<PermissionLevel>({
       message: 'Switch to which level?',
       choices: levelChoices(),
-      initial: current,
+      initial: current ?? DEFAULT_PERMISSION_LEVEL,
     });
     if (answer === CANCEL) {
       prompter.cancelled('Nothing was changed.');
@@ -237,7 +259,7 @@ export async function runUserPermissions(options: {
       ...(options.width === undefined ? {} : { width: options.width }),
       color: true,
     }),
-    `Switch from ${change.from} to ${change.to}`,
+    `Switch from ${change.from ?? 'the old permissions'} to ${change.to}`,
   );
   if (change.keptDifferences.length > 0) {
     prompter.warn(

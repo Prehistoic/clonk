@@ -8,33 +8,34 @@ import { loadManifest, saveManifest } from './manifest.js';
 import { type Json, mergeJson3 } from './merge.js';
 import { resolveInsideReal } from './safe-path.js';
 
-export const PERMISSION_LEVELS = ['relaxed', 'standard', 'strict'] as const;
+export const PERMISSION_LEVELS = ['relaxed', 'strict'] as const;
 export type PermissionLevel = (typeof PERMISSION_LEVELS)[number];
-export const DEFAULT_PERMISSION_LEVEL: PermissionLevel = 'standard';
+/** What `clonk user init` preselects: the one that asks before destructive actions. */
+export const DEFAULT_PERMISSION_LEVEL: PermissionLevel = 'strict';
 
 /**
- * The component behind each level. `standard` keeps the original id, so installs made before the
- * levels existed are already on it. The level is not stored anywhere else: it is whichever of these
+ * The single permissions component of clonk 1.1.0, before there were levels. It is no longer
+ * shipped; an install that lists it has no level until `clonk user permissions` picks one.
+ */
+export const LEGACY_PERMISSIONS = 'user/permissions';
+
+/**
+ * The component behind each level. The level is not stored anywhere else: it is whichever of these
  * components the manifest lists for settings.json, so it cannot disagree with what was installed.
  */
 export const LEVEL_COMPONENTS: Record<PermissionLevel, string> = {
   relaxed: 'user/permissions-relaxed',
-  standard: 'user/permissions',
   strict: 'user/permissions-strict',
 };
 
 export const LEVEL_DESCRIPTIONS: Record<PermissionLevel, { label: string; hint: string }> = {
   relaxed: {
     label: 'Relaxed',
-    hint: 'personal projects: edits and everyday git and test commands without asking',
-  },
-  standard: {
-    label: 'Standard',
-    hint: 'the default: read-only git allowed, risky commands ask, secrets denied',
+    hint: 'auto mode decides; only force pushes, secrets and sudo are blocked or asked',
   },
   strict: {
     label: 'Strict',
-    hint: 'work: more prompts, more credential files and risky commands blocked',
+    hint: 'pushes, resets and cleans ask; rm -rf and sudo are denied; force pushes and secrets blocked',
   },
 };
 
@@ -55,7 +56,8 @@ export function levelOf(ids: readonly string[]): PermissionLevel | null {
 }
 
 export interface LevelChange {
-  from: PermissionLevel;
+  /** The level being left; null when settings.json came from the old level-less component. */
+  from: PermissionLevel | null;
   to: PermissionLevel;
   /** Components that now own settings.json. */
   components: string[];
@@ -82,11 +84,18 @@ async function readIfExists(path: string): Promise<string | null> {
   }
 }
 
-/** The level installed in `root`, or null when the user-level permissions were not installed. */
+/** The level installed in `root`, or null when none is (see `hasLegacyPermissions`). */
 export async function currentLevel(root: string): Promise<PermissionLevel | null> {
   const loaded = await loadManifest(root);
   if (loaded.status !== 'ok') return null;
   return levelOf(loaded.manifest.files[SETTINGS_PATH]?.components ?? []);
+}
+
+/** True when settings.json was written by the old, level-less permissions component. */
+export async function hasLegacyPermissions(root: string): Promise<boolean> {
+  const loaded = await loadManifest(root);
+  if (loaded.status !== 'ok') return false;
+  return (loaded.manifest.files[SETTINGS_PATH]?.components ?? []).includes(LEGACY_PERMISSIONS);
 }
 
 /**
@@ -105,13 +114,16 @@ export async function planLevelChange(
   if (loaded.status !== 'ok') return { status: 'broken', reason: 'the manifest cannot be read' };
   const entry = loaded.manifest.files[SETTINGS_PATH];
   const from = levelOf(entry?.components ?? []);
-  if (entry === undefined || from === null) return { status: 'not-installed' };
+  const legacy = entry?.components.includes(LEGACY_PERMISSIONS) === true;
+  if (entry === undefined || (from === null && !legacy)) return { status: 'not-installed' };
   if (from === target) return { status: 'unchanged', level: from };
 
   // Only the components that write settings.json shape its artifact, so only they are planned.
   const withLevel = (level: PermissionLevel): Component[] =>
     entry.components
-      .map((id) => (isLevelComponent(id) ? LEVEL_COMPONENTS[level] : id))
+      .map((id) =>
+        isLevelComponent(id) || id === LEGACY_PERMISSIONS ? LEVEL_COMPONENTS[level] : id,
+      )
       .flatMap((id) => catalog.get(id) ?? []);
   const nextPlan = await planInstall(root, withLevel(target));
   const artifact = nextPlan.changes.find((c) => c.path === SETTINGS_PATH)?.artifact;
@@ -131,12 +143,18 @@ export async function planLevelChange(
   let base: string | null = await readIfExists(
     await resolveInsideReal(root, `.clonk/base/${SETTINGS_PATH}`),
   );
-  if (base === null || sha256(base) !== entry.hash) {
+  if (base !== null && sha256(base) !== entry.hash) base = null;
+  if (base === null && from !== null) {
     // The record of what was installed is gone or damaged: rebuild it from the current templates.
     const rebuilt = await planInstall(root, withLevel(from));
     base = rebuilt.changes.find((c) => c.path === SETTINGS_PATH)?.artifact ?? null;
   }
-  if (base === null) return { status: 'broken', reason: 'cannot work out what was installed' };
+  if (base === null) {
+    return {
+      status: 'broken',
+      reason: 'the record of what clonk installed in settings.json is missing or damaged',
+    };
+  }
 
   const merged = mergeJson3(JSON.parse(base) as Json, local, JSON.parse(artifact) as Json);
   return {

@@ -200,7 +200,7 @@ export function buildProgram(): Command {
 
   user
     .command('permissions [level]')
-    .description('show the permission level, or switch it (relaxed, standard or strict)')
+    .description('show the permission level, or switch it (relaxed or strict)')
     .action(async (level: string | undefined) => {
       if (!needTerminal('user permissions', 'Run it directly in a terminal.')) return;
       process.exitCode = await runUserPermissions({
