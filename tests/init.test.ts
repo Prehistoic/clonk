@@ -569,7 +569,9 @@ describe('failure', () => {
       const prompter = new FakePrompter(answers(true));
       expect(await run(prompter, exec)).toBe(0);
       expect(existsSync(join(root, '.clonk', 'config.json'))).toBe(true);
-      expect(prompter.events.some((e) => e.kind === 'spinner-fail')).toBe(true);
+      expect(prompter.events.some((e) => e.kind === 'warn' && e.text.includes('failed'))).toBe(
+        true,
+      );
     });
 
     it('asks nothing when every tool is installed or there is no stack', async () => {

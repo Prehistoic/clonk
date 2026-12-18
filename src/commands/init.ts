@@ -356,13 +356,12 @@ async function offerToolInstall(
     leftOver = install !== true;
     if (install === true) {
       for (const { command, tools } of commands) {
-        const spinner = prompter.spinner();
-        spinner.start(`Running ${command.join(' ')}`);
+        prompter.info(`Installing ${tools.join(', ')}: ${command.join(' ')}`);
         const result = await runInstall(command, tools, root, exec);
-        if (result.ok) spinner.stop(`Installed ${tools.join(', ')}`);
+        if (result.ok) prompter.info(`Installed ${tools.join(', ')}`);
         else {
           leftOver = true;
-          spinner.fail(`${command.join(' ')} failed: ${result.detail}`);
+          prompter.warn(`${command.join(' ')} failed: ${result.detail}`);
         }
       }
     }
