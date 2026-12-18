@@ -73,6 +73,43 @@ describe('pyproject.toml', () => {
   });
 });
 
+describe('pyproject.toml with Poetry', () => {
+  const toml = [
+    '[tool.poetry]',
+    'name = "ruff"',
+    'pytest = "not a dependency"',
+    '',
+    '[tool.poetry.dependencies]',
+    'python = "^3.11"',
+    'requests = "^2"',
+    '',
+    '[tool.poetry.group.dev.dependencies]',
+    'Ruff = { version = "^0.6", extras = ["x"] }',
+    '"pip_audit" = "^2.7" # "mypy"',
+    '',
+    '[tool.poetry.group.test.dependencies.pytest]',
+    'version = "^8"',
+    '',
+    '[tool.poetry.scripts]',
+    'bandit = "x:main"',
+  ].join('\n');
+
+  it('lists the keys of the dependency tables and groups, not the interpreter or other tables', () => {
+    for (const name of ['requests', 'ruff', 'pip-audit', 'pytest']) {
+      expect(listsName('pyproject.toml', toml, name), name).toBe(true);
+    }
+    for (const name of ['python', 'mypy', 'bandit']) {
+      expect(listsName('pyproject.toml', toml, name), name).toBe(false);
+    }
+  });
+
+  it('reads the legacy dev-dependencies table', () => {
+    expect(
+      listsName('pyproject.toml', '[tool.poetry.dev-dependencies]\nmypy = "*"\n', 'mypy'),
+    ).toBe(true);
+  });
+});
+
 describe('package.json', () => {
   const json = JSON.stringify({
     scripts: { eslint: 'eslint .' },

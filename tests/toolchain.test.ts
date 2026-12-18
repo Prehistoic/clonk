@@ -97,15 +97,25 @@ describe('installers', () => {
     return loadToolchain('x', dir);
   };
 
+  it('reads the command that creates the dependency file', async () => {
+    const { tools } = await load(
+      '{uv: {run: [uv, add, a], create: {file: pyproject.toml, run: [uv, init]}}}',
+    );
+    expect(tools[0]?.installers['uv']?.create).toEqual({
+      file: 'pyproject.toml',
+      run: ['uv', 'init'],
+    });
+  });
+
   it('reads one recipe per package manager', async () => {
     const { tools } = await load(
-      '{uv: {run: [uv, add, a], declare: {file: pyproject.toml, name: a}}, requirements: {before: [uv, venv], run: [uv, pip], declare: {file: requirements-dev.txt, line: "a>=1"}}}',
+      '{uv: {run: [uv, add, a], declare: {file: pyproject.toml, name: a}}, pip: {before: [uv, venv], run: [uv, pip], declare: {file: requirements-dev.txt, line: "a>=1"}}}',
     );
     expect(tools[0]?.installers['uv']).toMatchObject({
       run: ['uv', 'add', 'a'],
       declare: { file: 'pyproject.toml', name: 'a', line: null },
     });
-    expect(tools[0]?.installers['requirements']).toMatchObject({
+    expect(tools[0]?.installers['pip']).toMatchObject({
       before: ['uv', 'venv'],
       declare: { file: 'requirements-dev.txt', name: 'a', line: 'a>=1' },
     });
@@ -119,6 +129,7 @@ describe('installers', () => {
     ['{default: {run: [a], declare: {file: go.mod, name: a, line: a}}}', "no 'name'"],
     ['{default: {run: [a], after: []}}', "'after' must be a non-empty list"],
     ['{}', "'installers' must map"],
+    ['{uv: {run: [a], create: {file: pyproject.toml}}}', "'create' needs a 'file'"],
   ])('rejects %s', async (installers, message) => {
     await expect(load(installers)).rejects.toThrow(message);
   });
@@ -131,17 +142,90 @@ describe('resolving tools for a project', () => {
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-  it('picks the manager from the project and the recipe from the manager', async () => {
+  it('picks the recipe from the manager', async () => {
     const python = await loadToolchain('python');
-    expect(await managerFor('python', dir)).toBe('requirements');
     const own = (plans: Awaited<ReturnType<typeof resolveTools>>) =>
       plans.filter((p) => p.tool.id !== 'betterleaks');
-    const plain = own(await resolveTools(python, dir));
-    expect(plain.every((p) => p.manager === 'requirements' && p.recipe?.declare?.line)).toBe(true);
-    writeFileSync(join(dir, 'pyproject.toml'), '[project]\nname = "x"\n');
-    const uv = own(await resolveTools(python, dir));
+    const pip = own(await resolveTools(python, dir, 'pip'));
+    expect(pip.every((p) => p.manager === 'pip' && p.recipe?.declare?.line)).toBe(true);
+    const uv = own(await resolveTools(python, dir, 'uv'));
     expect(uv.every((p) => p.manager === 'uv' && p.recipe?.run?.[0] === 'uv')).toBe(true);
-    expect(await managerFor('go', dir)).toBe('default');
+    const poetry = own(await resolveTools(python, dir, 'poetry'));
+    expect(poetry.every((p) => p.manager === 'poetry' && p.recipe?.run?.[0] === 'poetry')).toBe(
+      true,
+    );
+    expect(await managerFor('go', dir, 'poetry')).toBe('default');
+  });
+
+  describe('the Python package manager', () => {
+    const put = (file: string, text = '') => writeFileSync(join(dir, file), text);
+
+    it('is uv for a project that shows nothing else', async () => {
+      expect(await managerFor('python', dir)).toBe('uv');
+      put('pyproject.toml', '[project]\nname = "x"\n');
+      expect(await managerFor('python', dir)).toBe('uv');
+    });
+
+    it('is detected from the lock files and tables, uv.lock first', async () => {
+      put('requirements.txt', 'flask\n');
+      expect(await managerFor('python', dir)).toBe('pip');
+      put('pyproject.toml', '[tool.poetry]\nname = "x"\n');
+      expect(await managerFor('python', dir)).toBe('poetry');
+      rmSync(join(dir, 'pyproject.toml'));
+      put('poetry.lock');
+      expect(await managerFor('python', dir)).toBe('poetry');
+      put('uv.lock');
+      expect(await managerFor('python', dir)).toBe('uv');
+    });
+
+    it('is the one in the config, whatever the project shows', async () => {
+      put('uv.lock');
+      expect(await managerFor('python', dir, 'poetry')).toBe('poetry');
+      expect(await managerFor('python', dir, 'pip')).toBe('pip');
+      expect(await managerFor('python', dir, 'npm')).toBe('uv');
+    });
+
+    it('is pip for a pyproject.toml that cannot take uv add', async () => {
+      put('pyproject.toml', '[tool.ruff]\nline-length = 100\n');
+      expect(await managerFor('python', dir)).toBe('pip');
+      expect(await managerFor('python', dir, 'uv')).toBe('pip');
+      expect(await managerFor('python', dir, 'poetry')).toBe('poetry');
+    });
+  });
+
+  it('plans the commands of each Python manager, creating pyproject.toml when it is missing', async () => {
+    const python = await loadToolchain('python');
+    const absent = () => Promise.resolve({ code: 127, output: '' });
+    const plan = async (manager: string) =>
+      (await findMissing(await resolveTools(python, dir, manager), dir, absent)).commands
+        .map((c) => c.command.join(' '))
+        .filter((line) => !line.startsWith('go'));
+    expect((await plan('uv')).slice(0, 2)).toEqual(['uv init --bare', 'uv add --dev ruff']);
+    expect((await plan('poetry')).slice(0, 2)).toEqual([
+      'poetry init --no-interaction',
+      'poetry add --group dev ruff',
+    ]);
+    expect(await plan('pip')).toEqual([
+      'python3 -m venv .venv',
+      '.venv/bin/pip install -r requirements-dev.txt',
+    ]);
+    writeFileSync(join(dir, 'pyproject.toml'), '[project]\nname = "x"\n');
+    expect((await plan('uv'))[0]).toBe('uv add --dev ruff');
+  });
+
+  it('reads Poetry groups to tell which tools are declared', async () => {
+    writeFileSync(
+      join(dir, 'pyproject.toml'),
+      '[tool.poetry.group.dev.dependencies]\nruff = "*"\npytest = "*"\n',
+    );
+    const plans = await resolveTools(await loadToolchain('python'), dir);
+    expect(plans.every((p) => p.manager === 'poetry')).toBe(true);
+    expect(plans.filter((p) => p.declared).map((p) => p.tool.id)).toEqual([
+      'ruff',
+      'ruff-format',
+      'pytest',
+      'betterleaks',
+    ]);
   });
 
   it('does not take ruff-lsp for ruff, in either kind of Python project', async () => {
@@ -278,6 +362,30 @@ describe('doctor toolchain', () => {
     expect(report.toolchain.tools.find((t) => t.id === 'ruff')).toMatchObject({ state: 'ok' });
   });
 
+  it.each([
+    ['poetry', 'poetry add --group dev bandit'],
+    ['pip', 'python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt'],
+    ['uv', 'uv add --dev bandit'],
+  ])('hints the install command of the %s package manager', async (packageManager, fix) => {
+    mkdirSync(join(root, '.clonk'));
+    writeFileSync(
+      join(root, '.clonk', 'config.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        preset: 'default',
+        scm: 'none',
+        stack: 'python',
+        gitFlow: 'main',
+        packageManager,
+      }),
+    );
+    await runDoctor(root, { stack: 'python', exec: onlyInstalled('ruff'), json: true, io });
+    const report = JSON.parse(out.join('\n')) as {
+      toolchain: { tools: { id: string; fix: string | null }[] };
+    };
+    expect(report.toolchain.tools.find((t) => t.id === 'bandit')?.fix).toBe(fix);
+  });
+
   it('rejects unknown stacks and shows no toolchain when none is detected', async () => {
     expect(await runDoctor(root, { stack: 'cobol', io })).toBe(1);
     expect(err.join()).toContain("unknown stack 'cobol'");
@@ -340,6 +448,45 @@ describe('toolPath', () => {
       rmSync(home, { recursive: true, force: true });
       rmSync(project, { recursive: true, force: true });
     }
+  });
+});
+
+describe('toolPath for a Poetry project', () => {
+  let dir: string;
+  let env: NodeJS.ProcessEnv;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'clonk-poetry-'));
+    mkdirSync(join(dir, 'fake'));
+    mkdirSync(join(dir, 'venv', 'bin'), { recursive: true });
+    mkdirSync(join(dir, 'proj', '.clonk'), { recursive: true });
+    writeFileSync(join(dir, 'fake', 'poetry'), `#!/bin/sh\necho ${join(dir, 'venv')}\n`, {
+      mode: 0o755,
+    });
+    env = { HOME: dir, PATH: `${join(dir, 'fake')}:/usr/bin:/bin` };
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+  const configure = (packageManager: string) =>
+    writeFileSync(join(dir, 'proj', '.clonk', 'config.json'), JSON.stringify({ packageManager }));
+
+  it('puts the virtualenv that Poetry reports on the PATH when the config says poetry', () => {
+    configure('poetry');
+    const path = toolPath(join(dir, 'proj'), env).split(delimiter);
+    expect(path[0]).toBe(join(dir, 'venv', 'bin'));
+  });
+
+  it('does not ask Poetry for any other package manager', () => {
+    configure('uv');
+    expect(toolPath(join(dir, 'proj'), env).split(delimiter)).not.toContain(
+      join(dir, 'venv', 'bin'),
+    );
+  });
+
+  it('prefers a .venv in the project, without asking Poetry', () => {
+    configure('poetry');
+    mkdirSync(join(dir, 'proj', '.venv', 'bin'), { recursive: true });
+    const path = toolPath(join(dir, 'proj'), env).split(delimiter);
+    expect(path[0]).toBe(join(dir, 'proj', '.venv', 'bin'));
+    expect(path).not.toContain(join(dir, 'venv', 'bin'));
   });
 });
 
@@ -417,12 +564,12 @@ describe('declaring tools for the whole team', () => {
 
   it('lists every Python tool in requirements-dev.txt outside uv projects, installed or not', async () => {
     const python = await loadToolchain('python');
-    const declared = fileDeclarations(await resolveTools(python, dir));
+    const declared = fileDeclarations(await resolveTools(python, dir, 'pip'));
     const lines = declared.get('requirements-dev.txt') ?? [];
     expect(lines.filter((l) => l === 'ruff>=0.6.0')).toHaveLength(1);
     expect(lines).toContain('pytest>=8.0.0');
     writeFileSync(join(dir, 'pyproject.toml'), '[project]\nname = "x"\n');
-    expect(fileDeclarations(await resolveTools(python, dir)).size).toBe(0);
+    expect(fileDeclarations(await resolveTools(python, dir, 'uv')).size).toBe(0);
   });
 
   it('still plans a command for a tool that is installed but not declared', async () => {
@@ -447,15 +594,20 @@ describe('declaring tools for the whole team', () => {
 
   it('plans nothing for a declared, installed non-uv Python project, and only the install if missing', async () => {
     const tc = await loadToolchain('python');
-    for (const [file, lines] of fileDeclarations(await resolveTools(tc, dir)))
+    for (const [file, lines] of fileDeclarations(await resolveTools(tc, dir, 'pip')))
       writeFileSync(join(dir, file), addLines(null, lines) ?? '');
     const present = () => Promise.resolve({ code: 0, output: 'x 99.0.0' });
-    expect((await findMissing(await resolveTools(tc, dir), dir, present)).commands).toEqual([]);
-    const absent = () => Promise.resolve({ code: 127, output: '' });
-    const lines = (await findMissing(await resolveTools(tc, dir), dir, absent)).commands.map((c) =>
-      c.command.join(' '),
+    expect((await findMissing(await resolveTools(tc, dir, 'pip'), dir, present)).commands).toEqual(
+      [],
     );
-    expect(lines).toEqual(['uv venv --allow-existing', 'uv pip install -r requirements-dev.txt']);
+    const absent = () => Promise.resolve({ code: 127, output: '' });
+    const lines = (await findMissing(await resolveTools(tc, dir, 'pip'), dir, absent)).commands.map(
+      (c) => c.command.join(' '),
+    );
+    expect(lines).toEqual([
+      'python3 -m venv .venv',
+      '.venv/bin/pip install -r requirements-dev.txt',
+    ]);
   });
 
   it('knows a Go tool is declared when go.mod has its tool directive', async () => {

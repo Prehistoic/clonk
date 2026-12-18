@@ -12,10 +12,15 @@ tools:
       uv:
         run: [uv, add, --dev, ruff]
         declare: { file: pyproject.toml, name: ruff }
-      requirements:
+        create: { file: pyproject.toml, run: [uv, init, --bare] }
+      pip:
         declare: { file: requirements-dev.txt, line: 'ruff>=0.6.0' }
-        before: [uv, venv, --allow-existing]
-        run: [uv, pip, install, -r, requirements-dev.txt]
+        before: [python3, -m, venv, .venv]
+        run: [.venv/bin/pip, install, -r, requirements-dev.txt]
+      poetry:
+        run: [poetry, add, --group, dev, ruff]
+        declare: { file: pyproject.toml, name: ruff }
+        create: { file: pyproject.toml, run: [poetry, init, --no-interaction] }
   - id: ruff-format
     role: format
     summary: Formats code with ruff.
@@ -29,10 +34,15 @@ tools:
       uv:
         run: [uv, add, --dev, ruff]
         declare: { file: pyproject.toml, name: ruff }
-      requirements:
+        create: { file: pyproject.toml, run: [uv, init, --bare] }
+      pip:
         declare: { file: requirements-dev.txt, line: 'ruff>=0.6.0' }
-        before: [uv, venv, --allow-existing]
-        run: [uv, pip, install, -r, requirements-dev.txt]
+        before: [python3, -m, venv, .venv]
+        run: [.venv/bin/pip, install, -r, requirements-dev.txt]
+      poetry:
+        run: [poetry, add, --group, dev, ruff]
+        declare: { file: pyproject.toml, name: ruff }
+        create: { file: pyproject.toml, run: [poetry, init, --no-interaction] }
   - id: mypy
     role: typecheck
     summary: Static type checker.
@@ -46,10 +56,15 @@ tools:
       uv:
         run: [uv, add, --dev, mypy]
         declare: { file: pyproject.toml, name: mypy }
-      requirements:
+        create: { file: pyproject.toml, run: [uv, init, --bare] }
+      pip:
         declare: { file: requirements-dev.txt, line: 'mypy>=1.10.0' }
-        before: [uv, venv, --allow-existing]
-        run: [uv, pip, install, -r, requirements-dev.txt]
+        before: [python3, -m, venv, .venv]
+        run: [.venv/bin/pip, install, -r, requirements-dev.txt]
+      poetry:
+        run: [poetry, add, --group, dev, mypy]
+        declare: { file: pyproject.toml, name: mypy }
+        create: { file: pyproject.toml, run: [poetry, init, --no-interaction] }
   - id: pytest
     role: test
     summary: Test runner.
@@ -63,10 +78,15 @@ tools:
       uv:
         run: [uv, add, --dev, pytest]
         declare: { file: pyproject.toml, name: pytest }
-      requirements:
+        create: { file: pyproject.toml, run: [uv, init, --bare] }
+      pip:
         declare: { file: requirements-dev.txt, line: 'pytest>=8.0.0' }
-        before: [uv, venv, --allow-existing]
-        run: [uv, pip, install, -r, requirements-dev.txt]
+        before: [python3, -m, venv, .venv]
+        run: [.venv/bin/pip, install, -r, requirements-dev.txt]
+      poetry:
+        run: [poetry, add, --group, dev, pytest]
+        declare: { file: pyproject.toml, name: pytest }
+        create: { file: pyproject.toml, run: [poetry, init, --no-interaction] }
   - id: bandit
     role: sast
     summary: Finds common security problems in Python code.
@@ -80,10 +100,15 @@ tools:
       uv:
         run: [uv, add, --dev, bandit]
         declare: { file: pyproject.toml, name: bandit }
-      requirements:
+        create: { file: pyproject.toml, run: [uv, init, --bare] }
+      pip:
         declare: { file: requirements-dev.txt, line: 'bandit>=1.7.9' }
-        before: [uv, venv, --allow-existing]
-        run: [uv, pip, install, -r, requirements-dev.txt]
+        before: [python3, -m, venv, .venv]
+        run: [.venv/bin/pip, install, -r, requirements-dev.txt]
+      poetry:
+        run: [poetry, add, --group, dev, bandit]
+        declare: { file: pyproject.toml, name: bandit }
+        create: { file: pyproject.toml, run: [poetry, init, --no-interaction] }
   - id: pip-audit
     role: deps-audit
     summary: Checks installed dependencies against known vulnerabilities.
@@ -97,7 +122,12 @@ tools:
       uv:
         run: [uv, add, --dev, pip-audit]
         declare: { file: pyproject.toml, name: pip-audit }
-      requirements:
+        create: { file: pyproject.toml, run: [uv, init, --bare] }
+      pip:
         declare: { file: requirements-dev.txt, line: 'pip-audit>=2.7.0' }
-        before: [uv, venv, --allow-existing]
-        run: [uv, pip, install, -r, requirements-dev.txt]
+        before: [python3, -m, venv, .venv]
+        run: [.venv/bin/pip, install, -r, requirements-dev.txt]
+      poetry:
+        run: [poetry, add, --group, dev, pip-audit]
+        declare: { file: pyproject.toml, name: pip-audit }
+        create: { file: pyproject.toml, run: [poetry, init, --no-interaction] }

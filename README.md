@@ -98,12 +98,28 @@ SHA-256 checksum is verified; other system tools, such as `go` or `cargo`, are n
 installed on your machine, so a teammate who clones the repository gets them with the usual install
 step:
 
-| Stack      | Recorded in                                                | A teammate runs                                          |
-| ---------- | ---------------------------------------------------------- | -------------------------------------------------------- |
-| TypeScript | `devDependencies` in `package.json`                        | `npm install`                                            |
-| Python     | `pyproject.toml` (uv project), else `requirements-dev.txt` | `uv sync`, else `uv pip install -r requirements-dev.txt` |
-| Go         | `tool` directives in `go.mod` (Go 1.24 or newer)           | `go install tool`                                        |
-| Rust       | `rust-toolchain.toml` lists clippy and rustfmt             | nothing, `rustup` installs them                          |
+| Stack      | Recorded in                                                     | A teammate runs                                     |
+| ---------- | --------------------------------------------------------------- | --------------------------------------------------- |
+| TypeScript | `devDependencies` in `package.json`                             | `npm install`                                       |
+| Python     | `pyproject.toml` (uv or Poetry) or `requirements-dev.txt` (pip) | `uv sync`, `poetry install` or `pip install -r ...` |
+| Go         | `tool` directives in `go.mod` (Go 1.24 or newer)                | `go install tool`                                   |
+| Rust       | `rust-toolchain.toml` lists clippy and rustfmt                  | nothing, `rustup` installs them                     |
+
+### Python package manager
+
+When `init` detects the stack it asks nothing and detects the manager: `uv.lock` means uv,
+`poetry.lock` or a `[tool.poetry]` table means Poetry, only `requirements*.txt` files means pip, and
+anything else uv. When you choose the stack yourself, `init` asks:
+
+| Choice                          | Install command                                 | Tools recorded in      |
+| ------------------------------- | ----------------------------------------------- | ---------------------- |
+| uv + `pyproject.toml` (default) | `uv add --dev <tool>`                           | `[dependency-groups]`  |
+| pip + `requirements-dev.txt`    | `.venv/bin/pip install -r requirements-dev.txt` | `requirements-dev.txt` |
+| poetry + `pyproject.toml`       | `poetry add --group dev <tool>`                 | Poetry's `dev` group   |
+
+The choice is stored as `packageManager` in `.clonk/config.json`. `clonk doctor`, the `run-tool`
+hook and the GitHub and GitLab CI templates follow it. A `pyproject.toml` without a `[project]`
+table cannot take `uv add`, so a uv project like that uses pip and `requirements-dev.txt`.
 
 `cargo-audit` and `betterleaks` are not recorded anywhere, so each person installs them
 (`clonk doctor` shows how), and CI installs them in its own workflow. `go get -tool` adds the tools'

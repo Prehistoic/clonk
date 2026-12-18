@@ -28,8 +28,12 @@ export interface ToolSetup {
   declarations: Map<string, string[]>;
 }
 
-export async function planToolSetup(toolchain: Toolchain | null, root: string): Promise<ToolSetup> {
-  const tools = toolchain === null ? [] : await resolveTools(toolchain, root);
+export async function planToolSetup(
+  toolchain: Toolchain | null,
+  root: string,
+  packageManager?: string | null,
+): Promise<ToolSetup> {
+  const tools = toolchain === null ? [] : await resolveTools(toolchain, root, packageManager);
   return { tools, declarations: fileDeclarations(tools) };
 }
 

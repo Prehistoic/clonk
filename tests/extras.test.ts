@@ -1,7 +1,8 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { type Catalog, loadCatalog } from '../src/core/catalog.js';
 import { applyInstall, planInstall } from '../src/core/install.js';
@@ -57,6 +58,83 @@ describe('CI components', () => {
     const doc = parse(content('ci/gitlab-ci', '.gitlab-ci.yml')) as Record<string, unknown>;
     const jobs = Object.keys(doc).filter((k) => k.startsWith('checks:'));
     expect(jobs.sort()).toEqual(['checks:go', 'checks:node', 'checks:python', 'checks:rust']);
+  });
+
+  describe('installs the Python dependencies with the package manager in .clonk/config.json', () => {
+    let dir: string;
+    beforeEach(() => {
+      dir = mkdtempSync(join(tmpdir(), 'clonk-ci-'));
+      mkdirSync(join(dir, 'bin'));
+      mkdirSync(join(dir, '.clonk'));
+      for (const name of ['uv', 'pip', 'poetry', 'python']) {
+        writeFileSync(join(dir, 'bin', name), `#!/bin/sh\necho "${name} $*" >> "$LOG"\n`);
+        chmodSync(join(dir, 'bin', name), 0o755);
+      }
+      mkdirSync(join(dir, '.venv', 'bin'), { recursive: true });
+      writeFileSync(
+        join(dir, '.venv', 'bin', 'pip'),
+        '#!/bin/sh\necho ".venv/bin/pip $*" >> "$LOG"\n',
+        {
+          mode: 0o755,
+        },
+      );
+    });
+    afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+    const sh = (script: string, env: Record<string, string> = {}) => {
+      const result = spawnSync('bash', ['-ec', script], {
+        cwd: dir,
+        encoding: 'utf8',
+        env: {
+          PATH: `${join(dir, 'bin')}:/usr/bin:/bin`,
+          LOG: join(dir, 'log'),
+          GITHUB_OUTPUT: join(dir, 'out'),
+          GITHUB_PATH: join(dir, 'path'),
+          ...env,
+        },
+      });
+      expect(result.status, result.stderr).toBe(0);
+    };
+    const logged = (): string[] => readFileSync(join(dir, 'log'), 'utf8').trim().split('\n');
+    const configure = (manager: string | null) => {
+      if (manager === null) return;
+      writeFileSync(
+        join(dir, '.clonk', 'config.json'),
+        JSON.stringify({ packageManager: manager }, null, 2),
+      );
+    };
+    const expected: [string | null, string[]][] = [
+      [null, ['uv sync --dev']],
+      ['uv', ['uv sync --dev']],
+      ['pip', ['python -m venv .venv', '.venv/bin/pip install -r requirements-dev.txt']],
+      [
+        'poetry',
+        ['pip install poetry', 'poetry config virtualenvs.in-project true', 'poetry install'],
+      ],
+    ];
+
+    it.each(expected)('GitHub CI, for %s', (manager, commands) => {
+      const doc = parse(content('ci/github-ci', '.github/workflows/ci.yml')) as {
+        jobs: { checks: { steps: { name?: string; run?: string }[] } };
+      };
+      const step = (name: string) =>
+        doc.jobs.checks.steps.find((st) => st.name === name)?.run ?? '';
+      configure(manager);
+      sh(step('Find the Python package manager'));
+      const found = /manager=(\w+)/.exec(readFileSync(join(dir, 'out'), 'utf8'))?.[1] ?? '';
+      expect(found).toBe(manager ?? 'uv');
+      sh(step('Install Python dependencies'), { MANAGER: found });
+      expect(logged()).toEqual(commands);
+    });
+
+    it.each(expected)('GitLab CI, for %s', (manager, commands) => {
+      const doc = parse(content('ci/gitlab-ci', '.gitlab-ci.yml')) as {
+        'checks:python': { before_script: string[] };
+      };
+      configure(manager);
+      sh(doc['checks:python'].before_script[0] ?? '');
+      expect(logged().filter((line) => !line.startsWith('pip install uv'))).toEqual(commands);
+    });
   });
 
   it('both CI templates run for pull requests and for main and release branches', () => {

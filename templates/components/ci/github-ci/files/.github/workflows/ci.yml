@@ -21,18 +21,39 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Find the Python package manager
+        id: python
+        if: hashFiles('pyproject.toml', 'requirements*.txt') != ''
+        run: |
+          manager="$(sed -n 's/.*"packageManager": *"\([^"]*\)".*/\1/p' .clonk/config.json 2>/dev/null | head -n 1)"
+          echo "manager=${manager:-uv}" >> "$GITHUB_OUTPUT"
       - name: Set up Python
-        if: hashFiles('pyproject.toml') != ''
+        if: steps.python.outputs.manager != ''
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.x'
       - name: Set up uv
-        if: hashFiles('pyproject.toml') != ''
+        if: steps.python.outputs.manager == 'uv'
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Install Python dependencies
-        if: hashFiles('pyproject.toml') != ''
+        if: steps.python.outputs.manager != ''
+        env:
+          MANAGER: ${{ steps.python.outputs.manager }}
         run: |
-          uv sync --dev
+          case "$MANAGER" in
+            pip)
+              python -m venv .venv
+              .venv/bin/pip install -r requirements-dev.txt
+              ;;
+            poetry)
+              pip install poetry
+              poetry config virtualenvs.in-project true
+              poetry install
+              ;;
+            *)
+              uv sync --dev
+              ;;
+          esac
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
 
       - name: Set up Node.js

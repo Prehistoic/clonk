@@ -1,5 +1,5 @@
-import { execFile } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { execFile, execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter } from 'node:path';
 import { readdir, readFile, stat } from 'node:fs/promises';
@@ -35,7 +35,7 @@ export interface Tool {
   /** The recommended way to get the tool. */
   install: string;
   /**
-   * How clonk can install the tool, one recipe per package manager (`uv`, `requirements`, or
+   * How clonk can install the tool, one recipe per package manager (`uv`, `pip`, or
    * `default` when the stack has one). `install` above is what is shown when there is no recipe
    * for the project's manager.
    */
@@ -50,12 +50,19 @@ export interface Recipe {
   run: string[] | null;
   /** A pinned release archive clonk downloads, verifies and puts on the PATH instead. */
   download: Download | null;
+  /** Creates the project's dependency file with `run` when it does not exist yet. */
+  create: Creation | null;
   /** Run once before `run` (shared by tools that use the same command). */
   before: string[] | null;
   /** Run once after the `run` commands of every tool being installed (for example Go's). */
   after: string[] | null;
   /** Where the tool is listed so everyone who clones the project gets it. */
   declare: Declaration | null;
+}
+
+export interface Creation {
+  file: string;
+  run: string[];
 }
 
 export interface Declaration {
@@ -158,6 +165,17 @@ function parseDeclare(label: string, raw: unknown, issues: string[]): Declaratio
   return { file, name, line: null };
 }
 
+function parseCreate(label: string, raw: unknown, issues: string[]): Creation | null {
+  if (raw === undefined) return null;
+  const file = isRecord(raw) ? raw['file'] : undefined;
+  const run = isRecord(raw) ? strings(raw['run']) : null;
+  if (typeof file !== 'string' || file === '' || run === null) {
+    issues.push(`${label}: 'create' needs a 'file' and a non-empty list of strings 'run'`);
+    return null;
+  }
+  return { file, run };
+}
+
 function parseRecipe(label: string, raw: unknown, issues: string[]): Recipe | null {
   if (!isRecord(raw)) {
     issues.push(`${label} must be a mapping`);
@@ -174,6 +192,7 @@ function parseRecipe(label: string, raw: unknown, issues: string[]): Recipe | nu
     download,
     before: optStrings(label, 'before', raw['before'], issues),
     after: optStrings(label, 'after', raw['after'], issues),
+    create: parseCreate(label, raw['create'], issues),
     declare: parseDeclare(label, raw['declare'], issues),
   };
   return issues.length > before ? null : recipe;
@@ -332,14 +351,45 @@ export type Exec = (
 /** Long enough for a package manager to download and build a tool. */
 const INSTALL_TIMEOUT_MS = 300_000;
 
+/** True when `.clonk/config.json` records Poetry as the package manager. */
+function usesPoetry(cwd: string): boolean {
+  try {
+    return /"packageManager"\s*:\s*"poetry"/.test(
+      readFileSync(join(cwd, '.clonk', 'config.json'), 'utf8'),
+    );
+  } catch {
+    // No config, or one that cannot be read: the project is not known to use Poetry.
+    return false;
+  }
+}
+
+/** The `bin` directory of a Poetry project's virtualenv, which Poetry keeps outside the project. */
+function poetryBinDir(cwd: string, env: NodeJS.ProcessEnv): string | null {
+  if (existsSync(join(cwd, '.venv', 'bin')) || !usesPoetry(cwd)) return null;
+  try {
+    const path = execFileSync('poetry', ['env', 'info', '--path'], {
+      cwd,
+      env,
+      encoding: 'utf8',
+      timeout: 10_000,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    return path === '' ? null : join(path, 'bin');
+  } catch {
+    // Poetry is not installed or has no environment yet; the tool check will say so.
+    return null;
+  }
+}
+
 /**
- * Where tools that `clonk init` installs end up: the project's virtualenv, Go's bin directory and
- * Cargo's. None of them is on the PATH by default, so checks and the run-tool hook add them.
+ * Where tools that `clonk init` installs end up: the project's virtualenv (Poetry's too), Go's bin
+ * directory and Cargo's. None of them is on the PATH by default, so checks and the run-tool hook add them.
  */
 export function toolPath(cwd: string, env: NodeJS.ProcessEnv = process.env): string {
   const home = env['HOME'] ?? homedir();
   const dirs = [
     join(cwd, '.venv', 'bin'),
+    poetryBinDir(cwd, env) ?? '',
     env['GOBIN'] ?? join(env['GOPATH'] ?? join(home, 'go'), 'bin'),
     join(home, '.cargo', 'bin'),
     localBinDir(home),
