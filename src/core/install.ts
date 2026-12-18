@@ -1,9 +1,9 @@
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { basename, dirname } from 'node:path';
 import { createBackup, restoreBackup } from './backup.js';
 import type { Component } from './catalog.js';
 import { type ProjectConfig, saveProjectConfig } from './config.js';
-import { atomicWrite } from './fs-util.js';
+import { atomicWrite, readIfExists } from './fs-util.js';
 import { sha256 } from './hash.js';
 import { addLines } from './manifests.js';
 import {
@@ -68,15 +68,6 @@ export class InstallError extends Error {
   ) {
     super(message);
     this.name = 'InstallError';
-  }
-}
-
-async function readIfExists(path: string): Promise<string | null> {
-  try {
-    return await readFile(path, 'utf8');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
-    throw error;
   }
 }
 

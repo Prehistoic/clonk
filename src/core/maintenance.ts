@@ -1,4 +1,4 @@
-import { readFile, rm } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import { createBackup, restoreBackup } from './backup.js';
 import type { Catalog, Component } from './catalog.js';
 import { type ProjectConfig, loadProjectConfig } from './config.js';
@@ -8,18 +8,9 @@ import { loadManifest } from './manifest.js';
 import { type Json, readManagedSection, removeManagedSection } from './merge.js';
 import { resolveInsideReal } from './safe-path.js';
 import { inspectProject, jsonContains } from './state.js';
-import { atomicWrite } from './fs-util.js';
+import { atomicWrite, readIfExists } from './fs-util.js';
 import { baseDir } from './paths.js';
 import { type UpgradeItem, applyUpgrade, planUpgrade } from './upgrade.js';
-
-async function readIfExists(path: string): Promise<string | null> {
-  try {
-    return await readFile(path, 'utf8');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
-    throw error;
-  }
-}
 
 /** Takes a manual snapshot of everything clonk tracks. Returns null if the project has no clonk. */
 export async function backupProject(

@@ -1,8 +1,8 @@
-import { mkdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, rm } from 'node:fs/promises';
 import { basename, dirname } from 'node:path';
 import { createBackup, restoreBackup } from './backup.js';
 import type { Catalog, Component } from './catalog.js';
-import { atomicWrite } from './fs-util.js';
+import { atomicWrite, readIfExists } from './fs-util.js';
 import { sha256 } from './hash.js';
 import { InstallError, SECTION_ID, planInstall, sectionStyleFor } from './install.js';
 import { type Manifest, type Strategy, loadManifest, saveManifest } from './manifest.js';
@@ -51,15 +51,6 @@ export interface UpgradePlan {
 }
 
 export type Resolution = 'mine' | 'theirs' | 'markers';
-
-async function readIfExists(path: string): Promise<string | null> {
-  try {
-    return await readFile(path, 'utf8');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
-    throw error;
-  }
-}
 
 function jsonText(value: Json): string {
   return `${JSON.stringify(value, null, 2)}\n`;
