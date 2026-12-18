@@ -112,7 +112,7 @@ function stateChecks(root: string, state: ProjectState, scope: Scope): Check[] {
       'warn',
       `installed components this clonk no longer ships: ${state.unknownComponents.join(', ')}`,
       'compared the install records with the components this clonk ships',
-      'Update clonk, or run `clonk delete` to remove what it installed.',
+      'Update clonk, or run `clonk remove --all` to remove what it installed.',
     );
   }
 
@@ -126,7 +126,7 @@ function stateChecks(root: string, state: ProjectState, scope: Scope): Check[] {
         'warn',
         `the git flow is ${FLOW_NAMES[gitFlow]}, but ${FLOW_RULES[other]} (${FLOW_NAMES[other]}) is installed`,
         'compared .clonk/config.json with the installed rules',
-        `Remove ${FLOW_RULES[other]} with \`clonk delete\`, or re-run \`clonk init\` to choose the flow again.`,
+        `Remove ${FLOW_RULES[other]} with \`clonk remove ${FLOW_RULES[other]}\`, or re-run \`clonk init\` to choose the flow again.`,
       );
     }
   }

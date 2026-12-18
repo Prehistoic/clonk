@@ -15,7 +15,7 @@ import { type Catalog, loadCatalog } from '../src/core/catalog.js';
 import { applyInstall, planInstall } from '../src/core/install.js';
 import { inspectProject } from '../src/core/state.js';
 import { listBackups } from '../src/core/backup.js';
-import { runBackup, runDelete, runRepair, runRestore } from '../src/commands/maintenance.js';
+import { runBackup, runRepair, runRestore } from '../src/commands/maintenance.js';
 import { FakePrompter } from './helpers/fake-prompter.js';
 
 const REVIEW = '.claude/commands/review.md';
@@ -97,39 +97,6 @@ describe('backup and restore', () => {
   it('refuses to restore without a terminal', async () => {
     expect(await runRestore(base())).toBe(1);
     expect(err.join()).toContain('--list');
-  });
-});
-
-describe('delete', () => {
-  it('removes clean files and sections, keeps edits, and is fully undoable', async () => {
-    write('CLAUDE.md', `Mine\n\n${read('CLAUDE.md')}`);
-    write('.claude/rules/conventional-commits.md', 'edited by me\n');
-    const before = snapshot();
-
-    const prompter = new FakePrompter([true]);
-    expect(await runDelete({ ...base(), catalog, prompter })).toBe(0);
-    const after = snapshot();
-    expect(after[REVIEW]).toBeUndefined();
-    expect(after['.claude/rules/conventional-commits.md']).toBe('edited by me\n');
-    expect(after['CLAUDE.md']).toContain('Mine');
-    expect(after['CLAUDE.md']).not.toContain('clonk:begin');
-    expect(after['.clonk/manifest.json']).toBeUndefined();
-    expect(after['.claude/settings.json']).toBeDefined();
-
-    const id = (await listBackups(root)).backups.find((b) => b.label === 'delete')?.id ?? '';
-    const restore = new FakePrompter([id, true]);
-    expect(await runRestore({ ...base(), prompter: restore })).toBe(0);
-    expect(snapshot()).toEqual(before);
-  });
-
-  it('does nothing when declined', async () => {
-    const before = snapshot();
-    expect(await runDelete({ ...base(), catalog, prompter: new FakePrompter([false]) })).toBe(130);
-    expect(snapshot()).toEqual(before);
-  });
-
-  it('needs a terminal', async () => {
-    expect(await runDelete({ ...base(), catalog })).toBe(1);
   });
 });
 
